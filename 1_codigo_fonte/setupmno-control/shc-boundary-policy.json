@@ -48,5 +48,5 @@
     "sre-*.sh",
     "trivy*.sh"
   ],
-  "expectedCurrentShcInputs": 174
+  "expectedCurrentShcInputs": 175
 }

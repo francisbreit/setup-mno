@@ -1,15 +1,15 @@
 #!/usr/bin/bash
 # Gerado via Workflow MiMo - 2026-07-14 23:56:23
-VERSIONSETUP="7.49.0"
-EXPECTED_CATALOG_ENTRIES="157"
+VERSIONSETUP="7.50.0"
+EXPECTED_CATALOG_ENTRIES="158"
 EXPECTED_EVAL_DATASET_VERSION="1.17.0"
 EXPECTED_EVAL_GRADER_VERSION="1.9.0"
-EXPECTED_EVAL_CASE_ENTRIES="877"
+EXPECTED_EVAL_CASE_ENTRIES="882"
 EXPECTED_BLUEPRINT_FACTORY_VERSION="2.1.0"
 EXPECTED_BLUEPRINT_FIXTURE_ENTRIES="0"
 EXPECTED_QUALITY_SCHEMA_VERSION="2"
 EXPECTED_HOMOLOGATION_RUNNER_VERSION="1.3.0"
-EXPECTED_CONTROL_RELEASE_SHA256="2aef1377eab7590872cb24b76b95b54a1ec89ab7078370ea19ed0c70458bfeb7"
+EXPECTED_CONTROL_RELEASE_SHA256="c408fe4ed918b5200eb98dc6eabe7474d235c81fadfb6397565e2c6d1f9b3854"
 umask 077
 # Garantir execução como root
 if [ "$EUID" -ne 0 ]; then
@@ -1619,6 +1619,9 @@ echo -e "XXX\n90\nINSTALANDO SETUPMNO 5/8 \nXXX"
 shc -r -e $data_expiracao -m "$msg_expiracao" -o n8n2 -f n8n2.sh
 rm n8n2.sh
 rm n8n2.sh.x.c
+shc -r -e $data_expiracao -m "$msg_expiracao" -o n8n3 -f n8n3.sh
+rm n8n3.sh
+rm n8n3.sh.x.c
 echo -e "XXX\n91\nINSTALANDO SETUPMNO 5/8 \nXXX"
 shc -r -e $data_expiracao -m "$msg_expiracao" -o appsmith -f appsmith.sh
 rm appsmith.sh

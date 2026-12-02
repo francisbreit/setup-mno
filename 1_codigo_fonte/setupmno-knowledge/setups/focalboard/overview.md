@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Focalboard no Setup MNO",
   "setupId": "focalboard",
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "architectures": [
     "amd64"
   ],

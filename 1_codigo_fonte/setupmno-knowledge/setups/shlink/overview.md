@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Shlink no Setup MNO",
   "setupId": "shlink",
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "architectures": [
     "amd64",
     "arm64"

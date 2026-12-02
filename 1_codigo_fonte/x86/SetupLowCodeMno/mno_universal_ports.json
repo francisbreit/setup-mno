@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "description": "Lista Telefônica Universal de Aplicações e Portas - Setup MNO",
-  "totalEntries": 172,
+  "totalEntries": 173,
   "updatedAt": "2026-09-18T18:13:11Z",
   "ports": {
     "nginxproxymanager": {
@@ -1117,6 +1117,13 @@
     },
     "n8n2": {
       "appName": "n8n2",
+      "port": 5678,
+      "service": "${nome_app_editor}",
+      "category": "automacao",
+      "multiPorts": null
+    },
+    "n8n3": {
+      "appName": "n8n3",
       "port": 5678,
       "service": "${nome_app_editor}",
       "category": "automacao",

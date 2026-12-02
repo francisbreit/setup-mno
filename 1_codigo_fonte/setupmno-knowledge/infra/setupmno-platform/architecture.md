@@ -7,7 +7,7 @@
   "documentType": "infrastructure",
   "title": "Arquitetura operacional da plataforma Setup MNO",
   "topicId": "setupmno-platform",
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "architectures": ["amd64", "arm64"],
   "category": "architecture",
   "status": "reviewed",

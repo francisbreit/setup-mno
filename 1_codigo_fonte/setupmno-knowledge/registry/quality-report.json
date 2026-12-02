@@ -2015,6 +2015,27 @@
       ]
     },
     {
+      "catalogName": "N8N V3 - FILA (QUEUE)",
+      "editorialStatus": "reviewed",
+      "homologationEvidence": false,
+      "installationStatus": "maintainer-homologated",
+      "integrationMaturity": "not-mapped",
+      "issues": [],
+      "lastOperationalVerification": "",
+      "maturity": "structural",
+      "operationalArchitectures": [],
+      "operationalCoverage": "none",
+      "operationalEvidence": false,
+      "operationalEvidenceIds": [],
+      "scriptSourceDeclared": true,
+      "setupId": "n8n-queue-v3",
+      "sourceClassification": "official-and-internal",
+      "testedArchitectures": [
+        "amd64",
+        "arm64"
+      ]
+    },
+    {
       "catalogName": "N8N TEMPLATES FREE - + DE 2000 WORKFLOWS",
       "editorialStatus": "reviewed",
       "homologationEvidence": false,
@@ -3339,25 +3360,25 @@
     }
   ],
   "evidenceSchemaVersion": 1,
-  "generatedAt": "2026-09-06T00:00:00Z",
+  "generatedAt": "2026-12-01T00:00:00Z",
   "knowledgeVersion": "3.34.2",
   "schemaVersion": 2,
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "summary": {
     "editorialStatuses": {
       "deprecated": 0,
       "draft": 0,
       "homologated": 0,
       "outdated": 0,
-      "reviewed": 157
+      "reviewed": 158
     },
     "homologatedEntries": 0,
     "installationStatuses": {
-      "maintainer-homologated": 157
+      "maintainer-homologated": 158
     },
     "integrationMaturityLevels": {
       "documented": 0,
-      "not-mapped": 157,
+      "not-mapped": 158,
       "suggested": 0,
       "validated": 0
     },
@@ -3368,12 +3389,12 @@
       "operational-reviewed": 1,
       "script-reviewed": 0,
       "source-reviewed": 0,
-      "structural": 156
+      "structural": 157
     },
-    "officialSourceEntries": 138,
+    "officialSourceEntries": 139,
     "officialSourceExceptions": 1,
     "operationalEvidenceEntries": 1,
-    "setupEntries": 157,
+    "setupEntries": 158,
     "unresolvedIssueCount": 28
   }
 }

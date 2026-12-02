@@ -1001,6 +1001,17 @@
     "search": "n8n v2 - fila (queue) automação, workflows, integração ferramenta de automação de workflows visual. conecte apis, serviços e crie automações complexas."
   },
   {
+    "name": "N8N V3 - FILA (QUEUE)",
+    "cats": "Automação, Workflows, Integração",
+    "desc": "Versão 3.4.1 da plataforma de automação de workflows visual em modo fila com Redis, Workers, MCP e Task Runners isolados.",
+    "ram": 8,
+    "ramLabel": "~8GB",
+    "arch": "x86-arm",
+    "stars": 55000,
+    "type": "Individual",
+    "search": "n8n v3 - fila (queue) n8n 3 3.4.1 automação, workflows, integração ferramenta de automação de workflows visual com task runners e modo fila."
+  },
+  {
     "name": "N8N TEMPLATES FREE - + DE 2000 WORKFLOWS",
     "cats": "Automação, Workflows, Integração",
     "desc": "Ferramenta de automação de workflows visual. Conecte APIs, serviços e crie automações complexas.",

@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Woofed CRM no Setup MNO",
   "setupId": "woofed-crm",
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "architectures": [
     "amd64"
   ],

@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Plane no Setup MNO",
   "setupId": "plane",
-  "setupVersion": "7.49.0",
+  "setupVersion": "7.50.0",
   "architectures": ["amd64", "arm64"],
   "category": "overview",
   "status": "reviewed",
