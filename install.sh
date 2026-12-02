@@ -487,20 +487,25 @@ mkdir -p "$TARGET_DIR"
 
 if [ -d "./SetupLowCodeMno" ] && [ ! "$PWD" = "/root" ]; then
     echo -e "${bege}📂 Sincronizando pasta local SetupLowCodeMno...${reset}"
-    cp -r "./SetupLowCodeMno" /root/
+    rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
+    cp -af "./SetupLowCodeMno/." "$TARGET_DIR/"
 elif [ -f "./SetupLowCodeMno.zip" ]; then
     echo -e "${bege}📂 Usando pacote local SetupLowCodeMno.zip...${reset}"
     unzip -q -o "./SetupLowCodeMno.zip" -d /root/
-elif [ -f "$TARGET_DIR/install.sh" ]; then
-    echo -e "${verde}✅ Instalação existente do Setup MNO detectada em $TARGET_DIR.${reset}"
 else
-    echo -e "${amarelo}⬇️  Baixando SetupLowCodeMno oficial do GitHub (Open-Source)...${reset}"
+    if [ -f "$TARGET_DIR/install.sh" ]; then
+        echo -e "${amarelo}🔄 Instalação existente detectada em $TARGET_DIR. Atualizando a partir do GitHub (Open-Source)...${reset}"
+    else
+        echo -e "${amarelo}⬇️  Baixando SetupLowCodeMno oficial do GitHub (Open-Source)...${reset}"
+    fi
     TMP_DIR="/tmp/setupmno_github_download"
     rm -rf "$TMP_DIR"
     mkdir -p "$TMP_DIR"
-    if curl --fail --location --silent --show-error "https://github.com/francisbreit/setup-mno/archive/refs/heads/master.tar.gz" | tar -xz -C "$TMP_DIR" 2>/dev/null; then
+    CACHE_BUSTER=$(date +%s 2>/dev/null || echo 1)
+    if curl --fail --location --silent --show-error "https://github.com/francisbreit/setup-mno/archive/refs/heads/master.tar.gz?t=${CACHE_BUSTER}" | tar -xz -C "$TMP_DIR" 2>/dev/null; then
         echo -e "${verde}✅ Código-fonte baixado do GitHub com sucesso!${reset}"
-        cp -r "$TMP_DIR/setup-mno-master/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno" /root/
+        rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
+        cp -af "$TMP_DIR/setup-mno-master/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno/." "$TARGET_DIR/"
         rm -rf "$TMP_DIR"
     else
         echo -e "${vermelho}❌ Erro ao baixar o repositório do GitHub.${reset}" >&2
@@ -580,14 +585,21 @@ setupmno_ensure_control_runtime() {
     chmod 0755 "$control_dir" 2>/dev/null || true
 
     if [ -d "$control_pkg" ]; then
+        local pkg_changed=0
+        if [ -f "$control_pkg/release.json" ]; then
+            if [ ! -f "$control_dir/release.json" ] || ! cmp -s "$control_pkg/release.json" "$control_dir/release.json" 2>/dev/null; then
+                pkg_changed=1
+            fi
+        fi
         for item in catalog.json release.json protection-boundary.json control-source.tar.gz; do
-            if [ -f "$control_pkg/$item" ] && [ ! -f "$control_dir/$item" ]; then
+            if [ -f "$control_pkg/$item" ] && { [ "$pkg_changed" -eq 1 ] || [ ! -f "$control_dir/$item" ]; }; then
                 cp -p "$control_pkg/$item" "$control_dir/$item" 2>/dev/null || cp "$control_pkg/$item" "$control_dir/$item" 2>/dev/null || true
                 chmod 0644 "$control_dir/$item" 2>/dev/null || true
             fi
         done
         for subdir in knowledge-package homologation-package sre-engine supply-chain; do
-            if [ -d "$control_pkg/$subdir" ] && [ ! -d "$control_dir/$subdir" ]; then
+            if [ -d "$control_pkg/$subdir" ] && { [ "$pkg_changed" -eq 1 ] || [ ! -d "$control_dir/$subdir" ]; }; then
+                rm -rf "$control_dir/$subdir" 2>/dev/null || true
                 cp -rp "$control_pkg/$subdir" "$control_dir/$subdir" 2>/dev/null || cp -r "$control_pkg/$subdir" "$control_dir/$subdir" 2>/dev/null || true
                 chmod -R 0755 "$control_dir/$subdir" 2>/dev/null || true
             fi
