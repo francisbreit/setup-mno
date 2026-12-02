@@ -9,7 +9,7 @@ EXPECTED_BLUEPRINT_FACTORY_VERSION="2.1.0"
 EXPECTED_BLUEPRINT_FIXTURE_ENTRIES="0"
 EXPECTED_QUALITY_SCHEMA_VERSION="2"
 EXPECTED_HOMOLOGATION_RUNNER_VERSION="1.3.0"
-EXPECTED_CONTROL_RELEASE_SHA256="c408fe4ed918b5200eb98dc6eabe7474d235c81fadfb6397565e2c6d1f9b3854"
+EXPECTED_CONTROL_RELEASE_SHA256="5ec3e4c07d93fdd6de52fc9c90264ae6b46958ea0b01eb58c2ed16f3640b684c"
 umask 077
 # Garantir execução como root
 if [ "$EUID" -ne 0 ]; then
@@ -582,8 +582,8 @@ for attempt in 1 2 3; do
 
     # Validação do pacote baixado: integridade zip e presença do Control Center
     if [ -s SetupLowCodeMno.zip ] && \
-       unzip -t -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip >/dev/null 2>&1 && \
-       unzip -l -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip 2>/dev/null | grep -q 'SetupLowCodeMno/\.control-package/release\.json'; then
+       unzip -t -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null >/dev/null 2>&1 && \
+       unzip -l -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null 2>/dev/null | grep -q 'SetupLowCodeMno/\.control-package/release\.json'; then
         download_zip_ok=1
         break
     fi
@@ -599,7 +599,7 @@ fi
 echo -e "XXX\n50\nSETUPMNO: EXTRAINDO ARQUIVOS... 2/8 \nXXX"
 
 # 5. Extração com validação
-unzip -o -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip >/dev/null 2>&1
+unzip -o -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null >/dev/null 2>&1
 if [ $? -ne 0 ] || [ ! -d SetupLowCodeMno ]; then
     echo -e "XXX\n100\nERRO: FALHA NA EXTRAÇÃO. PRESSIONE ENTER PARA SAIR.\nXXX"
     sleep 3

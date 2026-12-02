@@ -57,16 +57,21 @@ python3 -B "$BASE_DIR/1_codigo_fonte/setupmno-control/shc_boundary.py" bind \
     --start-script "$BASE_DIR/1_codigo_fonte/distribuicao_livre/start_arm_full.sh" \
     --release "$BASE_DIR/1_codigo_fonte/arm/SetupLowCodeMno/.control-package/release.json" >/dev/null
 
+if [ -z "${SETUPMNO_ZIP_PASSWORD:-}" ]; then
+    echo -e "\e[31m❌ ERRO: Defina SETUPMNO_ZIP_PASSWORD no ambiente para gerar pacotes legados criptografados (ou use ./2_empacotador/gerar_distribuicao_opensource.sh).\e[0m" >&2
+    exit 1
+fi
+
 # 4. Zipar os ficheiros x86 com senha
 echo -e "${amarelo}📦 Compactando arquivos x86...${reset}"
 cd "$BASE_DIR/1_codigo_fonte/x86"
-zip -q -P "REDACTED_ZIP_PASSWORD" -r "$BASE_DIR/3A_distribuicao_livre/x86/SetupLowCodeMno.zip" SetupLowCodeMno
+zip -q -P "$SETUPMNO_ZIP_PASSWORD" -r "$BASE_DIR/3A_distribuicao_livre/x86/SetupLowCodeMno.zip" SetupLowCodeMno
 cd "$BASE_DIR/2_empacotador"
 
 # 5. Zipar os ficheiros ARM com senha
 echo -e "${amarelo}📦 Compactando arquivos ARM...${reset}"
 cd "$BASE_DIR/1_codigo_fonte/arm"
-zip -q -P "REDACTED_ZIP_PASSWORD" -r "$BASE_DIR/3A_distribuicao_livre/arm/SetupLowCodeMno.zip" SetupLowCodeMno
+zip -q -P "$SETUPMNO_ZIP_PASSWORD" -r "$BASE_DIR/3A_distribuicao_livre/arm/SetupLowCodeMno.zip" SetupLowCodeMno
 cd "$BASE_DIR/2_empacotador"
 
 data_expiracao=$(date +'%d/%m/%Y' -d "+365 days")

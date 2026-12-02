@@ -503,8 +503,8 @@ for attempt in 1 2 3; do
 
     # Validação do pacote baixado: integridade zip e presença do Control Center
     if [ -s SetupLowCodeMno.zip ] && \
-       unzip -t -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip >/dev/null 2>&1 && \
-       unzip -l -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip 2>/dev/null | grep -q 'SetupLowCodeMno/\.control-package/release\.json'; then
+       unzip -t -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null >/dev/null 2>&1 && \
+       unzip -l -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null 2>/dev/null | grep -q 'SetupLowCodeMno/\.control-package/release\.json'; then
         download_zip_ok=1
         break
     fi
@@ -520,7 +520,7 @@ fi
 echo -e "XXX\n50\nSETUPMNO: EXTRAINDO ARQUIVOS... 2/8 \nXXX"
 
 # 5. Extração com validação
-unzip -o -P REDACTED_ZIP_PASSWORD SetupLowCodeMno.zip >/dev/null 2>&1
+unzip -o -P "${SETUPMNO_ZIP_PASSWORD:-}" SetupLowCodeMno.zip </dev/null >/dev/null 2>&1
 if [ $? -ne 0 ] || [ ! -d SetupLowCodeMno ]; then
     echo -e "XXX\n100\nERRO: FALHA NA EXTRAÇÃO. PRESSIONE ENTER PARA SAIR.\nXXX"
     sleep 3

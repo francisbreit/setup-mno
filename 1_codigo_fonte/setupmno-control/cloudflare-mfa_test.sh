@@ -153,13 +153,13 @@ hetzner_alias=$(nome_servidor="Hetzner 1" prepare_cloudflare_mfa_enrollment_emai
 [ "$hetzner_alias" = "admin+hetzner1@gmail.com" ]
 
 hetzner_url_alias=$(url_control="setupnode1.example.com" prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial)
-[ "$hetzner_url_alias" = "admin+hetzner1@gmail.com" ]
+[ "$hetzner_url_alias" = "admin+node1@gmail.com" ]
 
 hetzner_direct_alias=$(prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial 'setupnode1.example.com')
-[ "$hetzner_direct_alias" = "admin+hetzner1@gmail.com" ]
+[ "$hetzner_direct_alias" = "admin+node1@gmail.com" ]
 
 setupmno_prefix_alias=$(prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial 'setupmnonode1.example.com')
-[ "$setupmno_prefix_alias" = "admin+hetzner1@gmail.com" ]
+[ "$setupmno_prefix_alias" = "admin+node1@gmail.com" ]
 
 ip_alias=$(prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial '203.0.113.10')
 [[ "$ip_alias" =~ ^admin\+mno[0-9a-f]+@gmail\.com$ ]]
@@ -168,16 +168,16 @@ hermes_alias=$(nome_servidor="Hermes 1" prepare_cloudflare_mfa_enrollment_email 
 [ "$hermes_alias" = "admin+hermes1@gmail.com" ]
 
 setup1001a_alias=$(url_control="setup1001a.example.com" prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial)
-[ "$setup1001a_alias" = "admin+1945b@gmail.com" ]
+[ "$setup1001a_alias" = "admin+1001a@gmail.com" ]
 
 mock_tunnel_tmp=$(mktemp -d /tmp/tmp.XXXXXX)
 printf '%s\n' '{"result":{"config":{"ingress":[{"hostname":"setupnode1.example.com","service":"http://mnoctrl4baf7b0-web_mnoctrl4baf7b0-web:8080"}]}}}' >"$mock_tunnel_tmp/token-tunnel.json"
 hetzner_discovered_alias=$(url_control="" hostname="" nome_servidor="" SETUPMNO_SERVER_NAME="" prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' initial)
 rm -rf "$mock_tunnel_tmp"
-[ "$hetzner_discovered_alias" = "admin+hetzner1@gmail.com" ]
+[ "$hetzner_discovered_alias" = "admin+node1@gmail.com" ]
 
 hetzner_reactivation_qr=$(whiptail() { if printf "%s " "$@" | grep -q -- "--menu"; then printf "%s" "NOVO_QR" >&2; fi; return 0; }; prepare_cloudflare_mfa_enrollment_email 'admin@gmail.com' reactivation 'setupnode1.example.com')
-[[ "$hetzner_reactivation_qr" =~ ^admin\+hetzner1[0-9]{10}@gmail\.com$ ]]
+[[ "$hetzner_reactivation_qr" =~ ^admin\+node1[0-9]{10}@gmail\.com$ ]]
 
 org_fixture="$test_dir/org.json"
 org_payload="$test_dir/org-payload.json"

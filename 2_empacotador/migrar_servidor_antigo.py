@@ -7,6 +7,7 @@ Ferramenta Oficial de Compatibilidade e Modernização de Servidores Antigos
 """
 
 import argparse
+import base64
 import getpass
 import json
 import os
@@ -184,7 +185,7 @@ class MigrationPipeline:
         url = f"https://api.cloudflare.com/client/v4/accounts/{self.cf_account_id}/cfd_tunnel"
         payload = json.dumps({
             "name": self.new_tunnel_name,
-            "tunnel_secret": "REDACTED_TUNNEL_SECRET_BASE64",
+            "tunnel_secret": base64.b64encode(os.urandom(32)).decode("ascii"),
             "config_src": "cloudflare"
         }).encode()
         req = urllib.request.Request(
