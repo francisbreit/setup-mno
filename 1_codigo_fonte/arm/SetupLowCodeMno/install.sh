@@ -924,6 +924,26 @@ fi
 CONTROL_CENTER_MENU=()
 CONTROL_CENTER_FREE_MENU=()
 CONTROL_CENTER_MFA_MENU=("CONFIGURAR MFA CONTROL CENTER" "")
+_MNO_TERM_COLS=$(tput cols 2>/dev/null || printf '96')
+[ "$_MNO_TERM_COLS" -gt 0 ] 2>/dev/null || _MNO_TERM_COLS=96
+_MNO_TERM_LINES=$(tput lines 2>/dev/null || printf '28')
+[ "$_MNO_TERM_LINES" -gt 0 ] 2>/dev/null || _MNO_TERM_LINES=28
+MENU_H=22
+MENU_L=12
+if [ "$_MNO_TERM_LINES" -lt 24 ]; then
+    MENU_H=$((_MNO_TERM_LINES - 2))
+    [ "$MENU_H" -lt 15 ] && MENU_H=15
+    MENU_L=$((MENU_H - 9))
+    [ "$MENU_L" -lt 5 ] && MENU_L=5
+fi
+if [ "$_MNO_TERM_COLS" -ge 94 ]; then
+    MENU_W=90
+    SETUPMNO_MENU_COMPACT=0
+else
+    MENU_W=$((_MNO_TERM_COLS - 2))
+    [ "$MENU_W" -lt 70 ] && MENU_W=70
+    SETUPMNO_MENU_COMPACT=1
+fi
 LANGUAGE_MENU=("IDIOMA / LANGUAGE" "$(setupmno_t menu.lang_desc)")
 FLEET_HUB_MENU=("⎇ MNO FLEET HUB" "")
 APP_STUDIO_MENU=("🚀 SETUP MNO APP STUDIO [BETA]" "")
@@ -939,7 +959,7 @@ fi
 if [[ ! "$PLANO" = *free* ]]; then
 
 CHOICE=$(
-whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" "$MENU_H" "$MENU_W" "$MENU_L" \
     "ACTIVEPIECES" "" \
     "ADGUARDHOME" "" \
     "AFFINE" "" \
@@ -1280,7 +1300,7 @@ fi
 
 if [ "$PLANO" == "free" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" "$MENU_H" "$MENU_W" "$MENU_L" \
     "CLICKHOUSE" ""   \
     "DATABASUS" ""   \
     "DIRECTUS" "" \
@@ -1625,7 +1645,7 @@ fi
 
 if [ "$PLANO" == "free1" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" "$MENU_H" "$MENU_W" "$MENU_L" \
     "DATABASUS" ""   \
     "EVOLUTION 2.0 API PADRÃO" ""  \
     "EVOLUTION CRM" ""  \
@@ -1962,7 +1982,7 @@ fi
 
 if [ "$PLANO" == "free2" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" "$MENU_H" "$MENU_W" "$MENU_L" \
     "EVOLUTION 2.0 API PADRÃO" ""  \
     "EVOLUTION CRM" ""  \
     "EVOLUTION GO" ""  \

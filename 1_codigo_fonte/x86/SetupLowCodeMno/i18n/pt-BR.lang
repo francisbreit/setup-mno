@@ -49,8 +49,8 @@ _mno_tr 'install.license_invalid_msg' 'O estado local do plano está ausente ou 
 _mno_tr 'install.plan_save_err_title' 'ERRO AO SALVAR O PLANO'
 _mno_tr 'install.plan_save_err_msg' 'Não foi possível atualizar o estado local do plano com segurança. O menu não será aberto para evitar uma sessão inconsistente.'
 
-_mno_tr 'install.title_trial' 'SETUP MNO v%s - Plano: %s 7 Dias - Restam: %s dias - Idioma: %s'
-_mno_tr 'install.title_std' 'SETUP MNO v%s - Plano: %s - Instalação: %s - Idioma: %s'
+_mno_tr 'install.title_trial' 'SETUP MNO v%s | %s 7d (%sd) [%s]'
+_mno_tr 'install.title_std' 'SETUP MNO v%s | %s | %s [%s]'
 
 _mno_tr 'install.ctrl_exists_title' 'SETUP MNO CONTROL CENTER'
 _mno_tr 'install.ctrl_exists_msg' $'Já existe um Setup MNO Control Center neste servidor.\n\nSomente uma instalação é permitida por servidor.'
@@ -82,17 +82,17 @@ _mno_tr 'install.fleet_missing' 'O componente MNO Fleet Hub não foi encontrado.
 _mno_tr 'install.studio_pro_msg' $'O módulo 🚀 SETUP MNO APP STUDIO [BETA] é um recurso exclusivo dos planos PRO e PRO MASTER.\n\nCom ele você pode:\n• Fazer deploy a 1 clique de códigos gerados por IA (Cursor, Lovable, v0, Bolt)\n• Sincronizar e atualizar repositórios Git (GitHub/GitLab) com Zero-Downtime\n• Fazer deploy de imagens oficiais do Docker Hub\n• Conectar automaticamente ao PostgreSQL e Redis da VPS\n• Roteamento seguro via Cloudflare Tunnel ou Traefik com SSL automático\n\nPara desbloquear o App Studio e ter acesso à Academia MNO:\n👉 https://manualnegocioonline.com.br/pro\n\nPressione ENTER para voltar ao Menu Principal.'
 _mno_tr 'install.studio_missing' 'O componente Setup MNO App Studio não foi encontrado em %s.'
 
-_mno_tr 'menu.select_app' 'Selecione um App: Use as setas do teclado e pressione ENTER'
-_mno_tr 'menu.lang_desc' 'Alterar idioma / Change language (PT-BR/EN/ES)'
+_mno_tr 'menu.select_app' 'Selecione um App (setas + ENTER):'
+_mno_tr 'menu.lang_desc' 'PT-BR / EN / ES'
 _mno_tr 'menu.already_installed' $'Aviso: %s já está instalado. Não é permitido instalar mais de uma instância.\n\nDigite ENTER para voltar ao Menu Principal.'
 _mno_tr 'menu.free_locked' $'A ferramenta %s não está disponível no plano %s.\n\nEntre em contato conosco:\n- WhatsApp: %s e adquira o plano PRO.\n\nPressione ENTER para voltar ao Menu Principal.'
-_mno_tr 'menu.restart_desc' 'Reiniciar serviços no Docker Swarm'
-_mno_tr 'menu.delete_desc' 'Remover stacks e aplicações do Docker'
-_mno_tr 'menu.dns_desc' 'Gerar registros DNS (Cloudflare/manual)'
-_mno_tr 'menu.essentials_desc' 'Tornar Postgres, Redis e PgBouncer editáveis'
-_mno_tr 'menu.security_desc' 'Auditoria local somente leitura do servidor'
-_mno_tr 'menu.mfa_desc' 'Configurar autenticação 2 fatores'
-_mno_tr 'menu.exit_desc' 'Sair do painel Setup MNO'
+_mno_tr 'menu.restart_desc' 'Reiniciar'
+_mno_tr 'menu.delete_desc' 'Remover apps'
+_mno_tr 'menu.dns_desc' 'Registros DNS'
+_mno_tr 'menu.essentials_desc' 'Portainer'
+_mno_tr 'menu.security_desc' 'Auditoria'
+_mno_tr 'menu.mfa_desc' 'Configurar 2FA'
+_mno_tr 'menu.exit_desc' 'Sair'
 
 # --- cloudflare_app_guard.sh ---
 _mno_tr 'guard.title' 'HOSTNAME JÁ UTILIZADO'

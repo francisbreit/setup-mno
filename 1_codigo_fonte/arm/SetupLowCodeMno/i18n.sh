@@ -208,6 +208,9 @@ setupmno_lang_set() {
 setupmno_t() {
     local key="$1" template=""
     shift || true
+    if [ "${SETUPMNO_MENU_COMPACT:-0}" = "1" ] && [[ "$key" == menu.*_desc ]]; then
+        return 0
+    fi
     if [ -n "${SETUPMNO_I18N_ACTIVE[$key]+x}" ]; then
         template="${SETUPMNO_I18N_ACTIVE[$key]}"
     elif [ -n "${SETUPMNO_I18N_FALLBACK[$key]+x}" ]; then

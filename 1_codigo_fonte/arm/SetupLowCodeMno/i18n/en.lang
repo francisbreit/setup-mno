@@ -49,8 +49,8 @@ _mno_tr 'install.license_invalid_msg' 'The local plan state is missing or unsafe
 _mno_tr 'install.plan_save_err_title' 'ERROR SAVING PLAN'
 _mno_tr 'install.plan_save_err_msg' 'Could not safely update local plan state. The menu will not open to avoid an inconsistent session.'
 
-_mno_tr 'install.title_trial' 'SETUP MNO v%s - Plan: %s 7 Days - Left: %s days - Language: %s'
-_mno_tr 'install.title_std' 'SETUP MNO v%s - Plan: %s - Mode: %s - Language: %s'
+_mno_tr 'install.title_trial' 'SETUP MNO v%s | %s 7d (%sd) [%s]'
+_mno_tr 'install.title_std' 'SETUP MNO v%s | %s | %s [%s]'
 
 _mno_tr 'install.ctrl_exists_title' 'SETUP MNO CONTROL CENTER'
 _mno_tr 'install.ctrl_exists_msg' $'A Setup MNO Control Center instance is already installed on this server.\n\nOnly one installation is allowed per server.'
@@ -82,17 +82,17 @@ _mno_tr 'install.fleet_missing' 'MNO Fleet Hub component was not found. Update o
 _mno_tr 'install.studio_pro_msg' $'🚀 SETUP MNO APP STUDIO [BETA] is exclusive to PRO and PRO MASTER plans.\n\nWith it you can:\n• 1-click deploy AI-generated apps (Cursor, Lovable, v0, Bolt)\n• Zero-downtime sync with Git repos (GitHub/GitLab)\n• Deploy official Docker Hub images\n• Auto-connect to VPS PostgreSQL and Redis\n• Secure routing via Cloudflare Tunnel or Traefik SSL\n\nTo unlock App Studio:\n👉 https://manualnegocioonline.com.br/pro\n\nPress ENTER to return to Main Menu.'
 _mno_tr 'install.studio_missing' 'Setup MNO App Studio component was not found at %s.'
 
-_mno_tr 'menu.select_app' 'Select an App: Use arrow keys and press ENTER'
-_mno_tr 'menu.lang_desc' 'Change language / Mudar idioma (PT-BR/EN/ES)'
+_mno_tr 'menu.select_app' 'Select an App (Arrows + ENTER):'
+_mno_tr 'menu.lang_desc' 'PT-BR / EN / ES'
 _mno_tr 'menu.already_installed' $'Notice: %s is already installed. Multiple instances are not allowed.\n\nPress ENTER to return to Main Menu.'
 _mno_tr 'menu.free_locked' $'Tool %s is not available on plan %s.\n\nContact us:\n- WhatsApp: %s to upgrade to PRO.\n\nPress ENTER to return to Main Menu.'
-_mno_tr 'menu.restart_desc' 'Restart Docker Swarm services'
-_mno_tr 'menu.delete_desc' 'Remove Docker stacks and apps'
-_mno_tr 'menu.dns_desc' 'Generate DNS records (Cloudflare/manual)'
-_mno_tr 'menu.essentials_desc' 'Make Postgres, Redis & PgBouncer editable'
-_mno_tr 'menu.security_desc' 'Read-only local server security audit'
-_mno_tr 'menu.mfa_desc' 'Configure 2-factor authentication'
-_mno_tr 'menu.exit_desc' 'Exit Setup MNO panel'
+_mno_tr 'menu.restart_desc' 'Restart apps'
+_mno_tr 'menu.delete_desc' 'Uninstall'
+_mno_tr 'menu.dns_desc' 'DNS Records'
+_mno_tr 'menu.essentials_desc' 'Portainer'
+_mno_tr 'menu.security_desc' 'Security Audit'
+_mno_tr 'menu.mfa_desc' 'Setup 2FA'
+_mno_tr 'menu.exit_desc' 'Exit'
 
 # --- cloudflare_app_guard.sh ---
 _mno_tr 'guard.title' 'HOSTNAME ALREADY IN USE'
