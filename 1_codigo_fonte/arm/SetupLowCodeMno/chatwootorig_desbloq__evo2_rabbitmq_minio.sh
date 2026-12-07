@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -63,14 +65,14 @@ fi
 
 function msg() {
 		msg=$1
-		whiptail --title "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO: FERRAMENTA MULTICANAIS" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(_t "app.cw.title" "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO: FERRAMENTA MULTICANAIS")" --msgbox "$msg" --fb 10 70;
 	}
 
   while true; do
 CHOICE=$(
-whiptail --title "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO: FERRAMENTA MULTICANAIS" --menu "Aperte ENTER para iniciar a instalação do CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(_t "app.cw.title" "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO: FERRAMENTA MULTICANAIS")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "Chatwoot + Evolution 2.0 + RabbitMQ + MinIO" "$INSTALL_TYPE")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -97,11 +99,11 @@ sleep 2
 if [[ ("$minio_container" == "") ]]; then
 
 while true ; do
-    painel=$(whiptail --title "Dominio do Painel do Minio" --inputbox "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) 
+    painel=$(whiptail --title "$(_t "app.c.minio_t_panel" "Dominio do Painel do Minio")" --inputbox "$(_t "app.c.minio_p_panel" "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) 
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $painel ]]; then 
-            msg "Digite o dominio do painel do Minio para poder continuar" 
+            msg "$(_t "app.c.minio_err_panel" "Digite o dominio do painel do Minio para poder continuar")" 
             continue 
         else 
             break
@@ -114,11 +116,11 @@ done
 
 
 while true ; do
-    publico=$(whiptail --title "Dominio Público do Minio" --inputbox "Digite o dominio Público (ex: s3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) 
+    publico=$(whiptail --title "$(_t "app.c.minio_t_pub" "Dominio Público do Minio")" --inputbox "$(_t "app.c.minio_p_pub" "Digite o dominio Público (ex: s3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) 
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $publico ]]; then 
-            msg "Digite o dominio público do Minio para poder continuar" 
+            msg "$(_t "app.c.minio_err_pub" "Digite o dominio público do Minio para poder continuar")" 
             continue 
         else 
             break
@@ -129,11 +131,11 @@ while true ; do
 done
 
 while true ; do
-    usuariominio=$(whiptail --title "Nome do Usuário do Minio" --inputbox "Digite o Usuário do Minio (ex: SeuNome):" --fb 12 60 3>&1 1>&2 2>&3) 
+    usuariominio=$(whiptail --title "$(_t "app.c.minio_t_user" "Nome do Usuário do Minio")" --inputbox "$(_t "app.c.minio_p_user" "Digite o Usuário do Minio (ex: SeuNome):")" --fb 12 60 3>&1 1>&2 2>&3) 
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ (-z $usuariominio) || ("$usuariominio" =~ [^a-zA-Z0-9]) || (${#usuariominio} -gt 16) ]]; then 
-            msg "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar" 
+            msg "$(_t "app.c.minio_err_user" "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar")" 
             continue 
         else 
             break
@@ -144,11 +146,11 @@ while true ; do
 done
 
 while true ; do
-    senhaminio=$(whiptail --title "Senha do Minio" --inputbox "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):" --fb 12 60 3>&1 1>&2 2>&3) 
+    senhaminio=$(whiptail --title "$(_t "app.c.minio_t_pw" "Senha do Minio")" --inputbox "$(_t "app.c.minio_p_pw" "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):")" --fb 12 60 3>&1 1>&2 2>&3) 
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ (-z $senhaminio) || ("$senhaminio" =~ [^a-zA-Z0-9]) || (${#senhaminio} -lt 8) || (${#senhaminio} -gt 16) ]]; then 
-            msg "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar" 
+            msg "$(_t "app.c.minio_err_pw" "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar")" 
             continue 
         else 
             break
@@ -177,7 +179,7 @@ if [[ -f "$dados_minio_file" ]]; then
     MINIO_PUBLIC_URL=$(grep "MINIO_PUBLIC_URL:" "$dados_minio_file" | awk '{print $2}')
     MINIO_ADMIN_URL=$(grep "MINIO_ADMIN_URL:" "$dados_minio_file" | awk '{print $2}')
 else
-    whiptail --title "Erro" --msgbox "Minio instalado, mas os dados de acesso não foram encontrados. A presente instalação acessa credenciais pré-gravadas em uma pasta. Se sua instalação não é recente, pode ser que o Setup-MNO não criou esta pasta. Use outro template de instalação de Chatwoot sem o Minio. Digite enter para abortar a instalação." 15 60
+    whiptail --title "$(_t "app.c.t_err" "Erro")" --msgbox "$(_t "app.cw.e_minio_missing" "Minio instalado, mas os dados de acesso não foram encontrados. A presente instalação acessa credenciais pré-gravadas em uma pasta. Se sua instalação não é recente, pode ser que o Setup-MNO não criou esta pasta. Use outro template de instalação de Chatwoot sem o Minio. Digite enter para abortar a instalação.")" 15 60
     exit 0
 fi
 
@@ -194,7 +196,7 @@ sufixo_app=$(date | md5sum | head -c7 | tr '[:upper:]' '[:lower:]')
 
 
 while true ; do
-		painelrabbitmq=$(whiptail --title "URL do Painel do RabbitMq" --inputbox "Digite o Link do Painel (ex: fila.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		painelrabbitmq=$(whiptail --title "$(_t "app.cw.t_rmq_url" "URL do Painel do RabbitMq")" --inputbox "$(_t "app.cw.p_rmq_url" "Digite o Link do Painel (ex: fila.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $painelrabbitmq ]] ; then msg "Digite o link do painel do Rabbitmq para poder continuar" ; continue ; else break; fi
 		else
@@ -203,7 +205,7 @@ while true ; do
 	done
 
       while true ; do
-		usuariomq=$(whiptail --title "Usuário do Rabbitmq" --inputbox "Digite o Usuario do RabbitMq, sem caracteres especiais e até 16 digitos(ex: Nome):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		usuariomq=$(whiptail --title "$(_t "app.cw.t_rmq_user" "Usuário do Rabbitmq")" --inputbox "$(_t "app.cw.p_rmq_user" "Digite o Usuario do RabbitMq, sem caracteres especiais e até 16 digitos(ex: Nome):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
     if [[ (-z $usuariomq) || ("$usuariomq" =~ [^a-zA-Z0-9]) || (${#usuariomq} -gt 16) ]] ; then msg "Digite o Usuario do RabbitMq, sem caracteres especiais e até 16 digitos para poder continuar" ; continue ; else break; fi
 		else
@@ -212,7 +214,7 @@ while true ; do
 	done
 
      while true ; do
-		senhamq=$(whiptail --title "Criar senha do Rabbitmq" --inputbox "Crie uma senha para o RabbitMq, sem caracteres especiais e até 16 digitos(ex: AgdhRtuipoo):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		senhamq=$(whiptail --title "$(_t "app.cw.t_rmq_pw" "Criar senha do Rabbitmq")" --inputbox "$(_t "app.cw.p_rmq_pw" "Crie uma senha para o RabbitMq, sem caracteres especiais e até 16 digitos(ex: AgdhRtuipoo):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
     if [[ (-z $senhamq) || ("$senhamq" =~ [^a-zA-Z0-9]) || (${#senhamq} -gt 16) ]] ; then msg "Digite uma senha para o RabbitMq, sem caracteres especiais e até 16 digitos para poder continuar" ; continue ; else break; fi
 		else
@@ -234,7 +236,7 @@ nome_app_rabbitmq=$nome_principal_rabbitmq$sufixo_app
 #  Chatwoot variaveis - inicio
 
   while true ; do
-		dominiochat=$(whiptail --title "URL do Chatwoot" --inputbox "Digite o dominio para acessar o Chatwoot (ex: app.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominiochat=$(whiptail --title "$(_t "app.cw.t_url" "URL do Chatwoot")" --inputbox "$(_t "app.cw.p_url" "Digite o dominio para acessar o Chatwoot (ex: app.dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $dominiochat ]] ; then msg "Digite o link do Chatwoot para poder continuar" ; continue ; else break; fi
 		else
@@ -243,7 +245,7 @@ nome_app_rabbitmq=$nome_principal_rabbitmq$sufixo_app
 	done
 
   while true ; do
-		nomeempresa=$(whiptail --title "Nome da Empresa" --inputbox "Digite o nome de sua empresa no Chatwoot (ex: Oficina Linhares):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		nomeempresa=$(whiptail --title "$(_t "app.cw.t_org" "Nome da Empresa")" --inputbox "$(_t "app.cw.p_org" "Digite o nome de sua empresa no Chatwoot (ex: Oficina Linhares):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $nomeempresa ]] ; then msg "Digite o nome de sua Chatwoot para poder continuar" ; continue ; else break; fi
 		else
@@ -253,7 +255,7 @@ nome_app_rabbitmq=$nome_principal_rabbitmq$sufixo_app
 
 
      while true ; do
-		emailchat=$(whiptail --title "Email de SMTP" --inputbox "Digite seu email de SMTP para envio de mensagens (ex: contato@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		emailchat=$(whiptail --title "$(_t "app.cw.t_email" "Email de SMTP")" --inputbox "$(_t "app.cw.p_email" "Digite seu email de SMTP para envio de mensagens (ex: contato@dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $emailchat ]] ; then msg "Digite um email de SMTP do Chatwoot para poder continuar" ; continue ; else break; fi
 		else
@@ -261,21 +263,21 @@ nome_app_rabbitmq=$nome_principal_rabbitmq$sufixo_app
 		fi
 	done
 
-    hostsmtpchatwoot=$(whiptail --title "Host do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o Host do seu SMTP (ex: mail.seudominio_smtp.com.br :" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    hostsmtpchatwoot=$(whiptail --title "$(_t "app.cw.t_host" "Host do SMTP")" --inputbox "$(_t "app.cw.p_host" "Pressione ENTER para configurar depois, ou digite o Host do seu SMTP (ex: mail.seudominio_smtp.com.br :")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $hostsmtpchatwoot ]] ; then hostsmtpchatwoot=mail.seudominio_smtp.com.br ; fi else echo "saindo..." ; exit ; fi
 
 
-    dominiosmtpchatwoot=$(whiptail --title "Dominio do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o Dominio do seu SMTP (ex: seudominiosmto.br :" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    dominiosmtpchatwoot=$(whiptail --title "$(_t "app.cw.t_sdom" "Dominio do SMTP")" --inputbox "$(_t "app.cw.p_sdom" "Pressione ENTER para configurar depois, ou digite o Dominio do seu SMTP (ex: seudominiosmto.br :")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $dominiosmtpchatwoot ]] ; then dominiosmtpchatwoot=seudominio_smtp.com.br ; fi else echo "saindo..." ; exit ; fi
 
      
-     smtpchatwoot=$(whiptail --title "Usuario do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o usuario do seu SMTP (ex: suporte@seusite.com.br :" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+     smtpchatwoot=$(whiptail --title "$(_t "app.cw.t_suser" "Usuario do SMTP")" --inputbox "$(_t "app.cw.p_suser" "Pressione ENTER para configurar depois, ou digite o usuario do seu SMTP (ex: suporte@seusite.com.br :")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $smtpchatwoot ]] ; then smtpchatwoot=usuario@seusite.com.br ; fi else echo "saindo..." ; exit ; fi
 
-     portachatwoot=$(whiptail --title "Porta do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+     portachatwoot=$(whiptail --title "$(_t "app.c.smtp_t_port" "Porta do SMTP")" --inputbox "$(_t "app.c.smtp_p_port" "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $portachatwoot ]] ; then portachatwoot=465 ; fi else echo "saindo..." ; exit ; fi
     
-    senhaemailchatwoot=$(whiptail --title "Senha do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite Senha do seu Email:" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    senhaemailchatwoot=$(whiptail --title "$(_t "app.cw.t_spw" "Senha do SMTP")" --inputbox "$(_t "app.cw.p_spw" "Pressione ENTER para configurar depois, ou digite Senha do seu Email:")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $senhaemailchatwoot ]] ; then senhaemailchatwoot=102030 ; fi else echo "saindo..." ; exit ; fi
     
 # Criando variaveis e banco
@@ -297,16 +299,16 @@ container_id=$(docker ps -qf name=postgres)
 #  Evolution variaveis - inicio
 
 while true ; do
-		dominio=$(whiptail --title "URL da Evolution 2 API" --inputbox "Digite seu dominio para acessar a api (ex: api.dominio.com): " --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominio=$(whiptail --title "$(_t "app.cw.t_url_simple" "URL da Evolution 2 API")" --inputbox "$(_t "app.evo2.p_url" "Digite seu dominio para acessar a api (ex: api.dominio.com): ")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-			if [[ -z $dominio ]] ; then msg "Digite o link da Evolution API para poder continuar" ; continue ; else break; fi
+			if [[ -z $dominio ]] ; then msg "$(_t "app.evo2.e_url" "Digite o link da Evolution API para poder continuar")" ; continue ; else break; fi
 		else
 			echo $dominio ; echo "saindo..."  &  exit 0 ;
 		fi
 	done
 
       while true ; do
-		client=$(whiptail --title "Nome da Empresa" --inputbox "Digite o nome da sua empresa (ex: MNOzap):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		client=$(whiptail --title "$(_t "app.cw.t_org" "Nome da Empresa")" --inputbox "$(_t "app.evo2.p_client" "Digite o nome da sua empresa (ex: MNOzap):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $client ]] ; then msg "Digite o nome da empresa para poder continuar" ; continue ; else break; fi
 		else
@@ -315,7 +317,7 @@ while true ; do
 	done
 chave_hexadecimal=$(openssl rand -hex 16)
      while true ; do
-		key=$(whiptail --title "Global API Key" --inputbox "Digite a Api Global Key (sugestão gerada aleatóriamente: $chave_hexadecimal):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		key=$(whiptail --title "$(_t "app.cw.t_key_simple" "Global API Key")" --inputbox "$(_t "app.cw.p_key" "Digite a Api Global Key (sugestão gerada aleatóriamente: %s):" "$chave_hexadecimal")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $key ]] ; then msg "Crie uma Global APi Key para oa Evolution, para poder continuar" ; continue ; else break; fi
 		else
@@ -328,7 +330,7 @@ chave_hexadecimal=$(openssl rand -hex 16)
 # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stacks no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stacks no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer_s" "Criar Stacks no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1s" "Digite 0 para poder editar stacks no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
 		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stacks no portainer ou 1 para não poder editar" ; continue ; else break; fi
@@ -379,8 +381,8 @@ nome_evo_redis=$nome_app_evolution$nome_redis
 } || true
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link Admin Minio: $MINIO_ADMIN_URL\n2) Link Público Minio: $MINIO_PUBLIC_URL\n3) Usuário do Minio: $MINIO_USER\n4) Senha do Minio: $MINIO_PASSWORD\n5) Link do chatwoot: $dominiochat\n6) Email SMTP: $emailchat\n7) Nome da Empresa: $nomeempresa\n8) Host SMTP: $hostsmtpchatwoot\n9) Dominio SMTP: $dominiosmtpchatwoot\n10) Usuario do SMTP: $smtpchatwoot\n11) Porta SMTP: $portachatwoot\n12) Senha do Email: $senhaemailchatwoot\n13) Dominio Evolution API: $dominio\n14) Nome Empresa: $client\n15) Global API Key: $key\n16) Link do Painel Rabbitmq: $painelrabbitmq\n17) Usuario do RabbitMq: $usuariomq\n18) Senha do RabbitMq: $senhamq\n19) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link Admin Minio: $MINIO_ADMIN_URL\n2) Link Público Minio: $MINIO_PUBLIC_URL\n3) Usuário do Minio: $MINIO_USER\n4) Senha do Minio: $MINIO_PASSWORD\n5) Link do chatwoot: $dominiochat\n6) Email SMTP: $emailchat\n7) Nome da Empresa: $nomeempresa\n8) Host SMTP: $hostsmtpchatwoot\n9) Dominio SMTP: $dominiosmtpchatwoot\n10) Usuario do SMTP: $smtpchatwoot\n11) Porta SMTP: $portachatwoot\n12) Senha do Email: $senhaemailchatwoot\n13) Dominio Evolution API: $dominio\n14) Nome Empresa: $client\n15) Global API Key: $key\n16) Link do Painel Rabbitmq: $painelrabbitmq\n17) Usuario do RabbitMq: $usuariomq\n18) Senha do RabbitMq: $senhamq\n19) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 25 80
 
 # Solicita confirmação dentro de um loop
@@ -392,16 +394,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 #
@@ -1527,7 +1529,7 @@ echo -e "XXX\n100\nFINALIZANDO INST. CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + M
 
 sleep 3
 
-}|whiptail --title "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessrios" 6 60 0
+}|whiptail --title "$(_t "app.cw.prog" "CHATWOOTORIG + EVOLUTION 2.0 + RABBITMQ + MINIO PROGRESSO DA INSTALAÇÃO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 cd 
 #
@@ -1560,9 +1562,9 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     done
 
     if [ $failed_domains -eq 0 ]; then
-        whiptail --title "Sucesso" --msgbox "Instalação concluída com sucesso! Cloudflare Tunnel configurado.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.cw.done_cf" "Instalação concluída com sucesso! Cloudflare Tunnel configurado.\n\nPressione ENTER para voltar ao Menu Principal")" 20 78
     else
-        whiptail --title "Aviso" --msgbox "Instalação concluída, mas $failed_domains domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_warn" "Aviso")" --msgbox "$(_t "app.c.done_dns_warn" "Instalação concluída, mas %s domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" "$failed_domains")" 20 78
     fi
 else
     # [Mantém o código existente para INSTALAÇÃO TRADICIONAL]
@@ -1584,9 +1586,9 @@ else
     [[ "$dns_ip5" != "$ip_servidor" ]] && status=1
 
     if [[ $status -eq 1 ]]; then
-        whiptail --title "Erro" --msgbox "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS." 20 78
+        whiptail --title "$(_t "app.c.t_err" "Erro")" --msgbox "$(_t "app.c.err_subdomains" "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS.")" 20 78
     else
-        whiptail --title "Sucesso" --msgbox "Instalação concluída com sucesso! Tecle enter para continuar." 20 78
+        whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.c.done_ok" "Instalação concluída com sucesso! Tecle enter para continuar.")" 20 78
     fi
 fi
 

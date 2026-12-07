@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # HOPPSCOTCH — ecossistema self-hosted para desenvolvimento, teste e colaboração com APIs.
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 umask 077
 
@@ -31,7 +33,7 @@ ask_required() {
             printf '%s' "$value"
             return
         }
-        msg "Este campo é obrigatório."
+        msg "$(_t "app.c.req_field" "Este campo é obrigatório.")"
     done
 }
 
@@ -45,7 +47,7 @@ while true; do
        [[ "$url_hoppscotch" == *.* ]]; then
         break
     fi
-    msg "Informe somente o domínio, sem http://, https://, barras ou caminhos."
+    msg "$(_t "app.c.domain_fmt_err" "Informe somente o domínio, sem http://, https://, barras ou caminhos.")"
 done
 
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] &&
@@ -59,7 +61,7 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] &&
         "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/configurations" \
         >"$route_check" 2>/dev/null; then
         rm -f "$route_check"
-        msg "Não foi possível consultar o Cloudflare Tunnel. Verifique as credenciais e tente novamente."
+        msg "$(_t "app.c.cf_conn_err" "Não foi possível consultar o Cloudflare Tunnel. Verifique as credenciais e tente novamente.")"
         exit 1
     fi
     existing_service=$(jq -r --arg host "$url_hoppscotch" \
@@ -74,7 +76,7 @@ fi
 while true; do
     criar_portainer=$(ask_required "2/2 — Criar Stack no Portainer?\n\n0 = editável no Portainer\n1 = direto no Docker")
     [[ "$criar_portainer" =~ ^[01]$ ]] && break
-    msg "Digite somente 0 ou 1."
+    msg "$(_t "app.c.port_err5" "Digite somente 0 ou 1.")"
 done
 
 nome_principal="hoppscotch"
@@ -91,7 +93,7 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     fi
 fi
 
-whiptail --title "Confirmar instalação" --yesno \
+whiptail --title "$(_t "app.c.t_confirm2" "Confirmar instalação")" --yesno \
     "Hoppscotch\n\nDomínio: $url_hoppscotch\nAplicação: https://$url_hoppscotch\nAdministração: https://$url_hoppscotch/admin\nInstalação: $dns_mode\nStack: $([ "$criar_portainer" = "0" ] && echo "Portainer editável" || echo "Docker direto")\nArquiteturas: X86 e ARM\nRAM máxima: 2 GB" \
     20 80 || exit 0
 

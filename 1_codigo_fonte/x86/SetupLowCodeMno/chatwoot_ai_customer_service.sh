@@ -25,6 +25,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 amarelo="\e[33m"
@@ -66,13 +68,9 @@ function msg() {
 while true; do
 CHOICE=$(
 whiptail --title "AI CUSTOMER SERVICE PLATFORM" --menu \
-"INSTALACAO COMPLETA: Chatwoot + Evolution + RabbitMQ + MinIO + n8n + Ollama + LiteLLM + Qdrant\n\n\
-TIPO DE INSTALACAO: $INSTALL_TYPE\n\n\
-Este combo instala um contact center com IA integrada.\n\
-Cada servico recebe um dominio propio.\n\n\
-Pressione ENTER para continuar ou SAIR para cancelar." 22 78 2 \
-    "1)" "CONTINUAR" \
-    "2)" "SAIR" 3>&2 2>&1 1>&3
+"$(_t "app.acs.menu" "INSTALACAO COMPLETA: Chatwoot + Evolution + RabbitMQ + MinIO + n8n + Ollama + LiteLLM + Qdrant\n\nTIPO DE INSTALACAO: %s\n\nEste combo instala um contact center com IA integrada.\nCada servico recebe um dominio propio.\n\nPressione ENTER para continuar ou SAIR para cancelar." "$INSTALL_TYPE")" 22 78 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")" \
+    "2)" "$(_t "app.c.exit" "SAIR")" 3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -106,7 +104,7 @@ collect_domain() {
         val=$(whiptail --title "$title" --inputbox "$desc" 12 60 3>&1 1>&2 2>&3)
         if [ $? -ne 0 ]; then cd /; exit 0; fi
         if [ -z "$val" ]; then
-            msg "Digite o dominio para continuar."
+            msg "$(_t "app.acs.req_dom" "Digite o dominio para continuar.")"
             continue
         fi
         eval "$varname='$val'"
@@ -116,55 +114,55 @@ collect_domain() {
 
 # MinIO (se nao existir)
 if [[ "$minio_container" == "" ]]; then
-    collect_domain "Dominio do MinIO" "Digite o dominio do painel MinIO (ex: minio.seudominio.com):" DOMINIO_MINIO
+    collect_domain "$(_t "app.acs.t_minio_d" "Dominio do MinIO")" "$(_t "app.acs.p_minio_d" "Digite o dominio do painel MinIO (ex: minio.seudominio.com):")" DOMINIO_MINIO
 fi
 
 # Chatwoot
 if [[ "$chatwoot_container" == "" ]]; then
-    collect_domain "Dominio do Chatwoot" "Digite o dominio do Chatwoot (ex: chat.seudominio.com):" DOMINIO_CHATWOOT
+    collect_domain "$(_t "app.acs.t_cw_d" "Dominio do Chatwoot")" "$(_t "app.acs.p_cw_d" "Digite o dominio do Chatwoot (ex: chat.seudominio.com):")" DOMINIO_CHATWOOT
 fi
 
 # Evolution
 if [[ "$evo_container" == "" ]]; then
-    collect_domain "Dominio da Evolution" "Digite o dominio da Evolution API (ex: evo.seudominio.com):" DOMINIO_EVOLUTION
+    collect_domain "$(_t "app.acs.t_evo_d" "Dominio da Evolution")" "$(_t "app.acs.p_evo_d" "Digite o dominio da Evolution API (ex: evo.seudominio.com):")" DOMINIO_EVOLUTION
 fi
 
 # RabbitMQ
 if [[ "$rabbitmq_container" == "" ]]; then
-    collect_domain "Dominio do RabbitMQ" "Digite o dominio do painel RabbitMQ (ex: rabbitmq.seudominio.com):" DOMINIO_RABBITMQ
+    collect_domain "$(_t "app.acs.t_rmq_d" "Dominio do RabbitMQ")" "$(_t "app.acs.p_rmq_d" "Digite o dominio do painel RabbitMQ (ex: rabbitmq.seudominio.com):")" DOMINIO_RABBITMQ
 fi
 
 # n8n
 if [[ "$n8n_container" == "" ]]; then
-    collect_domain "Dominio do n8n" "Digite o dominio do n8n (ex: n8n.seudominio.com):" DOMINIO_N8N
+    collect_domain "$(_t "app.acs.t_n8n_d" "Dominio do n8n")" "$(_t "app.acs.p_n8n_d" "Digite o dominio do n8n (ex: n8n.seudominio.com):")" DOMINIO_N8N
 fi
 
 # LiteLLM
 if [[ "$litellm_container" == "" ]]; then
-    collect_domain "Dominio do LiteLLM" "Digite o dominio do LiteLLM (ex: llm.seudominio.com):" DOMINIO_LITELLM
+    collect_domain "$(_t "app.acs.t_llm_d" "Dominio do LiteLLM")" "$(_t "app.acs.p_llm_d" "Digite o dominio do LiteLLM (ex: llm.seudominio.com):")" DOMINIO_LITELLM
 fi
 
 # --- CREDENCIAIS ---
 # MinIO
 if [[ "$minio_container" == "" ]]; then
     while true; do
-        MINIO_USER=$(whiptail --title "Usuario MinIO" --inputbox "Crie o usuario do MinIO:" 10 60 3>&1 1>&2 2>&3)
+        MINIO_USER=$(whiptail --title "$(_t "app.acs.t_minio_u" "Usuario MinIO")" --inputbox "$(_t "app.acs.p_minio_u" "Crie o usuario do MinIO:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$MINIO_USER" ] && break
-        msg "Usuario e obrigatorio."
+        msg "$(_t "app.acs.req_user" "Usuario e obrigatorio.")"
     done
     while true; do
-        MINIO_PASS=$(whiptail --title "Senha MinIO" --inputbox "Crie a senha do MinIO (minimo 8 caracteres):" 10 60 3>&1 1>&2 2>&3)
+        MINIO_PASS=$(whiptail --title "$(_t "app.acs.t_minio_p" "Senha MinIO")" --inputbox "$(_t "app.acs.p_minio_p" "Crie a senha do MinIO (minimo 8 caracteres):")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ ${#MINIO_PASS} -ge 8 ] && break
-        msg "Senha deve ter minimo 8 caracteres."
+        msg "$(_t "app.acs.req_pw8" "Senha deve ter minimo 8 caracteres.")"
     done
 fi
 
 # Chatwoot
 if [[ "$chatwoot_container" == "" ]]; then
     while true; do
-        CHATWOOT_SECRET=$(whiptail --title "Secret Key Chatwoot" --inputbox "Digite a SECRET_KEY_BASE do Chatwoot (ou ENTER para gerar):" 10 60 3>&1 1>&2 2>&3)
+        CHATWOOT_SECRET=$(whiptail --title "$(_t "app.acs.t_cw_s" "Secret Key Chatwoot")" --inputbox "$(_t "app.acs.p_cw_s" "Digite a SECRET_KEY_BASE do Chatwoot (ou ENTER para gerar):")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         if [ -z "$CHATWOOT_SECRET" ]; then
             CHATWOOT_SECRET=$(openssl rand -hex 64)
@@ -176,32 +174,32 @@ fi
 # RabbitMQ
 if [[ "$rabbitmq_container" == "" ]]; then
     while true; do
-        RABBIT_USER=$(whiptail --title "Usuario RabbitMQ" --inputbox "Crie o usuario do RabbitMQ:" 10 60 3>&1 1>&2 2>&3)
+        RABBIT_USER=$(whiptail --title "$(_t "app.acs.t_rmq_u" "Usuario RabbitMQ")" --inputbox "$(_t "app.acs.p_rmq_u" "Crie o usuario do RabbitMQ:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$RABBIT_USER" ] && break
-        msg "Usuario e obrigatorio."
+        msg "$(_t "app.acs.req_user" "Usuario e obrigatorio.")"
     done
     while true; do
-        RABBIT_PASS=$(whiptail --title "Senha RabbitMQ" --inputbox "Crie a senha do RabbitMQ:" 10 60 3>&1 1>&2 2>&3)
+        RABBIT_PASS=$(whiptail --title "$(_t "app.acs.t_rmq_p" "Senha RabbitMQ")" --inputbox "$(_t "app.acs.p_rmq_p" "Crie a senha do RabbitMQ:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$RABBIT_PASS" ] && break
-        msg "Senha e obrigatoria."
+        msg "$(_t "app.acs.req_pw" "Senha e obrigatoria.")"
     done
 fi
 
 # n8n
 if [[ "$n8n_container" == "" ]]; then
     while true; do
-        N8N_USER=$(whiptail --title "Email n8n" --inputbox "Digite o email do admin do n8n:" 10 60 3>&1 1>&2 2>&3)
+        N8N_USER=$(whiptail --title "$(_t "app.acs.t_n8n_u" "Email n8n")" --inputbox "$(_t "app.acs.p_n8n_u" "Digite o email do admin do n8n:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$N8N_USER" ] && break
-        msg "Email e obrigatorio."
+        msg "$(_t "app.acs.req_mail" "Email e obrigatorio.")"
     done
     while true; do
-        N8N_PASS=$(whiptail --title "Senha n8n" --inputbox "Crie a senha do n8n:" 10 60 3>&1 1>&2 2>&3)
+        N8N_PASS=$(whiptail --title "$(_t "app.acs.t_n8n_p" "Senha n8n")" --inputbox "$(_t "app.acs.p_n8n_p" "Crie a senha do n8n:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$N8N_PASS" ] && break
-        msg "Senha e obrigatoria."
+        msg "$(_t "app.acs.req_pw" "Senha e obrigatoria.")"
     done
 fi
 
@@ -209,16 +207,16 @@ fi
 if [[ "$litellm_container" == "" ]]; then
     LITELLM_KEY=$(openssl rand -hex 16)
     while true; do
-        LITELLM_USER=$(whiptail --title "Usuario LiteLLM" --inputbox "Crie o usuario do LiteLLM UI:" 10 60 3>&1 1>&2 2>&3)
+        LITELLM_USER=$(whiptail --title "$(_t "app.acs.t_llm_u" "Usuario LiteLLM")" --inputbox "$(_t "app.acs.p_llm_u" "Crie o usuario do LiteLLM UI:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$LITELLM_USER" ] && break
-        msg "Usuario e obrigatorio."
+        msg "$(_t "app.acs.req_user" "Usuario e obrigatorio.")"
     done
     while true; do
-        LITELLM_PASS=$(whiptail --title "Senha LiteLLM" --inputbox "Crie a senha do LiteLLM UI:" 10 60 3>&1 1>&2 2>&3)
+        LITELLM_PASS=$(whiptail --title "$(_t "app.acs.t_llm_p" "Senha LiteLLM")" --inputbox "$(_t "app.acs.p_llm_p" "Crie a senha do LiteLLM UI:")" 10 60 3>&1 1>&2 2>&3)
         [ $? -ne 0 ] && cd / && exit 0
         [ -n "$LITELLM_PASS" ] && break
-        msg "Senha e obrigatoria."
+        msg "$(_t "app.acs.req_pw" "Senha e obrigatoria.")"
     done
 fi
 
@@ -895,7 +893,7 @@ echo -e "XXX\n95\nFINALIZANDO INSTALACAO...\nXXX"
 sleep 5
 echo -e "XXX\n100\nINSTALACAO CONCLUIDA!\nXXX"
 
-}|whiptail --title "AI CUSTOMER SERVICE PLATFORM - INSTALACAO" --gauge "Aguarde a instalacao dos servicos..." 6 70 0
+}|whiptail --title "$(_t "app.acs.prog" "AI CUSTOMER SERVICE PLATFORM - INSTALACAO")" --gauge "$(_t "app.acs.prog_g" "Aguarde a instalacao dos servicos...")" 6 70 0
 
 # --- TELA FINAL ---
 clear

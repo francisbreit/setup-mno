@@ -14,6 +14,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -51,14 +53,14 @@ fi
 
 function msg() {
     msg=$1
-    whiptail --title "INSTALAÇÃO DO DIFY" --msgbox "$msg" --fb 10 70
+    whiptail --title "$(_t "app.dify.title" "INSTALAÇÃO DO DIFY")" --msgbox "$msg" --fb 10 70
 }
 
 while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO DIFY" --menu "Aperte ENTER para iniciar a instalação do Dify ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3
+whiptail --title "$(_t "app.dify.title" "INSTALAÇÃO DO DIFY")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "Dify" "$INSTALL_TYPE")" 20 70 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -75,7 +77,7 @@ esac
 done
 
 while true ; do
-    url_dify=$(whiptail --title "1/5 - URL Web do Dify" --inputbox "Digite o link da Web do Dify (ex: dify.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    url_dify=$(whiptail --title "$(_t "app.dify.t_web" "1/5 - URL Web do Dify")" --inputbox "$(_t "app.dify.p_web" "Digite o link da Web do Dify (ex: dify.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
         if [[ -z $url_dify ]] ; then msg "Digite o link da Web do Dify para continuar" ; continue ; fi
         # Proteção de rotas Cloudflare Route Guard
@@ -95,7 +97,7 @@ while true ; do
 done
 
 while true ; do
-    url_api_dify=$(whiptail --title "2/5 - URL da API do Dify" --inputbox "Digite o link da API do Dify (ex: apidify.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    url_api_dify=$(whiptail --title "$(_t "app.dify.t_api" "2/5 - URL da API do Dify")" --inputbox "$(_t "app.dify.p_api" "Digite o link da API do Dify (ex: apidify.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
         if [[ -z $url_api_dify ]] ; then msg "Digite o link da API do Dify para continuar" ; continue ; fi
         # Proteção de rotas Cloudflare Route Guard
@@ -115,7 +117,7 @@ while true ; do
 done
 
 while true ; do
-    email=$(whiptail --title "3/5 - Email Admin do Dify" --inputbox "Digite o email do administrador (ex: admin@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    email=$(whiptail --title "$(_t "app.dify.t_email" "3/5 - Email Admin do Dify")" --inputbox "$(_t "app.dify.p_email" "Digite o email do administrador (ex: admin@dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
         if [[ -z $email ]] ; then msg "Digite o email do administrador para continuar" ; continue ; else break; fi
     else
@@ -123,23 +125,23 @@ while true ; do
     fi
 done
 
-usersmtp=$(whiptail --title "4/5 - Usuário SMTP (opcional)" --inputbox "Pressione ENTER para configurar depois, ou digite o usuário SMTP:" --fb 12 60 3>&1 1>&2 2>&3) || usersmtp=""
+usersmtp=$(whiptail --title "$(_t "app.dify.t_su" "4/5 - Usuário SMTP (opcional)")" --inputbox "$(_t "app.dify.p_su" "Pressione ENTER para configurar depois, ou digite o usuário SMTP:")" --fb 12 60 3>&1 1>&2 2>&3) || usersmtp=""
 if [[ -z $usersmtp ]] ; then usersmtp=usuario_smtp ; fi
 
-senhasmtp=$(whiptail --title "5/5 - Senha SMTP (opcional)" --passwordbox "Pressione ENTER para configurar depois, ou digite a senha SMTP:" 12 60 3>&1 1>&2 2>&3) || senhasmtp=""
+senhasmtp=$(whiptail --title "$(_t "app.dify.t_sp" "5/5 - Senha SMTP (opcional)")" --passwordbox "$(_t "app.dify.p_sp" "Pressione ENTER para configurar depois, ou digite a senha SMTP:")" 12 60 3>&1 1>&2 2>&3) || senhasmtp=""
 if [[ -z $senhasmtp ]] ; then senhasmtp=senha_smtp ; fi
 
-smtphost=$(whiptail --title "Host SMTP (opcional)" --inputbox "Pressione ENTER para configurar depois, ou digite o Host SMTP (ex: smtp.hostinger.com):" --fb 12 60 3>&1 1>&2 2>&3) || smtphost=""
+smtphost=$(whiptail --title "$(_t "app.dify.t_sh" "Host SMTP (opcional)")" --inputbox "$(_t "app.dify.p_sh" "Pressione ENTER para configurar depois, ou digite o Host SMTP (ex: smtp.hostinger.com):")" --fb 12 60 3>&1 1>&2 2>&3) || smtphost=""
 if [[ -z $smtphost ]] ; then smtphost=smtp.site.com ; fi
 
-portasmtp=$(whiptail --title "Porta SMTP (opcional)" --inputbox "Pressione ENTER para configurar depois, ou digite a Porta SMTP (ex: 465):" --fb 12 60 3>&1 1>&2 2>&3) || portasmtp=""
+portasmtp=$(whiptail --title "$(_t "app.dify.t_spt" "Porta SMTP (opcional)")" --inputbox "$(_t "app.dify.p_spt" "Pressione ENTER para configurar depois, ou digite a Porta SMTP (ex: 465):")" --fb 12 60 3>&1 1>&2 2>&3) || portasmtp=""
 if [[ -z $portasmtp ]] ; then portasmtp=465 ; fi
 
 # --- MINIO SHARED - DETECTAR E PERGUNTAR ---
 minio_container=$(docker ps -qf "name=minio")
 if [[ ("$minio_container" == "") ]]; then
     while true ; do
-        painel=$(whiptail --title "Dominio do Painel do Minio" --inputbox "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+        painel=$(whiptail --title "$(_t "app.c.minio_t_panel" "Dominio do Painel do Minio")" --inputbox "$(_t "app.c.minio_p_panel" "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ -z $painel ]]; then msg "Digite o dominio do painel do Minio para continuar" ; continue ; else break; fi
         else
@@ -147,7 +149,7 @@ if [[ ("$minio_container" == "") ]]; then
         fi
     done
     while true ; do
-        publico=$(whiptail --title "Dominio Público do Minio" --inputbox "Digite o dominio Público (ex: s3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+        publico=$(whiptail --title "$(_t "app.c.minio_t_pub" "Dominio Público do Minio")" --inputbox "$(_t "app.c.minio_p_pub" "Digite o dominio Público (ex: s3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ -z $publico ]]; then msg "Digite o dominio público do Minio para continuar" ; continue ; else break; fi
         else
@@ -155,7 +157,7 @@ if [[ ("$minio_container" == "") ]]; then
         fi
     done
     while true ; do
-        usuariominio=$(whiptail --title "Nome do Usuário do Minio" --inputbox "Digite o Usuário do Minio (ex: SeuNome):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+        usuariominio=$(whiptail --title "$(_t "app.c.minio_t_user" "Nome do Usuário do Minio")" --inputbox "$(_t "app.c.minio_p_user" "Digite o Usuário do Minio (ex: SeuNome):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $usuariominio) || ("$usuariominio" =~ [^a-zA-Z0-9]) || (${#usuariominio} -gt 16) ]]; then
                 msg "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos" ; continue
@@ -165,7 +167,7 @@ if [[ ("$minio_container" == "") ]]; then
         fi
     done
     while true ; do
-        senhaminio=$(whiptail --title "Senha do Minio" --inputbox "Crie sua Senha do Minio (8 a 16 dígitos, sem caracteres especiais):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+        senhaminio=$(whiptail --title "$(_t "app.c.minio_t_pw" "Senha do Minio")" --inputbox "Crie sua Senha do Minio (8 a 16 dígitos, sem caracteres especiais):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $senhaminio) || ("$senhaminio" =~ [^a-zA-Z0-9]) || (${#senhaminio} -lt 8) || (${#senhaminio} -gt 16) ]]; then
                 msg "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos" ; continue
@@ -182,9 +184,9 @@ if [[ ("$minio_container" == "") ]]; then
 fi
 
 while true ; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para editar stack no portainer ou 1 para não editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p7" "Digite 0 para editar stack no portainer ou 1 para não editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
-        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite 0 ou 1" ; continue ; else break; fi
+        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err4" "Digite 0 ou 1")" ; continue ; else break; fi
     else
         echo "saindo..." & exit 0
     fi
@@ -203,8 +205,8 @@ container_id=$(docker ps -qf name=postgres)
   clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
---msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados:\n1) Web: $url_dify\n2) API: $url_api_dify\n3) Email: $email\n4) SMTP: $usersmtp / $senhasmtp\n5) Host SMTP: $smtphost:$portasmtp\n6) Minio: $([ "$minio_container" != "" ] && echo "Já existente (compartilhado)" || echo "Será instalado")\n7) Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfirme e tecle Enter." --fb 20 80
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+--msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados:\n1) Web: $url_dify\n2) API: $url_api_dify\n3) Email: $email\n4) SMTP: $usersmtp / $senhasmtp\n5) Host SMTP: $smtphost:$portasmtp\n6) Minio: $([ "$minio_container" != "" ] && echo "Já existente (compartilhado)" || echo "Será instalado")\n7) Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfirme e tecle Enter." --fb 20 80
 
 while true; do
 {
@@ -213,14 +215,14 @@ while true; do
   sleep 0.01
   clear
 } || true
-    confirma1=$(whiptail --title "Confirmação" --inputbox "Informações corretas? Digite 'y' para instalar ou 'n' para sair:" --fb 10 60 3>&1 1>&2 2>&3)
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" --inputbox "$(_t "app.c.conf_short_yn" "Informações corretas? Digite 'y' para instalar ou 'n' para sair:")" --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Instalação cancelada."
+        msg "$(_t "app.c.cancel_short" "Instalação cancelada.")"
         exit 0
     else
-        msg "Use 'y' ou 'n'"
+        msg "$(_t "app.c.yn_err3" "Use 'y' ou 'n'")"
     fi
 done
 
@@ -1108,13 +1110,13 @@ sleep 5
 
 echo -e "XXX\n100\nINSTALAÇÃO CONCLUÍDA! \nXXX"
 
-} | whiptail --title "INSTALANDO DIFY" --gauge "AGUARDE..." 8 70 0
+} | whiptail --title "$(_t "app.dify.prog" "INSTALANDO DIFY")" --gauge "AGUARDE..." 8 70 0
 
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
-    whiptail --title "Sucesso" --msgbox "Instalação concluída!\n\nAcessos:\n- Dify Web: https://$url_dify\n- Dify API: https://$url_api_dify\n\nEmail admin: $email\nSenha: (será solicitada no primeiro acesso)\n\nPressione ENTER para voltar." 20 78
+    whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.dify.done1" "Instalação concluída!\n\nAcessos:\n- Dify Web: https://%s\n- Dify API: https://%s\n\nEmail admin: %s\nSenha: (será solicitada no primeiro acesso)\n\nPressione ENTER para voltar." "$url_dify" "$url_api_dify" "$email")" 20 78
 else
     ip_servidor=$(curl -s --max-time 10 ipinfo.io/ip)
-    whiptail --title "Sucesso" --msgbox "Instalação concluída!\n\nAcessos:\n- Dify Web: https://$url_dify\n- Dify API: https://$url_api_dify\n\nIP do servidor: $ip_servidor\n\nPressione ENTER para voltar." 20 78
+    whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.dify.done2" "Instalação concluída!\n\nAcessos:\n- Dify Web: https://%s\n- Dify API: https://%s\n\nIP do servidor: %s\n\nPressione ENTER para voltar." "$url_dify" "$url_api_dify" "$ip_servidor")" 20 78
 fi
 
 exit 0

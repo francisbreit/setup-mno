@@ -60,7 +60,7 @@ setupmno_mysql80_require_ready() {
     local yaml_file="${1:-/root/mysql.yaml}"
     local status message gauge_pid
 
-    exec 9> >(whiptail --title "INICIALIZANDO MYSQL 8.0" --gauge \
+    exec 9> >(whiptail --title "$(_t "app.c.mysql_t_init" "INICIALIZANDO MYSQL 8.0")" --gauge \
         "O banco está iniciando. Aguarde; este processo pode levar alguns minutos." \
         8 76 0)
     gauge_pid=$!
@@ -79,7 +79,7 @@ setupmno_mysql80_require_ready() {
         *)  message="O MySQL 8.0 não aceitou conexão autenticada em até 15 minutos." ;;
     esac
 
-    whiptail --title "ERRO MYSQL 8.0" --msgbox \
+    whiptail --title "$(_t "app.c.mysql_t_err" "ERRO MYSQL 8.0")" --msgbox \
         "$message\n\nA instalação foi interrompida antes de criar ou usar o banco." \
         13 76 1>&2
     return "$status"
@@ -120,6 +120,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -167,9 +169,9 @@ function msg() {
 
 while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO BOOKSTACK: WIKI" --menu "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3
+whiptail --title "INSTALAÇÃO DO BOOKSTACK: WIKI" --menu "$(_t "app.c.menu_intro" "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "$INSTALL_TYPE")" 20 70 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -197,9 +199,9 @@ while true ; do
 done
 
 while true ; do
-    criar_portainer=$(whiptail --title "2/3 - Criar Stack no Portainer?" --inputbox "Digite 0 para criar stack editável no Portainer ou 1 para criar direto no Docker:" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer2" "2/3 - Criar Stack no Portainer?")" --inputbox "$(_t "app.c.port_p2" "Digite 0 para criar stack editável no Portainer ou 1 para criar direto no Docker:")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
-        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas 0 ou 1" ; continue ; else break; fi
+        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err3" "Digite apenas 0 ou 1")" ; continue ; else break; fi
     else
         echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
     fi
@@ -222,8 +224,8 @@ nome_app=$nome_principal$sufixo_app
   clear
 } || true
 
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Dominio do BookStack: $url_bookstack\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Dominio do BookStack: $url_bookstack\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
     --fb 16 80
 
 while true; do
@@ -233,16 +235,16 @@ while true; do
   sleep 0.01
   clear
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não."
+        msg "$(_t "app.c.yn_err2" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não.")"
     fi
 done
 
@@ -457,7 +459,7 @@ bookstack_app_key=$(openssl rand -base64 32)
 
 # Criar banco de dados de forma idempotente somente após readiness autenticada
 if ! setupmno_mysql80_create_database "bookstack"; then
-    whiptail --title "ERRO MYSQL 8.0" --msgbox \
+    whiptail --title "$(_t "app.c.mysql_t_err" "ERRO MYSQL 8.0")" --msgbox \
         "Não foi possível criar o banco bookstack. A instalação foi interrompida." \
         11 76 1>&2
     exit 1
@@ -652,7 +654,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO BOOKSTACK 3/3 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "BOOKSTACK - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "BOOKSTACK - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 
 #######################################################
@@ -665,15 +667,15 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$url_bookstack" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do BookStack ($url_bookstack). Verifique os apontamentos DNS. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do BookStack ($url_bookstack). Verifique os apontamentos DNS. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, BookStack foi instalado com sucesso!\n\nAcesse: https://$url_bookstack\nUsuário: admin@admin.com\nSenha: password\n\n⚠️ Altere a senha após o primeiro login.\n\nPressione ENTER para voltar ao Menu Principal" 22 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, BookStack foi instalado com sucesso!\n\nAcesse: https://$url_bookstack\nUsuário: admin@admin.com\nSenha: password\n\n⚠️ Altere a senha após o primeiro login.\n\nPressione ENTER para voltar ao Menu Principal" 22 78
     fi
 else
     if nslookup "$url_bookstack" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, BookStack foi instalado com sucesso!\n\nAcesse: https://$url_bookstack\nUsuário: admin@admin.com\nSenha: password\n\n⚠️ Altere a senha após o primeiro login.\n\nPressione ENTER para voltar ao Menu Principal" 22 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, BookStack foi instalado com sucesso!\n\nAcesse: https://$url_bookstack\nUsuário: admin@admin.com\nSenha: password\n\n⚠️ Altere a senha após o primeiro login.\n\nPressione ENTER para voltar ao Menu Principal" 22 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do BookStack ($url_bookstack) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do BookStack ($url_bookstack) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

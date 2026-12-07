@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -60,14 +62,14 @@ fi
 
 function msg() {
     msg=$1
-    whiptail --title "INSTALAÇÃO DO OPENCLAW" --msgbox "$msg" --fb 10 70
+    whiptail --title "$(_t "app.oc.title" "INSTALAÇÃO DO OPENCLAW")" --msgbox "$msg" --fb 10 70
 }
 
 while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO OPENCLAW" --menu "Aperte ENTER para iniciar a instalação do OpenClaw ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3    
+whiptail --title "$(_t "app.oc.title" "INSTALAÇÃO DO OPENCLAW")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "OpenClaw" "$INSTALL_TYPE")" 20 70 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3    
 )
 
 case $CHOICE in
@@ -86,7 +88,7 @@ done
 
 # SOLICITAR URL DO OPENCLAW
 while true; do
-    urlopenclaw=$(whiptail --title "URL do OpenClaw" --inputbox "Digite o Link do OpenClaw (ex: openclaw.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3)
+    urlopenclaw=$(whiptail --title "$(_t "app.oc.t_url" "URL do OpenClaw")" --inputbox "$(_t "app.oc.p_url" "Digite o Link do OpenClaw (ex: openclaw.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlopenclaw ]]; then 
@@ -114,9 +116,9 @@ done
 
 # SOLICITAR ASSISTENTE SYSADMIN (nativeSkills)
 while true; do
-    SYSADMIN_CHOICE=$(whiptail --title "Assistente Sysadmin Autônomo (Segurança)" --menu "O OpenClaw pode funcionar como um 'Assistente de Sistema', permitindo que a IA vasculhe e altere arquivos da própria instalação.\n\n⚠️ RISCO: Se você vai usar esse robô para atender clientes no WhatsApp, pessoas mal-intencionadas podem enganar a IA para vazar ou apagar informações. Além disso, a IA pode tentar rodar vários comandos e gastar seus créditos rapidamente.\n\nRecomendamos fortemente manter DESLIGADO." 22 75 2 \
-        "DESLIGADO" "(Recomendado) Maior segurança e foco no atendimento" \
-        "LIGADO" "(Avançado) Uso apenas em WhatsApp privado para testes" 3>&1 1>&2 2>&3)
+    SYSADMIN_CHOICE=$(whiptail --title "$(_t "app.oc.t_sysadmin" "Assistente Sysadmin Autônomo (Segurança)")" --menu "$(_t "app.oc.m_sysadmin" "O OpenClaw pode funcionar como um 'Assistente de Sistema', permitindo que a IA vasculhe e altere arquivos da própria instalação.\n\n⚠️ RISCO: Se você vai usar esse robô para atender clientes no WhatsApp, pessoas mal-intencionadas podem enganar a IA para vazar ou apagar informações. Além disso, a IA pode tentar rodar vários comandos e gastar seus créditos rapidamente.\n\nRecomendamos fortemente manter DESLIGADO.")" 22 75 2 \
+        "$(_t "app.oc.sys_off" "DESLIGADO")" "$(_t "app.oc.sys_off_d" "(Recomendado) Maior segurança e foco no atendimento")" \
+        "$(_t "app.oc.sys_on" "LIGADO")" "$(_t "app.oc.sys_on_d" "(Avançado) Uso apenas em WhatsApp privado para testes")" 3>&1 1>&2 2>&3)
     
     saida=$?
     if [[ $saida -eq '0' ]]; then
@@ -134,11 +136,11 @@ done
 
 # SOLICITAR SE CRIA STACK NO PORTAINER
 while true; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3)
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then 
-            msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar"
+            msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")"
             continue
         else 
             break
@@ -165,22 +167,22 @@ nome_app=$nome_principal$sufixo_app
   clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
- --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url do OpenClaw: $urlopenclaw\n2) Gateway Token: $key\n3) Assistente Sysadmin: $SYSADMIN_CHOICE\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+ --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url do OpenClaw: $urlopenclaw\n2) Gateway Token: $key\n3) Assistente Sysadmin: $SYSADMIN_CHOICE\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
  --fb 22 80
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p2" "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 
@@ -191,7 +193,7 @@ PROVIDER=""
 API_KEY=""
 MODEL=""
 
-if whiptail --title "Configurar LLM" --yesno "Deseja configurar o provedor de IA (LLM) OpenRouter Gratuito? Isso permitirá que o OpenClaw já funcione no Chat, mas você precisa ter conta em https://openrouter.ai e gerar api key. Você pode pular e configurar depois manualmente. Use setas e enter para Yes ou No" 12 70; then
+if whiptail --title "$(_t "app.oc.t_llm" "Configurar LLM")" --yesno "Deseja configurar o provedor de IA (LLM) OpenRouter Gratuito? Isso permitirá que o OpenClaw já funcione no Chat, mas você precisa ter conta em https://openrouter.ai e gerar api key. Você pode pular e configurar depois manualmente. Use setas e enter para Yes ou No" 12 70; then
     while true; do
         PROVIDER_CHOICE=$(whiptail --title "Selecione o Provedor Openrouter" --menu "Escolha o provedor de IA OpenRouter ou selecione skip para configurar depois:" 18 60 6 \
             "openrouter" "OpenRouter (Modelos Gratuitos e Pagos)" \
@@ -203,9 +205,9 @@ if whiptail --title "Configurar LLM" --yesno "Deseja configurar o provedor de IA
             break
         fi
 
-        API_KEY=$(whiptail --title "Chave da API" --inputbox "Digite sua chave de API para $PROVIDER_CHOICE:" 10 60 3>&1 1>&2 2>&3)
+        API_KEY=$(whiptail --title "Chave da API" --inputbox "$(_t "app.c.p_api_key" "Digite sua chave de API para %s:" "$PROVIDER_CHOICE")" 10 60 3>&1 1>&2 2>&3)
         if [ -z "$API_KEY" ]; then
-            whiptail --msgbox "Chave não pode ser vazia. Tente novamente." 8 50
+            whiptail --msgbox "$(_t "app.c.err_api_key_empty" "Chave não pode ser vazia. Tente novamente.")" 8 50
             continue
         fi
 
@@ -272,26 +274,26 @@ TELEGRAM_ENABLED="false"
 TELEGRAM_BOT_TOKEN=""
 TELEGRAM_ALLOWED_ID=""
 
-if whiptail --title "Configurar Telegram" --yesno "Deseja habilitar o bot do Telegram no OpenClaw agora?" 10 60; then
+if whiptail --title "$(_t "app.oc.t_tg" "Configurar Telegram")" --yesno "$(_t "app.oc.ask_tg" "Deseja habilitar o bot do Telegram no OpenClaw agora?")" 10 60; then
     TELEGRAM_ENABLED="true"
     
     # Solicitar o Token do Bot
     while true; do
-        TELEGRAM_BOT_TOKEN=$(whiptail --title "Telegram Bot Token" --inputbox "Digite o Token do seu Bot do Telegram (obtido no @BotFather):" 10 70 3>&1 1>&2 2>&3)
+        TELEGRAM_BOT_TOKEN=$(whiptail --title "Telegram Bot Token" --inputbox "$(_t "app.oc.p_tg_token" "Digite o Token do seu Bot do Telegram (obtido no @BotFather):")" 10 70 3>&1 1>&2 2>&3)
         if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             break
         else
-            whiptail --msgbox "O Token não pode estar vazio. Por favor, insira o Token fornecido pelo @BotFather." 8 60
+            whiptail --msgbox "$(_t "app.oc.e_tg_token" "O Token não pode estar vazio. Por favor, insira o Token fornecido pelo @BotFather.")" 8 60
         fi
     done
 
     # Solicitar o ID do Usuário
     while true; do
-        TELEGRAM_ALLOWED_ID=$(whiptail --title "Telegram ID" --inputbox "Digite o seu ID do Telegram (apenas os números, ex: 123456789) para permissão de acesso:" 10 60 3>&1 1>&2 2>&3)
+        TELEGRAM_ALLOWED_ID=$(whiptail --title "Telegram ID" --inputbox "$(_t "app.oc.p_tg_id" "Digite o seu ID do Telegram (apenas os números, ex: 123456789) para permissão de acesso:")" 10 60 3>&1 1>&2 2>&3)
         if [[ "$TELEGRAM_ALLOWED_ID" =~ ^[0-9]+$ ]]; then
             break
         else
-            whiptail --msgbox "Por favor, digite um ID numérico válido. Você pode obter isso com bots como @userinfobot." 8 60
+            whiptail --msgbox "$(_t "app.oc.e_tg_id" "Por favor, digite um ID numérico válido. Você pode obter isso com bots como @userinfobot.")" 8 60
         fi
     done
 fi
@@ -673,7 +675,7 @@ fi
 echo -e "XXX\n100\nINSTALAÇÃO DO OPENCLAW CONCLUÍDA! \nXXX"
 sleep 3
 
-}|whiptail --title "OPENCLAW - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação do OpenClaw" 6 60 0
+}|whiptail --title "$(_t "app.oc.prog" "OPENCLAW - PROGRESSO DA INSTALAÇÃO")" --gauge "Aguarde a instalação do OpenClaw" 6 60 0
 
 #######################################################
 # VERIFICAÇÃO FINAL
@@ -684,15 +686,15 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$urlopenclaw" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do OpenClaw ($urlopenclaw). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do OpenClaw ($urlopenclaw). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, OpenClaw foi instalado com sucesso!\n\nAcesse: https://$urlopenclaw\nSalve o seu Gateway Token: $key\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.oc.done" "Parabéns, OpenClaw foi instalado com sucesso!\n\nAcesse: https://%s\nSalve o seu Gateway Token: %s\n\nPressione ENTER para voltar ao Menu Principal" "$urlopenclaw" "$key")" 20 78
     fi
 else
     if timeout 10 nslookup "$urlopenclaw" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, OpenClaw foi instalado com sucesso!\n\nAcesse: https://$urlopenclaw\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\nSalve o seu Gateway Token: $key\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.oc.done_cf" "Parabéns, OpenClaw foi instalado com sucesso!\n\nAcesse: https://%s\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\nSalve o seu Gateway Token: %s\n\nPressione ENTER para voltar ao Menu Principal" "$urlopenclaw" "$key")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do OpenClaw ($urlopenclaw) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do OpenClaw ($urlopenclaw) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

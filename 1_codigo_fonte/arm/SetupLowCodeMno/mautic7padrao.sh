@@ -92,8 +92,8 @@ setupmno_mysql84_require_ready() {
     local yaml_file="${1:-/root/mysql84.yaml}"
     local status message gauge_pid
 
-    exec 9> >(whiptail --title "INICIALIZANDO MYSQL 8.4" --gauge \
-        "O MySQL 8.4 está iniciando. Aguarde a validação da conexão..." \
+    exec 9> >(whiptail --title "$(_t "app.c.mysql84_init_t" "INICIALIZANDO MYSQL 8.4")" --gauge \
+        "$(_t "app.c.mysql84_init_g" "O MySQL 8.4 está iniciando. Aguarde a validação da conexão...")" \
         8 76 0)
     gauge_pid=$!
 
@@ -116,8 +116,8 @@ setupmno_mysql84_require_ready() {
               sleep 0.01
               clear
             } || true
-            if whiptail --title "CONFLITO DE SENHA MYSQL 8.4 (ERRO 1045)" \
-                --yesno "O MySQL 8.4 rejeitou a senha informada (Access Denied).\n\nIsso ocorre quando o volume 'mysql84_mysql84_data' já existia no servidor com uma senha antiga diferente do arquivo /root/mysql84.yaml.\n\nDeseja que o instalador reinicialize o volume do MySQL 8.4 do zero com uma nova senha agora?\n\n[SIM] Recriar MySQL 8.4 limpo e continuar a instalação\n[NÃO] Cancelar a instalação para preservar os dados existentes" 16 76; then
+            if whiptail --title "$(_t "app.m7.mysql84_1045_t" "CONFLITO DE SENHA MYSQL 8.4 (ERRO 1045)")" \
+                --yesno "$(_t "app.m7.mysql84_1045_m" "O MySQL 8.4 rejeitou a senha informada (Access Denied).\n\nIsso ocorre quando o volume 'mysql84_mysql84_data' já existia no servidor com uma senha antiga diferente do arquivo /root/mysql84.yaml.\n\nDeseja que o instalador reinicialize o volume do MySQL 8.4 do zero com uma nova senha agora?\n\n[SIM] Recriar MySQL 8.4 limpo e continuar a instalação\n[NÃO] Cancelar a instalação para preservar os dados existentes")" 16 76; then
                 docker stack rm mysql84 >/dev/null 2>&1 || true
                 sleep 5
                 docker volume rm -f mysql84_mysql84_data >/dev/null 2>&1 || true
@@ -157,8 +157,8 @@ networks:
         external: true
 EOL
                 docker stack deploy --prune --resolve-image always -c /root/mysql84.yaml mysql84 >/dev/null 2>&1
-                exec 9> >(whiptail --title "REINICIANDO MYSQL 8.4 LIMPO" --gauge \
-                    "Recriando o MySQL 8.4 limpo do zero. Aguarde a validação..." \
+                exec 9> >(whiptail --title "$(_t "app.c.mysql84_reinit_t" "REINICIANDO MYSQL 8.4 LIMPO")" --gauge \
+                    "$(_t "app.c.mysql84_reinit_g" "Recriando o MySQL 8.4 limpo do zero. Aguarde a validação...")" \
                     8 76 0)
                 gauge_pid=$!
                 setupmno_mysql84_wait_ready "$yaml_file" progress >&9
@@ -168,13 +168,13 @@ EOL
                 [ "$status" -eq 0 ] && return 0
                 message="Falha ao tentar inicializar o MySQL 8.4 mesmo após a recriação do volume."
             else
-                message="Instalação cancelada pelo usuário para preservar o volume 'mysql84_mysql84_data'."
+                message="$(_t "app.m7.mysql84_cancel" "Instalação cancelada pelo usuário para preservar o volume 'mysql84_mysql84_data'.")"
             fi
             ;;
         *)  message="O MySQL 8.4 não aceitou conexão autenticada dentro do tempo limite de 3 minutos." ;;
     esac
 
-    whiptail --title "ERRO CRÍTICO MYSQL 8.4" --msgbox \
+    whiptail --title "$(_t "app.c.mysql84_err_t" "ERRO CRÍTICO MYSQL 8.4")" --msgbox \
         "$message\n\nA instalação foi interrompida para proteger seu servidor." \
         16 78 1>&2
     return "$status"
@@ -222,6 +222,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -269,14 +271,14 @@ fi
 
 function msg() {
                 msg=$1
-                whiptail --title "MAUTIC 7 PADRÃO: AUTOMAÇÃO DE MARKETING" --msgbox "$msg" --fb 10 70;
+                whiptail --title "$(_t "app.m7p.title" "MAUTIC 7 PADRÃO: AUTOMAÇÃO DE MARKETING")" --msgbox "$msg" --fb 10 70;
         }
 
   while true; do
 CHOICE=$(
-whiptail --title "MAUTIC 7 PADRÃO: AUTOMAÇÃO DE MARKETING" --menu "Aperte ENTER para iniciar a instalação do MAUTIC 7 PADRÃO ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADO: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-        "1)" "CONTINUAR"   \
-        "2)" "SAIR"  3>&2 2>&1 1>&3
+whiptail --title "$(_t "app.m7p.title" "MAUTIC 7 PADRÃO: AUTOMAÇÃO DE MARKETING")" --menu "Aperte ENTER para iniciar a instalação do MAUTIC 7 PADRÃO ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADO: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
+        "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+        "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -296,7 +298,7 @@ done
 
 
   while true ; do
-                url_mautic=$(whiptail --title "URL do Mautic" --inputbox "Digite o Link do Mautic (ex: mkt.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+                url_mautic=$(whiptail --title "$(_t "app.m7.t_url" "URL do Mautic")" --inputbox "$(_t "app.m7.p_url" "Digite o Link do Mautic (ex: mkt.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
                 if [[ $saida -eq '0' ]] ; then
                         if [[ -z $url_mautic ]] ; then msg "Digite o link do Mautic, para poder continuar" ; continue ; fi
                         # Proteção de rotas Cloudflare Route Guard
@@ -320,10 +322,10 @@ done
 # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-                criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+                criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
                 if [[ $saida -eq '0' ]] ; then
                 #       if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
-                if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+                if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
                         echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
                 fi
@@ -363,12 +365,12 @@ if [[ -z "$mysql_container" ]]; then
               sleep 0.01
               clear
             } || true
-            if whiptail --title "VOLUME MYSQL 8.4 ÓRFÃO DETECTADO" \
-                --yesno "Foi detectado um volume de dados antigo ('mysql84_mysql84_data') sem o arquivo de credenciais (/root/mysql84.yaml).\n\nPara que a nova instalação funcione corretamente, o volume precisa ser reinicializado.\n\nDeseja limpar o volume antigo e iniciar do zero?\n\n[SIM] Limpar volume antigo e instalar do zero\n[NÃO] Cancelar instalação para preservar dados" 15 74; then
+            if whiptail --title "$(_t "app.m7.mysql84_orphan_t" "VOLUME MYSQL 8.4 ÓRFÃO DETECTADO")" \
+                --yesno "$(_t "app.m7.mysql84_orphan_m" "Foi detectado um volume de dados antigo ('mysql84_mysql84_data') sem o arquivo de credenciais (/root/mysql84.yaml).\n\nPara que a nova instalação funcione corretamente, o volume precisa ser reinicializado.\n\nDeseja limpar o volume antigo e iniciar do zero?\n\n[SIM] Limpar volume antigo e instalar do zero\n[NÃO] Cancelar instalação para preservar dados")" 15 74; then
                 docker volume rm -f mysql84_mysql84_data >/dev/null 2>&1 || true
                 senha_mysql=$(openssl rand -hex 8)
             else
-                whiptail --title "INSTALAÇÃO CANCELADA" --msgbox "Instalação cancelada pelo usuário para preservar o volume 'mysql84_mysql84_data'." 10 60
+                whiptail --title "$(_t "app.c.t_cancelled" "INSTALAÇÃO CANCELADA")" --msgbox "$(_t "app.m7.mysql84_cancel" "Instalação cancelada pelo usuário para preservar o volume 'mysql84_mysql84_data'.")" 10 60
                 exit 1
             fi
         fi
@@ -584,7 +586,7 @@ get_swarm_id || exit 1
 create_stack || exit 1
 # echo "[SUCESSO] Processo concluído."
 
-}|whiptail --title "CRIANDO STACK MYSQL" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(_t "app.c.mysql_t_stack" "CRIANDO STACK MYSQL")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 elif [[ "$criar_portainer" == "1" ]]; then
     # A stack será criada diretamente no Docker
@@ -624,8 +626,8 @@ if ! setupmno_mysql84_create_database "$nome_app"; then
       sleep 0.01
       clear
     } || true
-    whiptail --title "ERRO CRÍTICO MYSQL 8.4" --msgbox \
-        "Não foi possível criar o banco de dados '$nome_app'. A instalação foi cancelada para proteger o servidor." \
+    whiptail --title "$(_t "app.c.mysql84_err_t" "ERRO CRÍTICO MYSQL 8.4")" --msgbox \
+        "$(_t "app.m7.mysql84_db_err" "Não foi possível criar o banco de dados '%s'. A instalação foi cancelada para proteger o servidor." "$nome_app")" \
         12 76 1>&2
     exit 1
 fi
@@ -646,8 +648,8 @@ container_id2="$MYSQL84_CONTAINER_ID"
 
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Mautic: $url_mautic\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Mautic: $url_mautic\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 
 # Solicita confirmação dentro de um loop
@@ -659,16 +661,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -1417,7 +1419,7 @@ docker stop temp_container >/dev/null 2>&1
 
 docker service ls --filter name=$nome_app -q | xargs -I {} docker service update --force {} >/dev/null 2>&1
 
-}|whiptail --title "MAUTIC 7 - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(_t "app.m7.prog" "MAUTIC 7 - PROGRESSO DA INSTALAÇÃO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 # FIM DE INSTALANDO O MAUTIC 7
 #
@@ -1437,16 +1439,16 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$url_mautic" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do MAUTIC 7 Padrão ($url_mautic). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do MAUTIC 7 Padrão ($url_mautic). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "MAUTIC 7 Padrão foi instalado com sucesso!\nPressione ENTER para voltar ao Menu Principal\nATENÇÃO SALVE DOS DADOS ABAIXO, ANTES DE SAIR: Foram criados um banco de dados e senha do banco para você finalizar a instalação.\nOs dados estão abaixo. Copie/anote em um local seguro! Assim que acessar pela primeira a pagina de instalação, insira o nome do banco de dados e a senha do mesmo.\nDADOS DE ACESSO:\nDatabase Host: mysql84\nLink do Mautic: $url_mautic\nNome do Banco de dados: $nome_app\nSenha do Banco de dados: $senha_mysql" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.m7p.done" "MAUTIC 7 Padrão foi instalado com sucesso!\nPressione ENTER para voltar ao Menu Principal\nATENÇÃO SALVE DOS DADOS ABAIXO, ANTES DE SAIR: Foram criados um banco de dados e senha do banco para você finalizar a instalação.\nOs dados estão abaixo. Copie/anote em um local seguro! Assim que acessar pela primeira a pagina de instalação, insira o nome do banco de dados e a senha do mesmo.\nDADOS DE ACESSO:\nDatabase Host: mysql84\nLink do Mautic: %s\nNome do Banco de dados: %s\nSenha do Banco de dados: %s" "$url_mautic" "$nome_app" "$senha_mysql")" 20 78
     fi
 else
     # Para Cloudflare Tunnel, validação resiliente de resolução DNS
     if setupmno_check_dns "$url_mautic" 8 || nslookup "$url_mautic" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "MAUTIC 7 Padrão foi instalado com sucesso!\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\nPressione ENTER para voltar ao Menu Principal\nATENÇÃO SALVE DOS DADOS ABAIXO, ANTES DE SAIR: Foram criados um banco de dados e senha do banco para você finalizar a instalação.\nOs dados estão abaixo. Copie/anote em um local seguro! Assim que acessar pela primeira a pagina de instalação, insira o nome do banco de dados e a senha do mesmo.\n\nDADOS DE ACESSO:\nDatabase Host: mysql84\nLink do Mautic: $url_mautic\nNome do Banco de dados: $nome_app\nSenha do Banco de dados: $senha_mysql" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.m7p.done_cf" "MAUTIC 7 Padrão foi instalado com sucesso!\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\nPressione ENTER para voltar ao Menu Principal\nATENÇÃO SALVE DOS DADOS ABAIXO, ANTES DE SAIR: Foram criados um banco de dados e senha do banco para você finalizar a instalação.\nOs dados estão abaixo. Copie/anote em um local seguro! Assim que acessar pela primeira a pagina de instalação, insira o nome do banco de dados e a senha do mesmo.\n\nDADOS DE ACESSO:\nDatabase Host: mysql84\nLink do Mautic: %s\nNome do Banco de dados: %s\nSenha do Banco de dados: %s" "$url_mautic" "$nome_app" "$senha_mysql")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do MAUTIC 7 Padrão ($url_mautic) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do MAUTIC 7 Padrão ($url_mautic) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

@@ -359,6 +359,7 @@ for required_source in go.mod Dockerfile terminal.Dockerfile prepare-ttyd-index.
     retrieval.go routing.go prompts.go sre_snapshot.go consultative_plan.go runbook_registry.go blueprint_recommendation.go evals.go \
     provider_evals.go feedback.go audit.go homologation.go web/index.html web/app.js web/assistant-route.js \
     web/i18n.js web/i18n/pt-BR.json web/i18n/en.json web/i18n/es.json \
+    web/i18n/catalog.en.json web/i18n/catalog.es.json \
     web/styles.css web/terminal-bridge.js \
     strix-lab/upstream-lock.json strix-lab/authorization.schema.json \
     strix-lab/sanitized-report.schema.json strix-lab/validate.py strix-lab/wizard.sh \

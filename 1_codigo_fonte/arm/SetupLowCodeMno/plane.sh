@@ -14,6 +14,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -56,8 +58,8 @@ function msg() {
 while true; do
 CHOICE=$(
 whiptail --title "PLANE: GESTÃO DE PROJETOS (ALTERNATIVA JIRA/LINEAR)" --menu "Aperte ENTER para iniciar a instalação do PLANE ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -105,31 +107,31 @@ if [[ ("$minio_container" == "") ]]; then
     msg "Minio não encontrado no servidor. Vamos instalar um Minio compartilhado.\n\nVocê precisará fornecer URLs e credenciais para o Minio."
 
     while true ; do
-        painel=$(whiptail --title "Dominio do Painel do Minio" --inputbox "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3)
+        painel=$(whiptail --title "$(_t "app.c.minio_t_panel" "Dominio do Painel do Minio")" --inputbox "$(_t "app.c.minio_p_panel" "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3)
         saida=$?
         if [[ $saida -eq '0' ]]; then
-            if [[ -z $painel ]]; then msg "Digite o dominio do painel do Minio para poder continuar" ; continue ; else break; fi
+            if [[ -z $painel ]]; then msg "$(_t "app.c.minio_err_panel" "Digite o dominio do painel do Minio para poder continuar")" ; continue ; else break; fi
         else
             echo "$painel"; echo "Saindo..."; exit 0
         fi
     done
 
     while true ; do
-        publico=$(whiptail --title "Dominio Público do Minio" --inputbox "Digite o dominio Público (ex: s3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3)
+        publico=$(whiptail --title "$(_t "app.c.minio_t_pub" "Dominio Público do Minio")" --inputbox "$(_t "app.c.minio_p_pub" "Digite o dominio Público (ex: s3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3)
         saida=$?
         if [[ $saida -eq '0' ]]; then
-            if [[ -z $publico ]]; then msg "Digite o dominio público do Minio para poder continuar" ; continue ; else break; fi
+            if [[ -z $publico ]]; then msg "$(_t "app.c.minio_err_pub" "Digite o dominio público do Minio para poder continuar")" ; continue ; else break; fi
         else
             echo "$publico"; echo "Saindo..."; exit 0
         fi
     done
 
     while true ; do
-        usuariominio=$(whiptail --title "Usuário do Minio" --inputbox "Digite o Usuário do Minio (ex: SeuNome):" --fb 12 60 3>&1 1>&2 2>&3)
+        usuariominio=$(whiptail --title "Usuário do Minio" --inputbox "$(_t "app.c.minio_p_user" "Digite o Usuário do Minio (ex: SeuNome):")" --fb 12 60 3>&1 1>&2 2>&3)
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $usuariominio) || ("$usuariominio" =~ [^a-zA-Z0-9]) || (${#usuariominio} -gt 16) ]]; then
-                msg "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar"
+                msg "$(_t "app.c.minio_err_user" "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar")"
                 continue
             else break; fi
         else
@@ -138,11 +140,11 @@ if [[ ("$minio_container" == "") ]]; then
     done
 
     while true ; do
-        senhaminio=$(whiptail --title "Senha do Minio" --inputbox "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):" --fb 12 60 3>&1 1>&2 2>&3)
+        senhaminio=$(whiptail --title "$(_t "app.c.minio_t_pw" "Senha do Minio")" --inputbox "$(_t "app.c.minio_p_pw" "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):")" --fb 12 60 3>&1 1>&2 2>&3)
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $senhaminio) || ("$senhaminio" =~ [^a-zA-Z0-9]) || (${#senhaminio} -lt 8) || (${#senhaminio} -gt 16) ]]; then
-                msg "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar"
+                msg "$(_t "app.c.minio_err_pw" "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar")"
                 continue
             else break; fi
         else
@@ -152,7 +154,7 @@ if [[ ("$minio_container" == "") ]]; then
 fi
 
 while true ; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stacks no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1s" "Digite 0 para poder editar stacks no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]] ; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1" ; continue ; else break; fi
     else
@@ -174,21 +176,21 @@ postgres_password=$(grep -oP '(?<=POSTGRES_PASSWORD=).+' /root/postgres.yaml)
   clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
---msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Plane: $url_plane\n2) Email Admin: $email_plane\n3) Minio: $([ "$minio_container" != "" ] && echo "Já existente (compartilhado)" || echo "Será instalado")\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+--msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Plane: $url_plane\n2) Email Admin: $email_plane\n3) Minio: $([ "$minio_container" != "" ] && echo "Já existente (compartilhado)" || echo "Será instalado")\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
 --fb 20 80
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 

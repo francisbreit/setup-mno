@@ -24,6 +24,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '  
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -50,14 +52,14 @@ reset="\e[0m"      # Reseta
 
 function msg() {
 		msg=$1
-		whiptail --title "INSTALAÇÃO DO REDIS: BANCO DE DADOS" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(_t "app.redis.title" "INSTALAÇÃO DO REDIS: BANCO DE DADOS")" --msgbox "$msg" --fb 10 70;
 	}
 
   while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO REDIS: BANCO DE DADOS" --menu "Aperte ENTER para iniciar a instalação de uma instância de Redis ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nSerá criada uma instância com o nome redis, seguida de um sufixo (exemplo: redis-1a004c8)" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(_t "app.redis.title" "INSTALAÇÃO DO REDIS: BANCO DE DADOS")" --menu "$(_t "app.redis.menu" "Aperte ENTER para iniciar a instalação de uma instância de Redis ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nSerá criada uma instância com o nome redis, seguida de um sufixo (exemplo: redis-1a004c8)")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -74,7 +76,7 @@ case $CHOICE in
         exit 0
         ;; 
 esac
-#whiptail --msgbox "Pressione ENTER para voltar ao Menu Principal" 20 78
+#whiptail --msgbox "$(_t "app.c.done_back" "Pressione ENTER para voltar ao Menu Principal")" 20 78
 done
 
 
@@ -83,10 +85,10 @@ done
     # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
-		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
 			echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -119,8 +121,8 @@ nome_app=$nome_principal$sufixo_app
 
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "Dados Preenchidos:\n\n1) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "Dados Preenchidos:\n\n1) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 
 # Solicita confirmação dentro de um loop
@@ -132,16 +134,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 #
@@ -395,7 +397,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO REDIS \nXXX"
 
 sleep 3
 
-}|whiptail --title "REDIS - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(_t "app.redis.prog" "REDIS - PROGRESSO DA INSTALAÇÃO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 
 # FIM DE INSTALANDO O MINIO
@@ -404,7 +406,7 @@ sleep 3
 
 
 
- whiptail --title "Sucesso" --msgbox "Parabéns, Redis foi instalado com sucesso!\n\n- Nome da Instalação: $nome_app\n\n- Pressione ENTER para voltar ao Menu Principal" 20 78       
+ whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.redis.done" "Parabéns, Redis foi instalado com sucesso!\n\n- Nome da Instalação: %s\n\n- Pressione ENTER para voltar ao Menu Principal" "$nome_app")" 20 78       
  
 
 exit 0

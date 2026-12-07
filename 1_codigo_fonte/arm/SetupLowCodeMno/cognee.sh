@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -65,9 +67,9 @@ function msg() {
 
 while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO COGNEE (KNOWLEDGE GRAPH)" --menu "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 75 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3    
+whiptail --title "INSTALAÇÃO DO COGNEE (KNOWLEDGE GRAPH)" --menu "$(_t "app.c.menu_intro" "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "$INSTALL_TYPE")" 20 75 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3    
 )
 
 case $CHOICE in
@@ -90,7 +92,7 @@ while true; do
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlcognee ]]; then 
-            msg "Digite o link para poder continuar"
+            msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"
             continue
         else 
             break
@@ -104,11 +106,11 @@ done
 
 # SOLICITAR SE CRIA STACK NO PORTAINER
 while true; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3)
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then 
-            msg "Digite apenas o número 0 ou o número 1, para poder continuar."
+            msg "$(_t "app.c.port_err2" "Digite apenas o número 0 ou o número 1, para poder continuar.")"
             continue
         else 
             break
@@ -135,22 +137,22 @@ nome_app=$nome_principal$sufixo_app
   clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
- --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlcognee\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+ --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlcognee\n2) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
  --fb 22 80
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p2" "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 
@@ -160,9 +162,9 @@ done
 LLM_PROVIDER=""
 API_KEY=""
 
-if whiptail --title "Configurar LLM Principal" --yesno "Deseja configurar a chave de API (OpenAI ou Anthropic) agora? O Cognee utiliza o LLM para ler os dados e criar o mapa mental (Grafos)." 12 70; then
+if whiptail --title "$(_t "app.c.t_llm_main" "Configurar LLM Principal")" --yesno "Deseja configurar a chave de API (OpenAI ou Anthropic) agora? O Cognee utiliza o LLM para ler os dados e criar o mapa mental (Grafos)." 12 70; then
     while true; do
-        PROVIDER_CHOICE=$(whiptail --title "Selecione o Provedor LLM" --menu "Escolha o provedor de IA base:" 15 60 3 \
+        PROVIDER_CHOICE=$(whiptail --title "$(_t "app.c.t_llm_prov" "Selecione o Provedor LLM")" --menu "$(_t "app.c.p_llm_base" "Escolha o provedor de IA base:")" 15 60 3 \
             "OPENAI_API_KEY" "OpenAI" \
             "ANTHROPIC_API_KEY" "Anthropic" \
             "skip" "Pular configuração" 3>&1 1>&2 2>&3)
@@ -173,9 +175,9 @@ if whiptail --title "Configurar LLM Principal" --yesno "Deseja configurar a chav
             break
         fi
 
-        API_KEY=$(whiptail --title "Chave da API" --inputbox "Digite sua chave de API para $PROVIDER_CHOICE:" 10 60 3>&1 1>&2 2>&3)
+        API_KEY=$(whiptail --title "Chave da API" --inputbox "$(_t "app.c.p_api_key" "Digite sua chave de API para %s:" "$PROVIDER_CHOICE")" 10 60 3>&1 1>&2 2>&3)
         if [ -z "$API_KEY" ]; then
-            whiptail --msgbox "Chave não pode ser vazia. Tente novamente." 8 50
+            whiptail --msgbox "$(_t "app.c.err_api_key_empty" "Chave não pode ser vazia. Tente novamente.")" 8 50
             continue
         fi
 
@@ -492,7 +494,7 @@ echo -e "XXX\n98\nCONFIGURAÇÃO CONCLUÍDA... \nXXX"
 echo -e "XXX\n100\nINSTALAÇÃO DO COGNEE CONCLUÍDA! \nXXX"
 sleep 3
 
-}|whiptail --title "COGNEE - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação" 6 60 0
+}|whiptail --title "COGNEE - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_install" "Aguarde a instalação")" 6 60 0
 
 #######################################################
 # VERIFICAÇÃO FINAL E INSTRUÇÕES DE SETUP
@@ -505,15 +507,15 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$urlcognee" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio ($urlcognee). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio ($urlcognee). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Instalação Concluída" --msgbox "Parabéns, Cognee foi instalado com sucesso!\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_done" "Instalação Concluída")" --msgbox "Parabéns, Cognee foi instalado com sucesso!\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     fi
 else
     if timeout 10 nslookup "$urlcognee" >/dev/null 2>&1; then
-        whiptail --title "Instalação Concluída" --msgbox "Parabéns, Cognee foi instalado com sucesso!\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_done" "Instalação Concluída")" --msgbox "Parabéns, Cognee foi instalado com sucesso!\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio ($urlcognee) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio ($urlcognee) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     fi
 fi
 

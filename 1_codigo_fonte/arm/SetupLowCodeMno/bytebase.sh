@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # BYTEBASE — plataforma de DevOps e governança para bancos de dados.
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 umask 077
 
@@ -32,7 +34,7 @@ ask_required() {
             printf '%s' "$value"
             return 0
         fi
-        msg "Este campo é obrigatório."
+        msg "$(_t "app.c.req_field" "Este campo é obrigatório.")"
     done
 }
 
@@ -54,7 +56,7 @@ done
 while true; do
     if ! criar_portainer=$(ask_required "2/2 — Criar Stack no Portainer?\n\n0 = editável no Portainer\n1 = direta no Docker"); then exit 0; fi
     [[ "$criar_portainer" =~ ^[01]$ ]] && break
-    msg "Digite somente 0 ou 1."
+    msg "$(_t "app.c.port_err5" "Digite somente 0 ou 1.")"
 done
 
 nome_principal="bytebase"
@@ -70,7 +72,7 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     if [ "$criar_dns" = "0" ]; then dns_mode="Tradicional com DNS automático"; else dns_mode="Tradicional com DNS manual"; fi
 fi
 
-whiptail --title "CONFIRMAR INSTALAÇÃO" --yesno \
+whiptail --title "$(_t "app.c.t_confirm_upper" "CONFIRMAR INSTALAÇÃO")" --yesno \
     "Bytebase v3.21.0\n\nPainel: https://$url_bytebase\nAcesso: $dns_mode\nGestão: $([ "$criar_portainer" = "0" ] && echo "Stack editável no Portainer" || echo "Stack direta no Docker")\nArquiteturas: X86 e ARM\nRAM máxima: 2 GB\nPorta 8080: somente interna\nMetadados: PostgreSQL compartilhado do Setup MNO\nPersistência auxiliar: $data_dir" \
     24 92 || exit 0
 

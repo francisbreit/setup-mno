@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '   
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -60,14 +62,14 @@ fi
 
 function msg() {
     msg=$1
-    whiptail --title "SETUP OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG" --msgbox "$msg" --fb 10 70
+    whiptail --title "$(_t "app.ocp.title" "SETUP OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG")" --msgbox "$msg" --fb 10 70
 }
 
 while true; do
 CHOICE=$(
-whiptail --title "SETUP OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG" --menu "Aperte ENTER para iniciar a instalação do OPENCLAW COMBO PRO BLINDADO ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3  
+whiptail --title "$(_t "app.ocp.title" "SETUP OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "OPENCLAW COMBO PRO" "$INSTALL_TYPE")" 20 70 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3  
 )
 
 case $CHOICE in
@@ -86,7 +88,7 @@ done
 
 # SOLICITAR URL DO OPENCLAW
 while true; do
-    urlopenclaw=$(whiptail --title "1/10 - URL do OpenClaw" --inputbox "Digite o Link do OpenClaw (ex: openclaw.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3)
+    urlopenclaw=$(whiptail --title "$(_t "app.oc.t_url" "URL do OpenClaw")" --inputbox "$(_t "app.oc.p_url" "Digite o Link do OpenClaw (ex: openclaw.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlopenclaw ]]; then 
@@ -114,9 +116,9 @@ done
 
 # SOLICITAR ASSISTENTE SYSADMIN (nativeSkills)
 while true; do
-    SYSADMIN_CHOICE=$(whiptail --title "3/10 - Assistente Sysadmin Autônomo (Segurança)" --menu "O OpenClaw pode funcionar como um 'Assistente de Sistema', permitindo que a IA vasculhe e altere arquivos da própria instalação.\n\n⚠️ RISCO: Se você vai usar esse robô para atender clientes no WhatsApp, pessoas mal-intencionadas podem enganar a IA para vazar ou apagar informações. Além disso, a IA pode tentar rodar vários comandos e gastar seus créditos rapidamente.\n\nRecomendamos fortemente manter DESLIGADO." 22 75 2 \
-        "DESLIGADO" "(Recomendado) Maior segurança e foco no atendimento" \
-        "LIGADO" "(Avançado) Uso apenas em WhatsApp privado para testes" 3>&1 1>&2 2>&3)
+    SYSADMIN_CHOICE=$(whiptail --title "$(_t "app.oc.t_sysadmin_310" "3/10 - Assistente Sysadmin Autônomo (Segurança)")" --menu "$(_t "app.oc.m_sysadmin" "O OpenClaw pode funcionar como um 'Assistente de Sistema', permitindo que a IA vasculhe e altere arquivos da própria instalação.\n\n⚠️ RISCO: Se você vai usar esse robô para atender clientes no WhatsApp, pessoas mal-intencionadas podem enganar a IA para vazar ou apagar informações. Além disso, a IA pode tentar rodar vários comandos e gastar seus créditos rapidamente.\n\nRecomendamos fortemente manter DESLIGADO.")" 22 75 2 \
+        "$(_t "app.oc.sys_off" "DESLIGADO")" "$(_t "app.oc.sys_off_d" "(Recomendado) Maior segurança e foco no atendimento")" \
+        "$(_t "app.oc.sys_on" "LIGADO")" "$(_t "app.oc.sys_on_d" "(Avançado) Uso apenas em WhatsApp privado para testes")" 3>&1 1>&2 2>&3)
     
     saida=$?
     if [[ $saida -eq '0' ]]; then
@@ -139,7 +141,7 @@ while true; do
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlneo4j ]]; then 
-            msg "Digite o link para poder continuar"
+            msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"
             continue
         else 
             break
@@ -170,7 +172,7 @@ while true; do
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlqdrant ]]; then 
-            msg "Digite o link para poder continuar"
+            msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"
             continue
         else 
             break
@@ -199,7 +201,7 @@ while true; do
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlcognee ]]; then 
-            msg "Digite o link para poder continuar"
+            msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"
             continue
         else 
             break
@@ -224,11 +226,11 @@ done
 
 # SOLICITAR SE CRIA STACK NO PORTAINER
 while true; do
-    criar_portainer=$(whiptail --title "10/10 - Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3)
+    criar_portainer=$(whiptail --title "10/10 - Criar Stack no Portainer? - 0 ou 1" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then 
-            msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar"
+            msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")"
             continue
         else 
             break
@@ -268,22 +270,22 @@ nome_app_searxng=$nome_searxng$sufixo_app
   clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
- --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url do OpenClaw: $url$urlopenclaw\n2) Gateway Token: $key\n3) Assistente Sysadmin: $SYSADMIN_CHOICE\n4) Url do NEO4J: $urlneo4j\n5) Senha do NEO4J: $admin_password\n6) Url do Qdrant: $urlqdrant\n7) API Key Qdrant: $auth_secretqd\n8) URL Cognee: $urlcognee\n9) Auth Secret SearXng: $auth_secret_sear\n10) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+ --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url do OpenClaw: $url$urlopenclaw\n2) Gateway Token: $key\n3) Assistente Sysadmin: $SYSADMIN_CHOICE\n4) Url do NEO4J: $urlneo4j\n5) Senha do NEO4J: $admin_password\n6) Url do Qdrant: $urlqdrant\n7) API Key Qdrant: $auth_secretqd\n8) URL Cognee: $urlcognee\n9) Auth Secret SearXng: $auth_secret_sear\n10) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
  --fb 26 80
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p2" "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 
@@ -294,7 +296,7 @@ PROVIDER=""
 API_KEY=""
 MODEL=""
 
-if whiptail --title "Configurar LLM" --yesno "Deseja configurar o provedor de IA (LLM)? Recomendamos a OpenAI (GPT-4.1-mini) para máxima estabilidade no uso das ferramentas de busca." 10 70; then
+if whiptail --title "$(_t "app.oc.t_llm" "Configurar LLM")" --yesno "Deseja configurar o provedor de IA (LLM)? Recomendamos a OpenAI (GPT-4.1-mini) para máxima estabilidade no uso das ferramentas de busca." 10 70; then
 
     whiptail --title "Aviso sobre Provedores de IA" --msgbox "Antes de escolher, entenda as opções:\n\n1. OpenAI (Pago): Recomendado. Use o GPT-4.1-mini. É o rei do custo-benefício, obedece rigorosamente às ferramentas e custa frações de centavos.\n2. Anthropic (Pago): Claude 3.5. Excelente escrita e raciocínio lógico avançado, porém com custo um pouco maior.\n3. xAI/Grok (Pago): Modelos sem filtros rígidos e super rápidos.\n4. Google Gemini (Grátis/Pago): 2.5 Flash. Excelente para testes pois tem plano 100% gratuito (AI Studio), mas a obediência a regras estritas pode variar.\n\nFique tranquilo: Você poderá testar e trocar o provedor e a chave de API a qualquer momento depois da instalação direto no painel do OpenClaw!" 22 75
 
@@ -313,9 +315,9 @@ if whiptail --title "Configurar LLM" --yesno "Deseja configurar o provedor de IA
             break
         fi
 
-        API_KEY=$(whiptail --title "Chave da API" --inputbox "Digite sua chave de API para $PROVIDER_CHOICE:" 10 70 3>&1 1>&2 2>&3)
+        API_KEY=$(whiptail --title "Chave da API" --inputbox "$(_t "app.c.p_api_key" "Digite sua chave de API para %s:" "$PROVIDER_CHOICE")" 10 70 3>&1 1>&2 2>&3)
         if [ -z "$API_KEY" ]; then
-            whiptail --msgbox "Chave não pode ser vazia. Tente novamente." 8 50
+            whiptail --msgbox "$(_t "app.c.err_api_key_empty" "Chave não pode ser vazia. Tente novamente.")" 8 50
             continue
         fi
 
@@ -388,24 +390,24 @@ TELEGRAM_ENABLED="false"
 TELEGRAM_BOT_TOKEN=""
 TELEGRAM_ALLOWED_ID=""
 
-if whiptail --title "Configurar Telegram" --yesno "Deseja habilitar o bot do Telegram no OpenClaw agora?" 10 60; then
+if whiptail --title "$(_t "app.oc.t_tg" "Configurar Telegram")" --yesno "$(_t "app.oc.ask_tg" "Deseja habilitar o bot do Telegram no OpenClaw agora?")" 10 60; then
     TELEGRAM_ENABLED="true"
     
     while true; do
-        TELEGRAM_BOT_TOKEN=$(whiptail --title "Telegram Bot Token" --inputbox "Digite o Token do seu Bot do Telegram (obtido no @BotFather):" 10 70 3>&1 1>&2 2>&3)
+        TELEGRAM_BOT_TOKEN=$(whiptail --title "Telegram Bot Token" --inputbox "$(_t "app.oc.p_tg_token" "Digite o Token do seu Bot do Telegram (obtido no @BotFather):")" 10 70 3>&1 1>&2 2>&3)
         if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
             break
         else
-            whiptail --msgbox "O Token não pode estar vazio. Por favor, insira o Token fornecido pelo @BotFather." 8 60
+            whiptail --msgbox "$(_t "app.oc.e_tg_token" "O Token não pode estar vazio. Por favor, insira o Token fornecido pelo @BotFather.")" 8 60
         fi
     done
 
     while true; do
-        TELEGRAM_ALLOWED_ID=$(whiptail --title "Telegram ID" --inputbox "Digite o seu ID do Telegram (apenas os números, ex: 123456789) para permissão de acesso:" 10 60 3>&1 1>&2 2>&3)
+        TELEGRAM_ALLOWED_ID=$(whiptail --title "Telegram ID" --inputbox "$(_t "app.oc.p_tg_id" "Digite o seu ID do Telegram (apenas os números, ex: 123456789) para permissão de acesso:")" 10 60 3>&1 1>&2 2>&3)
         if [[ "$TELEGRAM_ALLOWED_ID" =~ ^[0-9]+$ ]]; then
             break
         else
-            whiptail --msgbox "Por favor, digite um ID numérico válido. Você pode obter isso com bots como @userinfobot." 8 60
+            whiptail --msgbox "$(_t "app.oc.e_tg_id" "Por favor, digite um ID numérico válido. Você pode obter isso com bots como @userinfobot.")" 8 60
         fi
     done
 fi
@@ -2157,7 +2159,7 @@ docker service update --force ${nome_app_openclaw}_${nome_app_openclaw}-gateway 
 echo -e "XXX\n100\nINSTALAÇÃO DO OPENCLAW CONCLUÍDA! \nXXX"
 sleep 3
 
-}|whiptail --title "OPENCLAW COMBO PRO - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação do OPENCLAW COMBO PRO" 6 60 0
+}|whiptail --title "$(_t "app.ocp.prog" "OPENCLAW COMBO PRO - PROGRESSO DA INSTALAÇÃO")" --gauge "Aguarde a instalação do OPENCLAW COMBO PRO" 6 60 0
 
 # VERIFICAÇÃO FINAL - Versão Corrigida (SearXNG Removido da checagem)
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
@@ -2176,9 +2178,9 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
 
     if [ $failed_domains -eq 0 ]; then
 
-        whiptail --title "Mensagem" --msgbox "Parabéns, OpenClaw Combo Pro instalado com sucesso!\n\n🌐 Acesse: https://$urlopenclaw\n🔑 Salve o seu Gateway Token: $key\n\n🧠 ATENÇÃO: Foram gerados dois arquivos essenciais no seu servidor:\n\n1) /root/IDENTITY.md (Cole no IDENTITY.md)\n2) /root/TOOLS.md (Cole na aba TOOLS.md)\n\nCopie o conteúdo deles para o painel do OpenClaw para garantir a integração do SearXNG e Cognee.\n\nPressione ENTER para voltar ao Menu Principal" 22 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.ocp.done_cf" "Parabéns, OpenClaw Combo Pro instalado com sucesso!\n\n🌐 Acesse: https://%s\n🔑 Salve o seu Gateway Token: %s\n\n🧠 ATENÇÃO: Foram gerados dois arquivos essenciais no seu servidor:\n\n1) /root/IDENTITY.md (Cole no IDENTITY.md)\n2) /root/TOOLS.md (Cole na aba TOOLS.md)\n\nCopie o conteúdo deles para o painel do OpenClaw para garantir a integração do SearXNG e Cognee.\n\nPressione ENTER para voltar ao Menu Principal" "$urlopenclaw" "$key")" 22 78
     else
-        whiptail --title "Aviso" --msgbox "Instalação concluída, mas $failed_domains domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_warn" "Aviso")" --msgbox "$(_t "app.c.done_dns_warn" "Instalação concluída, mas %s domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" "$failed_domains")" 20 78
 
     fi
 else
@@ -2196,9 +2198,9 @@ else
 
     if [[ $status -eq 1 ]]; then
 
-        whiptail --title "Erro" --msgbox "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS." 20 78
+        whiptail --title "$(_t "app.c.t_err" "Erro")" --msgbox "$(_t "app.c.err_subdomains" "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS.")" 20 78
     else
-        whiptail --title "Sucesso" --msgbox "Instalação concluída com sucesso!\n\nForam gerados os arquivos de configuração:\n1) /root/IDENTITY.md\n2) /root/TOOLS.md\n\nCole o conteúdo deles no painel do OpenClaw.\nTecle enter para continuar." 20 78
+        whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.ocp.done_std" "Instalação concluída com sucesso!\n\nForam gerados os arquivos de configuração:\n1) /root/IDENTITY.md\n2) /root/TOOLS.md\n\nCole o conteúdo deles no painel do OpenClaw.\nTecle enter para continuar.")" 20 78
 
     fi
 fi

@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -70,8 +72,8 @@ function msg() {
   while true; do
 CHOICE=$(
 whiptail --title "INSTALAÇÃO DO CLICKHOUSE: DATA WAREHOUSE" --menu "Aperte ENTER para iniciar a instalação do CLICKHOUSE ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -126,16 +128,16 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     EXISTING_HOST=$(echo "$CHECK_RESPONSE" | jq -r --arg h "$url_clickhouse" '.result.config.ingress[] | select(.hostname == $h) | .hostname' 2>/dev/null)
     if [[ -n "$EXISTING_HOST" ]]; then
         EXISTING_SERVICE=$(echo "$CHECK_RESPONSE" | jq -r --arg h "$url_clickhouse" '.result.config.ingress[] | select(.hostname == $h) | .service' 2>/dev/null)
-        whiptail --title "Rota Existente" --msgbox "Já existe uma rota configurada para:\n\nURL: $url_clickhouse\nServiço atual: $EXISTING_SERVICE\n\nA rota será substituída pela nova aplicação." --fb 14 70
+        whiptail --title "$(_t "app.c.t_route_exists" "Rota Existente")" --msgbox "Já existe uma rota configurada para:\n\nURL: $url_clickhouse\nServiço atual: $EXISTING_SERVICE\n\nA rota será substituída pela nova aplicação." --fb 14 70
     fi
 fi
 
 while true ; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar a stack no Portainer ou 1 para não poder editar:" --fb 12 60 3>&1 1>&2 2>&3) 
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p6" "Digite 0 para poder editar a stack no Portainer ou 1 para não poder editar:")" --fb 12 60 3>&1 1>&2 2>&3) 
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then 
-            msg "Digite apenas o número 0 ou 1. Digite 0 para poder editar a stack no Portainer ou 1 para não poder editar" 
+            msg "$(_t "app.c.port_err6" "Digite apenas o número 0 ou 1. Digite 0 para poder editar a stack no Portainer ou 1 para não poder editar")" 
             continue 
         else 
             break
@@ -186,22 +188,22 @@ nome_app=$nome_principal$sufixo_app
   clear                          # Limpeza final antes do whiptail
 } || true
 # Exibe as informações formatadas com mais espaço na tela
-whiptail --title "Dados Fornecidos" \
- --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do CLICKHOUSE: $url_clickhouse\n2) Usuario do CLICKHOUSE: $user_clickhouse\n3) Senha do CLICKHOUSE: $pass_clickhouse\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo '0 (Editável)' || echo '1 (Não editável)')\n\nConfira e tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigi-los, se necessário." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+ --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do CLICKHOUSE: $url_clickhouse\n2) Usuario do CLICKHOUSE: $user_clickhouse\n3) Senha do CLICKHOUSE: $pass_clickhouse\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigi-los, se necessário." \
  --fb 22 80
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -683,7 +685,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO CLICKHOUSE 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "CLICKHOUSE - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "CLICKHOUSE - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 
 #######################################################
@@ -697,16 +699,16 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$url_clickhouse"S | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do Clickhouse ($url_clickhouse). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do Clickhouse ($url_clickhouse). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, Clickhouse foi instalado com sucesso!\n\nAcesse: https://$url_clickhouse\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, Clickhouse foi instalado com sucesso!\n\nAcesse: https://$url_clickhouse\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 else
     # Para Cloudflare Tunnel, verificação mais simples
     if nslookup "$url_clickhouse" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, Clickhouse foi instalado com sucesso!\n\nAcesse: https://$url_clickhouse\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, Clickhouse foi instalado com sucesso!\n\nAcesse: https://$url_clickhouse\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do Clickhouse ($url_clickhouse) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do Clickhouse ($url_clickhouse) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

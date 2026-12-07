@@ -41,6 +41,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 PLANO="${SETUPMNO_PLAN:-$(cat /root/.plan 2>/dev/null || echo "pro")}"
 
@@ -366,8 +368,8 @@ menu_novo_deploy() {
     # Pergunta clássica do Portainer (0 = Editável no Portainer, 1 = Não poder editar)
     local CRIAR_PORTAINER="0"
     while true; do
-        CRIAR_PORTAINER=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" \
-            --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" \
+        CRIAR_PORTAINER=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" \
+            --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" \
             --fb 12 70 "0" 3>&1 1>&2 2>&3) || return 0
         if [[ "$CRIAR_PORTAINER" == "0" || "$CRIAR_PORTAINER" == "1" ]]; then
             break

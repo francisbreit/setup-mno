@@ -9,26 +9,31 @@ arm_dir="$source_root/arm/SetupLowCodeMno"
 cmp -s "$x86_dir/i18n.sh" "$arm_dir/i18n.sh"
 bash -n "$x86_dir/i18n.sh"
 
-for lang in pt-BR en es; do
-    cmp -s "$x86_dir/i18n/${lang}.lang" "$arm_dir/i18n/${lang}.lang"
-    bash -n "$x86_dir/i18n/${lang}.lang"
+for prefix in "" "ctrl." "apps."; do
+    for lang in pt-BR en es; do
+        cmp -s "$x86_dir/i18n/${prefix}${lang}.lang" "$arm_dir/i18n/${prefix}${lang}.lang"
+        bash -n "$x86_dir/i18n/${prefix}${lang}.lang"
+    done
 done
 
 python3 -B - "$x86_dir/i18n" <<'PY'
 import pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
 key_rx = re.compile(r"^_mno_tr\s+'([^']+)'", re.M)
-keys = {}
-for lang in ("pt-BR", "en", "es"):
-    found = key_rx.findall((root / f"{lang}.lang").read_text(encoding="utf-8"))
-    assert len(found) == len(set(found)), f"duplicate keys in {lang}.lang"
-    keys[lang] = set(found)
-for lang in ("en", "es"):
-    missing = sorted(keys["pt-BR"] - keys[lang])
-    extra = sorted(keys[lang] - keys["pt-BR"])
-    assert not missing, f"missing keys in {lang}.lang: {missing}"
-    assert not extra, f"extra keys in {lang}.lang: {extra}"
-print(f"I18N_KEY_PARITY_OK keys={len(keys['pt-BR'])}")
+total = 0
+for prefix in ("", "ctrl.", "apps."):
+    keys = {}
+    for lang in ("pt-BR", "en", "es"):
+        found = key_rx.findall((root / f"{prefix}{lang}.lang").read_text(encoding="utf-8"))
+        assert len(found) == len(set(found)), f"duplicate keys in {prefix}{lang}.lang"
+        keys[lang] = set(found)
+    for lang in ("en", "es"):
+        missing = sorted(keys["pt-BR"] - keys[lang])
+        extra = sorted(keys[lang] - keys["pt-BR"])
+        assert not missing, f"missing keys in {prefix}{lang}.lang: {missing}"
+        assert not extra, f"extra keys in {prefix}{lang}.lang: {extra}"
+    total += len(keys["pt-BR"])
+print(f"I18N_KEY_PARITY_OK packs=3 total_keys={total}")
 PY
 
 test_dir=$(mktemp -d)
@@ -44,14 +49,27 @@ mkdir -p "$test_dir/control" "$test_dir/ssh"
 printf '{"schemaVersion":1,"plan":"pro","installationType":"CLOUDFLARE_TUNNEL","fleetMode":"disabled"}\n' >"$SETUPMNO_ENV_FILE"
 
 bash -n "$project_dir/terminal-menu.sh"
+bash -n "$project_dir/installer-template.sh"
+bash -n "$project_dir/configure-control.sh"
 
-python3 -B - "$project_dir/web/i18n" <<'PY'
+python3 -B - "$project_dir/web/i18n" "$project_dir/catalog.json" <<'PY'
 import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
+catalog_path = pathlib.Path(sys.argv[2])
 assert (root.parent / "i18n.js").is_file(), "missing web/i18n.js"
 cats = {lang: json.loads((root / f"{lang}.json").read_text(encoding="utf-8")) for lang in ("pt-BR", "en", "es")}
 assert set(cats["pt-BR"]) == set(cats["en"]) == set(cats["es"]), "web i18n JSON key parity mismatch"
-print(f"WEB_I18N_PARITY_OK keys={len(cats['pt-BR'])}")
+
+base_catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+expected_names = {entry["name"] for entry in base_catalog}
+expected_types = {entry["type"] for entry in base_catalog}
+for lang in ("en", "es"):
+    overlay = json.loads((root / f"catalog.{lang}.json").read_text(encoding="utf-8"))
+    assert set(overlay["items"]) == expected_names, f"catalog.{lang}.json items mismatch"
+    assert set(overlay["types"]) == expected_types, f"catalog.{lang}.json types mismatch"
+    for name, val in overlay["items"].items():
+        assert val.get("cats") and val.get("desc"), f"empty translation for {name} in catalog.{lang}.json"
+print(f"WEB_I18N_PARITY_OK keys={len(cats['pt-BR'])} catalog_setups={len(expected_names)}")
 PY
 
 # shellcheck disable=SC1091

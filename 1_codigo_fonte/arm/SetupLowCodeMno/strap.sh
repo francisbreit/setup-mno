@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # STRAPI PRO — imagem própria gerada a partir do projeto oficial Strapi v5.
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 
 INSTALL_TYPE_FILE="/root/.cloudflared_config/installation_type"
@@ -12,12 +14,12 @@ else
 fi
 
 msg(){ whiptail --title "STRAPI" --msgbox "$1" 12 72; }
-ask(){ local value status; while true; do value=$(whiptail --title "STRAPI" --inputbox "$1" 12 72 3>&1 1>&2 2>&3); status=$?; [ "$status" -ne 0 ] && exit 0; [ -n "$value" ] && { printf '%s' "$value"; return; }; msg "Este campo é obrigatório."; done; }
+ask(){ local value status; while true; do value=$(whiptail --title "STRAPI" --inputbox "$1" 12 72 3>&1 1>&2 2>&3); status=$?; [ "$status" -ne 0 ] && exit 0; [ -n "$value" ] && { printf '%s' "$value"; return; }; msg "$(_t "app.c.req_field" "Este campo é obrigatório.")"; done; }
 
 whiptail --title "STRAPI PRO" --yesno "Instalar Strapi v5 como stack PRO?\n\nA imagem será construída localmente a partir do projeto oficial." 12 72 || exit 0
 url_strapi=$(ask "1/3 — Domínio do Strapi (ex.: strapi.seudominio.com):")
 criar_portainer=$(ask "2/3 — Criar Stack no Portainer?\n0 = editável no Portainer | 1 = Docker direto")
-[[ "$criar_portainer" =~ ^[01]$ ]] || { msg "Digite somente 0 ou 1."; exit 1; }
+[[ "$criar_portainer" =~ ^[01]$ ]] || { msg "$(_t "app.c.port_err5" "Digite somente 0 ou 1.")"; exit 1; }
 
 nome_principal="strapi"
 sufixo_app=$(date +%s | md5sum | head -c7)
@@ -31,7 +33,7 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
   [ -n "$EXISTING_SERVICE" ] && [ "$EXISTING_SERVICE" != "null" ] && msg "A rota $url_strapi será substituída.\nServiço atual: $EXISTING_SERVICE"
 fi
 
-whiptail --title "Confirmar instalação" --yesno "Strapi PRO\nDomínio: $url_strapi\nInstalação: $INSTALL_TYPE\nPortainer: $criar_portainer" 14 72 || exit 0
+whiptail --title "$(_t "app.c.t_confirm2" "Confirmar instalação")" --yesno "Strapi PRO\nDomínio: $url_strapi\nInstalação: $INSTALL_TYPE\nPortainer: $criar_portainer" 14 72 || exit 0
 
 install_log="/tmp/${nome_app}-install.log"
 error_file="/tmp/${nome_app}-error.log"

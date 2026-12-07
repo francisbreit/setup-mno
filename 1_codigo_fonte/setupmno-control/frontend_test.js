@@ -641,7 +641,7 @@ assert.equal(terminalElement("fleet-clone-btn").classList.contains("btn-pro-lock
 const i18nJs = fs.readFileSync(path.join(__dirname, "web/i18n.js"), "utf8");
 assert.match(html, /id="login-language-select"/);
 assert.match(html, /id="language-select"/);
-assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.6" defer><\/script>/);
+assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.7" defer><\/script>/);
 assert.match(app, /function initializeLanguage/);
 assert.match(app, /function changeLanguage/);
 assert.match(app, /\/api\/settings\/language/);
@@ -657,6 +657,12 @@ assert.ok(ptKeys.length >= 1000);
 for (const lang of ["en", "es"]) {
   assert.deepEqual(Object.keys(i18nCatalogs[lang]).sort(), ptKeys);
 }
+const catalogOverlays = {};
+for (const lang of ["en", "es"]) {
+  catalogOverlays[lang] = JSON.parse(fs.readFileSync(path.join(__dirname, `web/i18n/catalog.${lang}.json`), "utf8"));
+  assert.ok(Object.keys(catalogOverlays[lang].items || {}).length >= 158);
+}
+
 const i18nContext = vm.createContext({
   localStorage: {
     _data: new Map(),
@@ -664,6 +670,11 @@ const i18nContext = vm.createContext({
     setItem(k, v) { this._data.set(k, String(v)); }
   },
   fetch: async (url) => {
+    const mCat = String(url).match(/\/i18n\/catalog\.(en|es)\.json/);
+    if (mCat) {
+      const data = catalogOverlays[mCat[1]];
+      return data ? { ok: true, json: async () => data } : { ok: false };
+    }
     const m = String(url).match(/\/i18n\/([^?]+)\.json/);
     const lang = m ? decodeURIComponent(m[1]) : "";
     if (!i18nCatalogs[lang]) return { ok: false };
@@ -681,8 +692,24 @@ vm.runInContext(i18nJs, i18nContext, { filename: "web/i18n.js" });
   assert.equal(i18nContext.SetupMNOI18n.current(), "en");
   assert.equal(i18nContext.document.documentElement.lang, "en");
   assert.equal(i18nContext.SetupMNOI18n.t("login.submit"), i18nCatalogs.en["login.submit"]);
+  const enN8n3 = i18nContext.SetupMNOI18n.catalogEntry({
+    name: "N8N V3 - FILA (QUEUE)",
+    type: "Individual",
+    cats: "Automação, Workflows",
+    desc: "desc pt"
+  });
+  assert.equal(enN8n3.type, catalogOverlays.en.types.Individual);
+  assert.equal(enN8n3.desc, catalogOverlays.en.items["N8N V3 - FILA (QUEUE)"].desc);
   await i18nContext.SetupMNOI18n.setLanguage("es");
   assert.equal(i18nContext.SetupMNOI18n.current(), "es");
   assert.equal(i18nContext.SetupMNOI18n.t("nav.settings"), i18nCatalogs.es["nav.settings"]);
+  const esN8n3 = i18nContext.SetupMNOI18n.catalogEntry({
+    name: "N8N V3 - FILA (QUEUE)",
+    type: "Individual",
+    cats: "Automação, Workflows",
+    desc: "desc pt"
+  });
+  assert.equal(esN8n3.type, catalogOverlays.es.types.Individual);
+  assert.equal(esN8n3.desc, catalogOverlays.es.items["N8N V3 - FILA (QUEUE)"].desc);
   console.log("Markdown, RAG, Blueprints, evals, feedback privado, Fleet Hub, Vibe Ops, Fleet Clone Web e Multilíngue conferidos.");
 })().catch(err => { console.error(err); process.exit(1); });

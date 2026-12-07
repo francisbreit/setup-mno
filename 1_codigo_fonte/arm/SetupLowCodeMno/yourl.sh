@@ -60,7 +60,7 @@ setupmno_mysql80_require_ready() {
     local yaml_file="${1:-/root/mysql.yaml}"
     local status message gauge_pid
 
-    exec 9> >(whiptail --title "INICIALIZANDO MYSQL 8.0" --gauge \
+    exec 9> >(whiptail --title "$(_t "app.c.mysql_t_init" "INICIALIZANDO MYSQL 8.0")" --gauge \
         "O banco está iniciando. Aguarde; este processo pode levar alguns minutos." \
         8 76 0)
     gauge_pid=$!
@@ -79,7 +79,7 @@ setupmno_mysql80_require_ready() {
         *)  message="O MySQL 8.0 não aceitou conexão autenticada em até 15 minutos." ;;
     esac
 
-    whiptail --title "ERRO MYSQL 8.0" --msgbox \
+    whiptail --title "$(_t "app.c.mysql_t_err" "ERRO MYSQL 8.0")" --msgbox \
         "$message\n\nA instalação foi interrompida antes de criar ou usar o banco." \
         13 76 1>&2
     return "$status"
@@ -125,6 +125,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '  
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -157,8 +159,8 @@ function msg() {
   while true; do
 CHOICE=$(
 whiptail --title "INSTALAÇÃO DO YOURLS: ENCURTADOR DE URLS" --menu "Aperte ENTER para iniciar a instalação do Yourls ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nAntes de prosseguir, apontar registros DNS para o(s) seguinte(s) dominio(s):\nRECORD A: Dê um nome para seu servidor (exemplo: manager1.seudominio.com.br) e aponte para o IP do seu servidor\nRECORD CNAME: Crie um subdominio para o Yourls (exemplo: yourl.seudominio.com.br) a aponte para o nome do servidor criado (exemplo: manager1.seudominio.com.br)" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -174,7 +176,7 @@ case $CHOICE in
         exit 0
         ;; 
 esac
-#whiptail --msgbox "Pressione ENTER para voltar ao Menu Principal" 20 78
+#whiptail --msgbox "$(_t "app.c.done_back" "Pressione ENTER para voltar ao Menu Principal")" 20 78
 done
 
 
@@ -270,7 +272,7 @@ setupmno_mysql80_require_ready /root/mysql.yaml || exit 1
 mysql_password="$MYSQL80_ROOT_PASSWORD"
 
 if ! setupmno_mysql80_create_database "$nome_app"; then
-    whiptail --title "ERRO MYSQL 8.0" --msgbox \
+    whiptail --title "$(_t "app.c.mysql_t_err" "ERRO MYSQL 8.0")" --msgbox \
         "Não foi possível criar o banco $nome_app. A instalação foi interrompida." \
         11 76 1>&2
     exit 1
@@ -389,7 +391,7 @@ sleep 2
 echo -e "XXX\n100\nFINALIZANDO BUILD DO YOURLS 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
-}|whiptail --title "YOURLS - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "YOURLS - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 # FIM DE INSTALANDO O YOURLS
 #

@@ -14,6 +14,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -51,14 +53,14 @@ fi
 
 function msg() {
 		msg=$1
-		whiptail --title "INSTALAÇÃO DO N8N V3 MODO FILA: PLATAFORMA DE AUTOMAÇÃO" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(_t "app.n8n3.title" "INSTALAÇÃO DO N8N V3 MODO FILA: PLATAFORMA DE AUTOMAÇÃO")" --msgbox "$msg" --fb 10 70;
 	}
 
   while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO N8N V3 MODO FILA: PLATAFORMA DE AUTOMAÇÃO" --menu "Aperte ENTER para iniciar a instalação do N8N modo fila ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(_t "app.n8n3.title" "INSTALAÇÃO DO N8N V3 MODO FILA: PLATAFORMA DE AUTOMAÇÃO")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "N8N (Queue)" "$INSTALL_TYPE")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -77,9 +79,9 @@ done
 
 
   while true ; do
-		dominioadmin=$(whiptail --title "1/2 - URL do Admin" --inputbox "Digite o dominio para acessar o admin N8N (ex: apiadmin.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominioadmin=$(whiptail --title "$(_t "app.n8n.t_admin" "1/2 - URL do Admin")" --inputbox "$(_t "app.n8n.p_admin" "Digite o dominio para acessar o admin N8N (ex: apiadmin.dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-			if [[ -z $dominioadmin ]] ; then msg "Digite o link do admin do N8N para poder continuar" ; continue ; fi
+			if [[ -z $dominioadmin ]] ; then msg "$(_t "app.n8n.e_admin" "Digite o link do admin do N8N para poder continuar")" ; continue ; fi
 			# Proteção de rotas Cloudflare Route Guard
 			if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] && declare -F setupmno_guard_route >/dev/null 2>&1; then
 			    setupmno_guard_route "$dominioadmin"
@@ -97,9 +99,9 @@ done
 	done
 
       while true ; do
-		dominiowebhook=$(whiptail --title "2/2 - URL do Webhook" --inputbox "Digite o dominio do Webhook do N8N (ex: webhook.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominiowebhook=$(whiptail --title "$(_t "app.n8n.t_wh" "2/2 - URL do Webhook")" --inputbox "$(_t "app.n8n.p_wh" "Digite o dominio do Webhook do N8N (ex: webhook.dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-			if [[ -z $dominiowebhook ]] ; then msg "Digite o link do webhook do N8N para poder continuar" ; continue ; fi
+			if [[ -z $dominiowebhook ]] ; then msg "$(_t "app.n8n.e_wh" "Digite o link do webhook do N8N para poder continuar")" ; continue ; fi
 			# Proteção de rotas Cloudflare Route Guard
 			if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] && declare -F setupmno_guard_route >/dev/null 2>&1; then
 			    setupmno_guard_route "$dominiowebhook"
@@ -116,20 +118,20 @@ done
 		fi
 	done
 
-  user_smtp=$(whiptail --title "Usuário do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o usuário do smtp." --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+  user_smtp=$(whiptail --title "$(_t "app.c.smtp_t_user" "Usuário do SMTP")" --inputbox "$(_t "app.c.smtp_p_user" "Pressione ENTER para configurar depois, ou digite o usuário do smtp.")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $user_smtp ]] ; then user_smtp=usuario_do_smtp ; fi else echo "saindo..." ; exit ; fi
 
-     email_smtp=$(whiptail --title "Email Remetente do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o email do smtp." --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+     email_smtp=$(whiptail --title "$(_t "app.c.smtp_t_email" "Email Remetente do SMTP")" --inputbox "$(_t "app.c.smtp_p_email" "Pressione ENTER para configurar depois, ou digite o email do smtp.")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $email_smtp ]] ; then email_smtp=email_do_smtp ; fi else echo "saindo..." ; exit ; fi
 
-    senha=$(whiptail --title "Senha do Email SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o senha do seu email." --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    senha=$(whiptail --title "$(_t "app.c.smtp_t_pw" "Senha do Email SMTP")" --inputbox "$(_t "app.c.smtp_p_pw" "Pressione ENTER para configurar depois, ou digite o senha do seu email.")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $senha ]] ; then senha=senha_do_email ; fi else echo "saindo..." ; exit ; fi
 
-    smtp=$(whiptail --title "Host do SMTP do Email" --inputbox "Pressione ENTER para configurar depois, ou digite o Host SMTP do seu email (ex: smtp.hostinger.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    smtp=$(whiptail --title "$(_t "app.c.smtp_t_host" "Host do SMTP do Email")" --inputbox "$(_t "app.c.smtp_p_host" "Pressione ENTER para configurar depois, ou digite o Host SMTP do seu email (ex: smtp.hostinger.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $smtp ]] ; then smtp=smtp.site.com ; fi else echo "saindo..." ; exit ; fi
 
 
-    portasmtp=$(whiptail --title "Porta do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    portasmtp=$(whiptail --title "$(_t "app.c.smtp_t_port" "Porta do SMTP")" --inputbox "$(_t "app.c.smtp_p_port" "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $portasmtp ]] ; then portasmtp=465 ; fi else echo "saindo..." ; exit ; fi
 
     if [ "$portasmtp" -eq 465 ]; then
@@ -139,9 +141,9 @@ done
     fi      
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
 			echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -170,8 +172,8 @@ docker exec -it $container_id psql -U postgres -d postgres -c "CREATE  DATABASE 
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link do Admin do N8N: $dominioadmin\n2) Link do Webhook do N8N: $dominiowebhook\n3) Usuário do SMTP: $user_smtp\n4) Email Remetente do SMTP: $email_smtp\n5) Senha do Email SMTP: $senha\n5)Host do SMTP: $smtp\n6) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link do Admin do N8N: $dominioadmin\n2) Link do Webhook do N8N: $dominiowebhook\n3) Usuário do SMTP: $user_smtp\n4) Email Remetente do SMTP: $email_smtp\n5) Senha do Email SMTP: $senha\n5)Host do SMTP: $smtp\n6) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 while true; do
 {
@@ -180,16 +182,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -2349,7 +2351,7 @@ echo -e "XXX\n93\nFINALIZANDO BUILD DO N8N 4/4  \nXXX"
 sleep 12
 echo -e "XXX\n100\nFINALIZANDO BUILD DO N8N 4/4 - CONCLUIDO  \nXXX"
 sleep 3
-}|whiptail --title "N8N V3 - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessrios" 6 60 0
+}|whiptail --title "$(_t "app.n8n3.prog" "N8N V3 - PROGRESSO DA INSTALAÇÃO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     failed_domains=0
     domains_to_check=""
@@ -2364,9 +2366,9 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
         fi
     done
     if [ $failed_domains -eq 0 ]; then
-        whiptail --title "Sucesso" --msgbox "Instalação concluída com sucesso! Cloudflare Tunnel configurado.\n\nAcessos:\n- N8N Admin: https://$dominioadmin\n- N8N Webhooks: https://$dominiowebhook\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.n8n.done_cf" "Instalação concluída com sucesso! Cloudflare Tunnel configurado.\n\nAcessos:\n- N8N Admin: https://%s\n- N8N Webhooks: https://%s\n\nPressione ENTER para voltar ao Menu Principal" "$dominioadmin" "$dominiowebhook")" 20 78
     else
-        whiptail --title "Aviso" --msgbox "Instalação concluída, mas $failed_domains domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_warn" "Aviso")" --msgbox "$(_t "app.c.done_dns_warn" "Instalação concluída, mas %s domínio(s) podem precisar de ajustes no DNS.\n\nIsso é normal logo após a criação - o DNS pode levar alguns minutos para propagar.\n\nSe o problema persistir, verifique:\n1. Os registros CNAME no Cloudflare\n2. A configuração do Tunnel\n3. As rotas no Cloudflare Tunnel\n\nPressione ENTER para voltar ao Menu Principal" "$failed_domains")" 20 78
     fi
 else
     # [Mantém o código existente para INSTALAÇÃO TRADICIONAL]
@@ -2378,9 +2380,9 @@ else
     [[ "$dns_ip2" != "$ip_servidor" ]] && status=1
 
     if [[ $status -eq 1 ]]; then
-        whiptail --title "Erro" --msgbox "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS." 20 78
+        whiptail --title "$(_t "app.c.t_err" "Erro")" --msgbox "$(_t "app.c.err_subdomains" "Não foi possível acessar um ou mais subdomínios. Verifique os apontamentos de DNS.")" 20 78
     else
-        whiptail --title "Sucesso" --msgbox "Instalação concluída com sucesso! Tecle enter para continuar." 20 78
+        whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "$(_t "app.c.done_ok" "Instalação concluída com sucesso! Tecle enter para continuar.")" 20 78
     fi
 fi
 exit 0

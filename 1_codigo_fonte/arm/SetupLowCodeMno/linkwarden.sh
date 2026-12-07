@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # LINKWARDEN PRO — favoritos colaborativos, leitura e preservação de páginas.
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 umask 077
 
@@ -33,7 +35,7 @@ ask_required() {
             printf '%s' "$value"
             return 0
         fi
-        msg "Este campo é obrigatório."
+        msg "$(_t "app.c.req_field" "Este campo é obrigatório.")"
     done
 }
 
@@ -46,7 +48,7 @@ ask_password() {
         status=$?
         [ "$status" -ne 0 ] && return 130
         if [ "${#first}" -lt 12 ]; then
-            msg "A senha precisa ter pelo menos 12 caracteres."
+            msg "$(_t "app.c.err_pw_len12" "A senha precisa ter pelo menos 12 caracteres.")"
             continue
         fi
         [[ "$first" =~ [A-Z] ]] || { msg "A senha precisa conter uma letra maiúscula."; continue; }
@@ -77,13 +79,13 @@ whiptail --title "LINKWARDEN PRO" --yesno \
 while true; do
     if ! url_linkwarden=$(ask_required "1/5 — Domínio principal (ex.: links.seudominio.com):"); then exit 0; fi
     valid_domain "$url_linkwarden" && break
-    msg "Informe somente um domínio válido, sem http://, https://, barras ou caminhos."
+    msg "$(_t "app.c.err_domain_fmt2" "Informe somente um domínio válido, sem http://, https://, barras ou caminhos.")"
 done
 
 while true; do
     if ! url_content=$(ask_required "2/5 — Domínio isolado dos arquivos preservados\n(ex.: arquivos.seudominio.com):"); then exit 0; fi
     if ! valid_domain "$url_content"; then
-        msg "Informe somente um domínio válido, sem http://, https://, barras ou caminhos."
+        msg "$(_t "app.c.err_domain_fmt2" "Informe somente um domínio válido, sem http://, https://, barras ou caminhos.")"
         continue
     fi
     if [ "$url_content" = "$url_linkwarden" ]; then
@@ -110,7 +112,7 @@ if ! admin_password=$(ask_password); then exit 0; fi
 while true; do
     if ! criar_portainer=$(ask_required "5/5 — Criar as três stacks no Portainer?\n\n0 = editáveis no Portainer\n1 = diretas no Docker"); then exit 0; fi
     [[ "$criar_portainer" =~ ^[01]$ ]] && break
-    msg "Digite somente 0 ou 1."
+    msg "$(_t "app.c.port_err5" "Digite somente 0 ou 1.")"
 done
 
 nome_principal="linkwarden"
@@ -139,7 +141,7 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     if [ "$criar_dns" = "0" ]; then dns_mode="Tradicional com DNS automático"; else dns_mode="Tradicional com DNS manual"; fi
 fi
 
-whiptail --title "Confirmar instalação" --yesno \
+whiptail --title "$(_t "app.c.t_confirm2" "Confirmar instalação")" --yesno \
     "Linkwarden PRO v2.14.1\n\nPainel: https://$url_linkwarden\nArquivos isolados: https://$url_content\nAdministrador: $admin_username\nAcesso: $dns_mode\nGestão: $([ "$criar_portainer" = "0" ] && echo "3 stacks editáveis no Portainer" || echo "3 stacks diretas no Docker")\nArquiteturas: X86 e ARM\nRAM máxima do combo: 2,5 GB\nPortas: somente internas" \
     23 90 || exit 0
 

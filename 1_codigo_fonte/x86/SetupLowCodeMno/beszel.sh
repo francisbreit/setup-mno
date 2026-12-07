@@ -14,20 +14,20 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then source "${SETUPMNO_CLOUDFLARE
 else source "${SETUPMNO_TRADITIONAL_CREDENTIALS_FILE:-/root/.tradicional_config/tradicional_credentials}"; fi
 
 while true; do
-    opcao=$(whiptail --title "INSTALAÇÃO DO BESZEL" --menu "O que deseja fazer?" --fb 12 60 2 "1" "Instalar Beszel" "2" "Sair" 3>&1 1>&2 2>&3)
-    case $opcao in "1") break;; "2") exit 0;; *) msg "Opção inválida";; esac
+    opcao=$(whiptail --title "INSTALAÇÃO DO BESZEL" --menu "$(_t "app.c.t_action" "O que deseja fazer?")" --fb 12 60 2 "1" "Instalar Beszel" "2" "Sair" 3>&1 1>&2 2>&3)
+    case $opcao in "1") break;; "2") exit 0;; *) msg "$(_t "app.c.opt_invalid" "Opção inválida")";; esac
 done
 
 while true; do
     url_bz=$(whiptail --title "1/3 - URL do Beszel" --inputbox "Digite o domínio (ex: monitor.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
-    if [[ $saida -eq '0' ]]; then [[ -z $url_bz ]] && { msg "Digite o link"; continue; } || break
+    if [[ $saida -eq '0' ]]; then [[ -z $url_bz ]] && { msg "$(_t "app.c.req_link2" "Digite o link")"; continue; } || break
     else echo $url_bz; echo "saindo..." & exit 0; fi
 done
 
 while true; do
-    criar_portainer=$(whiptail --title "2/3 - Criar Stack no Portainer?" --inputbox "Digite 0 (Portainer) ou 1 (Docker):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer2" "2/3 - Criar Stack no Portainer?")" --inputbox "$(_t "app.c.port_p3" "Digite 0 (Portainer) ou 1 (Docker):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]]; then
-        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "Digite 0 ou 1"; continue; else break; fi
+        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "$(_t "app.c.port_err4" "Digite 0 ou 1")"; continue; else break; fi
     else echo $criar_portainer; echo "saindo..." & exit 0; fi
 done
 
@@ -37,16 +37,18 @@ nome_app=$nome_principal$sufixo_app
 
 clear
 { tput reset 2>/dev/null; exec 0</dev/tty 1>/dev/tty 2>&1; sleep 0.01; clear; } || true
-whiptail --title "Dados Fornecidos" \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
     --msgbox "TIPO: $INSTALL_TYPE\n\n1) URL: $url_bz\n2) Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Docker)")\n\nTecle Enter." --fb 12 70
 
 while true; do
     { tput reset 2>/dev/null; exec 0</dev/tty 1>/dev/tty 2>&1; sleep 0.01; clear; } || true
-    confirma1=$(whiptail --title "Confirmação" --inputbox "Confirmar? (y/n):" --fb 10 60 3>&1 1>&2 2>&3)
-    if [[ $confirma1 =~ ^[yY]$ ]]; then break; elif [[ $confirma1 =~ ^[nN]$ ]]; then exit 0; else msg "Use 'y' ou 'n'"; fi
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" --inputbox "$(_t "app.c.conf_p3" "Confirmar? (y/n):")" --fb 10 60 3>&1 1>&2 2>&3)
+    if [[ $confirma1 =~ ^[yY]$ ]]; then break; elif [[ $confirma1 =~ ^[nN]$ ]]; then exit 0; else msg "$(_t "app.c.yn_err3" "Use 'y' ou 'n'")"; fi
 done
 
 export NEWT_COLORS='root=,white window=,black border=white,black textbox=white,black button=black,white'
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 {
@@ -205,21 +207,21 @@ fi
 echo -e "XXX\n90\nFINALIZANDO... \nXXX"; sleep 10
 echo -e "XXX\n100\nCONCLUÍDO! \nXXX"; sleep 3
 
-}|whiptail --title "BESZEL - INSTALAÇÃO" --gauge "Aguarde..." 6 60 0
+}|whiptail --title "BESZEL - INSTALAÇÃO" --gauge "$(_t "app.c.wait_short" "Aguarde...")" 6 60 0
 
 if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     ip_servidor=$(curl -s --max-time 10 ipinfo.io/ip)
     dns_ip=$(timeout 10 nslookup "$url_bz" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possível acessar $url_bz. Verifique o DNS.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possível acessar $url_bz. Verifique o DNS.\n\nPressione ENTER." 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Beszel instalado!\n\nAcesse: https://$url_bz\n\nCrie sua conta admin na primeira visita.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Beszel instalado!\n\nAcesse: https://$url_bz\n\nCrie sua conta admin na primeira visita.\n\nPressione ENTER." 20 78
     fi
 else
     if nslookup "$url_bz" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Beszel instalado!\n\nAcesse: https://$url_bz\n\nCrie sua conta admin na primeira visita.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Beszel instalado!\n\nAcesse: https://$url_bz\n\nCrie sua conta admin na primeira visita.\n\nPressione ENTER." 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: $url_bz não está resolvendo.\nVerifique o Cloudflare Tunnel.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: $url_bz não está resolvendo.\nVerifique o Cloudflare Tunnel.\n\nPressione ENTER." 20 78
     fi
 fi
 

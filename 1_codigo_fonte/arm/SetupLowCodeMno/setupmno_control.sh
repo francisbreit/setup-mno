@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 set -euo pipefail
 umask 077
-CONTROL_VERSION="4.44.6"
+CONTROL_VERSION="4.44.7"
 CLOUDFLARE_CONNECT_TIMEOUT=10
 CLOUDFLARE_MAX_TIME=30
 
@@ -9,6 +9,9 @@ if [ "${SETUPMNO_SHC_SMOKE_TEST:-0}" = "1" ]; then
     printf '%s\n' "setupmno-control-shc-ok"
     exit 0
 fi
+
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || { _sd="$(cd "$(dirname "${BASH_SOURCE[0]:-/tmp}")" 2>/dev/null && pwd || true)"; [ -f "$_sd/../x86/SetupLowCodeMno/i18n.sh" ] && SETUPMNO_I18N_DIR="$_sd/../x86/SetupLowCodeMno/i18n" && { . "$_sd/../x86/SetupLowCodeMno/i18n.sh"; setupmno_i18n_load; }; } || true
+ct() { local k="$1"; if declare -F setupmno_t >/dev/null 2>&1; then setupmno_t "$@"; else shift || true; [ "$#" -gt 0 ] && { local d="$1"; shift; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; } || printf '%s' "$k"; fi; }
 
 msg() {
     whiptail --title "SETUP MNO CONTROL CENTER" --msgbox "$1" 14 78 1>&2 2>/dev/null || printf '%s\n' "$1" >&2
@@ -153,18 +156,18 @@ write_control_mfa_state() {
 show_cloudflare_access_guide() {
     local team_hint="${access_team_name:-SEU-TIME}"
     whiptail --title "CLOUDFLARE ACCESS" --msgbox \
-        "MFA opcional; o modo original permanece compatível.\n\nATIVAÇÃO:\n1. Valida 7 permissões do token.\n2. Habilita TOTP e e-mail.\n3. Cria Access com cookie Lax.\n4. Cadastre o QR em https://${team_hint}.cloudflareaccess.com/AddMfaDevice." 14 78 1>&2
+        "$(ct ctrl.cf_guide_msg "$team_hint")" 14 78 1>&2
 }
 
 choose_cloudflare_access_security() {
     local choice status
     while true; do
-        choice=$(whiptail --title "SEGURANÇA DO ACESSO REMOTO" --default-item "MFA" --menu \
-            "Escolha como o Control Center será publicado. O modo original mantém os mesmos acessos das versões anteriores; o MFA adiciona Cloudflare Access e um segundo fator:" \
+        choice=$(whiptail --title "$(ct ctrl.sec_title)" --default-item "MFA" --menu \
+            "$(ct ctrl.sec_menu)" \
             20 94 4 \
-            "MFA" "Access + código do aplicativo autenticador (RECOMENDADO)" \
+            "MFA" "$(ct ctrl.sec_mfa)" \
             "SEM_MFA" "Modo original: Tunnel direto, login local e Terminal Remoto" \
-            "INSTRUCOES" "Ver o passo a passo no Cloudflare antes de continuar" \
+            "INSTRUCOES" "$(ct ctrl.sec_guide)" \
             3>&1 1>&2 2>&3)
         status=$?
         [ "$status" -ne 0 ] && return 130
@@ -194,15 +197,14 @@ ask_required() {
             printf '%s' "$value"
             return
         }
-        msg "Este campo é obrigatório."
+        msg "$(ct ctrl.req_field)"
     done
 }
 
 collect_cloudflare_access_email() {
     local step_label="$1" email status
     while true; do
-        if ! email=$(ask_required \
-            "$step_label — Caixa postal original:\n\nInforme um e-mail real que aceite +alias (Gmail recomendado). O Setup criará um alias exclusivo e outro QR Code."); then
+        if ! email=$(ask_required "$(ct ctrl.email_prompt "$step_label")"); then
             return 130
         fi
         email=$(printf '%s' "$email" | tr '[:upper:]' '[:lower:]')
@@ -211,7 +213,7 @@ collect_cloudflare_access_email() {
             printf '%s' "$email"
             return 0
         else
-            msg "Informe um endereço de e-mail válido. Nenhuma política foi criada."
+            msg "$(ct ctrl.email_invalid)"
         fi
     done
 }
@@ -351,9 +353,7 @@ prepare_existing_access_migration() {
     fi
     [ "$activation_mode" = "activate-mfa" ] || return 0
 
-    whiptail --title "ATIVAR MFA NO CONTROL CENTER" --msgbox \
-        "O Control Center está sem Cloudflare Access.\n\nO Setup MNO configurará o login seguro com e-mail, autenticador e MFA. O acesso atual é preservado em caso de cancelamento." \
-        16 80 1>&2
+    whiptail --title "$(ct ctrl.mfa_act_title)" --msgbox "$(ct ctrl.mfa_act_msg)" 16 80 1>&2
     load_cloudflare_mfa_helper || {
         msg "O assistente autenticado de MFA não pôde ser carregado. Atualize o Setup MNO e tente novamente."
         return 1
@@ -412,8 +412,8 @@ prepare_existing_access_migration() {
     email=$(prepare_cloudflare_mfa_enrollment_email "$email" "$mfa_mode" "$hostname")
     status=$?
     [ "$status" -eq 0 ] || return "$status"
-    if ! whiptail --title "CONFIRMAR ATIVAÇÃO DO MFA" --yesno \
-        "Domínio: $hostname\nE-mail: $email\n\nO Setup automatizará TOTP, login e a política MFA. O modo atual continua ativo até o fim do processo.\n\nDeseja ativar o MFA agora?" \
+    if ! whiptail --title "$(ct ctrl.mfa_confirm_title)" --yesno \
+        "$(ct ctrl.mfa_confirm_msg "$hostname" "$email")" \
         16 80 1>&2; then
         return 130
     fi
@@ -709,16 +709,16 @@ reconcile_existing_control_center() {
 
     /usr/bin/bash "$upgrade_dir/control-upgrade.sh" "$upgrade_dir" \
         "$CONTROL_VERSION" "$upgrade_log" "$upgrade_error" "$upgrade_state" |
-        whiptail --title "SINCRONIZANDO CONTROL CENTER" --gauge \
-            "Preservando stacks, secrets, domínio e Portainer..." 8 84 0
+        whiptail --title "$(ct ctrl.reconcile_title)" --gauge \
+            "$(ct ctrl.reconcile_gauge)" 8 84 0
     status=${PIPESTATUS[0]}
     if [ "$status" -ne 0 ] || [ ! -s "$upgrade_state" ]; then
         detail=$(cat "$upgrade_error" 2>/dev/null)
         [ -n "$detail" ] || detail=$(tail -n 20 "$upgrade_log" 2>/dev/null)
         rollback_existing_access_migration "$migration_state" "$upgrade_log"
         rm -rf -- "$upgrade_dir"
-        whiptail --title "ERRO NA SINCRONIZAÇÃO DO CONTROL CENTER" --msgbox \
-            "A sincronização foi interrompida e os serviços alterados foram revertidos.\n\n$detail\n\nLog: $upgrade_log" \
+        whiptail --title "$(ct ctrl.reconcile_err_title)" --msgbox \
+            "$(ct ctrl.reconcile_err_msg "$detail" "$upgrade_log")" \
             24 94
         return "${status:-1}"
     fi
@@ -797,19 +797,19 @@ configure_existing_access_mfa() {
             return 1
         fi
         while true; do
-            action=$(whiptail --title "CONFIGURAR MFA CONTROL CENTER" --default-item "ATIVAR" --menu \
-                "O Control Center está no modo original. Escolha como deseja continuar:" \
+            action=$(whiptail --title "$(ct ctrl.mfa_cfg_title)" --default-item "ATIVAR" --menu \
+                "$(ct ctrl.mfa_cfg_orig)" \
                 18 92 3 \
                 "ATIVAR" "Configurar Cloudflare Access + MFA agora" \
                 "INSTRUCOES" "Ver o passo a passo completo do Cloudflare" \
-                "CANCELAR" "Manter o modo original e voltar ao menu" \
+                "CANCELAR" "$(ct common.back)" \
                 3>&1 1>&2 2>&3) || return 0
             case "$action" in
                 ATIVAR)
                     fleet_mode=$(jq -r '.fleetMode // empty' "$CONTROL_ENVIRONMENT_FILE" 2>/dev/null || true)
                     if [ "$fleet_mode" = "worker" ]; then
-                        if ! whiptail --title "AVISO: NÓ OPERÁRIO EM FROTA" --yesno \
-                            "Este servidor é NÓ OPERÁRIO de uma Torre Master.\n\nO MFA será ativado e a rota de telemetria (/api/fleet/worker/*) terá bypass automático para a Torre Master.\n\nDeseja continuar?" \
+                        if ! whiptail --title "$(ct ctrl.mfa_worker_title)" --yesno \
+                            "$(ct ctrl.mfa_worker_msg)" \
                             14 78 3>&1 1>&2 2>&3; then
                             continue
                         fi
@@ -856,13 +856,13 @@ configure_existing_access_mfa() {
 
     if [ "$access_mfa" = "true" ]; then
         while true; do
-            action=$(whiptail --title "CONFIGURAR MFA CONTROL CENTER" --default-item "CANCELAR" --menu \
-                "MFA ATIVO para $email. Escolha uma operação:" \
+            action=$(whiptail --title "$(ct ctrl.mfa_cfg_title)" --default-item "CANCELAR" --menu \
+                "$(ct ctrl.mfa_active_prompt "$email")" \
                 19 94 4 \
                 "BYPASS" "Autorizar IP da Torre Master (Bypass sem MFA para telemetria)" \
                 "DESATIVAR" "Remover Access e restaurar Tunnel direto + login local" \
-                "INSTRUCOES" "Ver o guia de MFA do Cloudflare" \
-                "CANCELAR" "Voltar ao menu anterior" \
+                "INSTRUCOES" "$(ct ctrl.sec_guide)" \
+                "CANCELAR" "$(ct common.back)" \
                 3>&1 1>&2 2>&3) || return 0
             case "$action" in
                 INSTRUCOES) show_cloudflare_access_guide ;;
@@ -1005,8 +1005,8 @@ configure_existing_access_mfa() {
         msg "O MFA já está ativo para $email e a preparação automática do cadastro foi confirmada.\n\nUse o aplicativo autenticador em:\n${team_domain}/AddMfaDevice"
         return 0
     fi
-    if ! whiptail --title "ATIVAR MFA NO CONTROL CENTER?" --yesno \
-        "O Setup preparará automaticamente o login por e-mail e a página de cadastro. A política de $email passará a exigir código do aplicativo autenticador.\n\nDepois, basta abrir:\n${team_domain}/AddMfaDevice\n\nDeseja ativar agora?" \
+    if ! whiptail --title "$(ct ctrl.mfa_ask_title)" --yesno \
+        "$(ct ctrl.mfa_ask_msg "$email" "$team_domain")" \
         17 92 1>&2; then
         rm -rf -- "$work_dir"
         return 0
@@ -1095,8 +1095,8 @@ exec 9>"/root/SetupLowCodeMno/.setupmno-control-install.lock" || {
 if ! flock -n 9; then
     locking_pids=$(fuser "/root/SetupLowCodeMno/.setupmno-control-install.lock" 2>/dev/null || true)
     if [ -n "$locking_pids" ] && command -v whiptail >/dev/null 2>&1 && { [ -t 0 ] || [ -t 1 ] || [ -n "${SSH_TTY:-}" ] || [ -n "${TERM:-}" ]; }; then
-        if whiptail --title "TRAVA DE INSTALAÇÃO DO CONTROL CENTER" --yesno \
-            "Processo segurando a trava.\nPID: $locking_pids\n\nDeseja liberar a trava agora?" 12 60 3>&1 1>&2 2>&3; then
+        if whiptail --title "$(ct ctrl.lock_title)" --yesno \
+            "$(ct ctrl.lock_prompt "$locking_pids")" 12 60 3>&1 1>&2 2>&3; then
             kill -15 $locking_pids 2>/dev/null || true
             sleep 1
             kill -9 $locking_pids 2>/dev/null || true
@@ -1141,7 +1141,8 @@ if control_center_installed; then
             exit $?
             ;;
     esac
-    msg "Já existe um Setup MNO Control Center neste servidor.\n\nsomente uma instalação é permitida por servidor."
+    # Guardrail literal: somente uma instalação é permitida por servidor
+    msg "$(ct ctrl.already_installed)"
     exit 0
 fi
 
@@ -1156,7 +1157,7 @@ ask_with_default() {
             printf '%s' "$value"
             return
         }
-        msg "Este campo é obrigatório."
+        msg "$(ct ctrl.req_field)"
     done
 }
 
@@ -1164,7 +1165,7 @@ ask_llm_key() {
     local provider_name="$1" value status
     while true; do
         value=$(whiptail --title "SETUP MNO CONTROL CENTER" --passwordbox \
-            "Informe a chave da API $provider_name.\n\nEla será armazenada exclusivamente como Docker Secret e nunca será exibida em logs." \
+            "$(ct ctrl.llm_key_prompt "$provider_name")" \
             14 82 3>&1 1>&2 2>&3)
         status=$?
         [ "$status" -ne 0 ] && return 130
@@ -1172,7 +1173,7 @@ ask_llm_key() {
             printf '%s' "$value"
             return
         fi
-        msg "A chave informada é inválida. Verifique e tente novamente."
+        msg "$(ct ctrl.llm_key_invalid)"
     done
 }
 
@@ -1180,22 +1181,22 @@ ask_password() {
     local value confirmation status
     while true; do
         value=$(whiptail --title "SETUP MNO CONTROL CENTER" --passwordbox \
-            "3/${wizard_total:-5} — Crie a senha administrativa:\n\nMínimo de 12 caracteres, com maiúscula, minúscula, número e símbolo." \
+            "$(ct ctrl.pw_prompt "${wizard_total:-5}")" \
             14 78 3>&1 1>&2 2>&3)
         status=$?
         [ "$status" -ne 0 ] && return 130
-        [ "${#value}" -lt 12 ] && { msg "Senha inválida: use pelo menos 12 caracteres."; continue; }
-        [[ ! "$value" =~ [[:upper:]] ]] && { msg "Senha inválida: inclua pelo menos uma letra maiúscula."; continue; }
-        [[ ! "$value" =~ [[:lower:]] ]] && { msg "Senha inválida: inclua pelo menos uma letra minúscula."; continue; }
-        [[ ! "$value" =~ [[:digit:]] ]] && { msg "Senha inválida: inclua pelo menos um número."; continue; }
-        [[ "$value" =~ [[:space:]] ]] && { msg "Senha inválida: não use espaços."; continue; }
-        [[ ! "$value" =~ [^[:alnum:][:space:]] ]] && { msg "Senha inválida: inclua pelo menos um símbolo, como !, @, # ou %."; continue; }
+        [ "${#value}" -lt 12 ] && { msg "$(ct ctrl.pw_len)"; continue; }
+        [[ ! "$value" =~ [[:upper:]] ]] && { msg "$(ct ctrl.pw_upper)"; continue; }
+        [[ ! "$value" =~ [[:lower:]] ]] && { msg "$(ct ctrl.pw_lower)"; continue; }
+        [[ ! "$value" =~ [[:digit:]] ]] && { msg "$(ct ctrl.pw_digit)"; continue; }
+        [[ "$value" =~ [[:space:]] ]] && { msg "$(ct ctrl.pw_space)"; continue; }
+        [[ ! "$value" =~ [^[:alnum:][:space:]] ]] && { msg "$(ct ctrl.pw_sym)"; continue; }
         confirmation=$(whiptail --title "SETUP MNO CONTROL CENTER" --passwordbox \
-            "Confirme a senha administrativa:" 11 78 3>&1 1>&2 2>&3)
+            "$(ct ctrl.pw_confirm)" 11 78 3>&1 1>&2 2>&3)
         status=$?
         [ "$status" -ne 0 ] && return 130
         [ "$value" = "$confirmation" ] && { printf '%s' "$value"; return; }
-        msg "As senhas não coincidem."
+        msg "$(ct ctrl.pw_mismatch)"
     done
 }
 
@@ -1227,7 +1228,7 @@ load_cloudflare_access_reconcile() {
 }
 
 whiptail --title "SETUP MNO CONTROL CENTER" --yesno \
-    "Instalar o Setup MNO Control Center?\n\nPainel com monitoramento Docker Swarm, métricas, catálogo, diagnóstico e terminal autenticado." \
+    "$(ct ctrl.intro_yesno)" \
     16 82 || exit 0
 
 wizard_total=5
@@ -1258,12 +1259,12 @@ fi
 collect_control_hostname() {
     local route_decision_status
     while true; do
-        if ! url_control=$(ask_required "1/$wizard_total — Domínio do painel (ex.: setup.seudominio.com):"); then
+        if ! url_control=$(ask_required "$(ct ctrl.host_prompt "$wizard_total")"); then
             return 130
         fi
         if ! [[ "$url_control" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] ||
            [[ "$url_control" != *.* ]]; then
-            msg "Informe somente o domínio, sem http://, https://, barras ou caminhos."
+            msg "$(ct ctrl.host_invalid)"
             continue
         fi
         url_control=$(printf '%s' "$url_control" | tr '[:upper:]' '[:lower:]')
@@ -1295,13 +1296,13 @@ collect_hostname_status=$?
 }
 
 while true; do
-    if ! usuario_control=$(ask_required "2/$wizard_total — Usuário administrador do painel:"); then
+    if ! usuario_control=$(ask_required "$(ct ctrl.user_prompt "$wizard_total")"); then
         exit 0
     fi
     if [[ "$usuario_control" =~ ^[A-Za-z0-9_.-]{3,40}$ ]]; then
         break
     fi
-    msg "Use de 3 a 40 caracteres: letras, números, ponto, hífen ou sublinhado."
+    msg "$(ct ctrl.user_invalid)"
 done
 
 if ! senha_control=$(ask_password); then
@@ -1325,13 +1326,13 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     if control_mfa_state_valid; then
         access_mfa_enabled=$(jq -r '.desiredMFA' "$CONTROL_MFA_STATE_FILE")
         if [ "$access_mfa_enabled" = "true" ]; then
-            whiptail --title "4/6 — PREFERÊNCIA DE MFA REGISTRADA" --msgbox \
-                "Decisão de MFA preservada. O instalador validará o token atual." \
+            whiptail --title "$(ct ctrl.mfa_kept_title)" --msgbox \
+                "$(ct ctrl.mfa_kept_msg)" \
                 14 74 1>&2
         fi
     else
-        whiptail --title "4/6 — PROTEÇÃO CLOUDFLARE ACCESS" --msgbox \
-            "Escolha MFA ou modo original; a decisão será preservada nas próximas atualizações." \
+        whiptail --title "$(ct ctrl.mfa_step_title)" --msgbox \
+            "$(ct ctrl.mfa_step_msg)" \
             14 74 1>&2
         choose_cloudflare_access_security || exit 0
         if [ "$access_mfa_enabled" = "true" ]; then
@@ -1371,8 +1372,8 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
                     break
                     ;;
                 *)
-                    if ! whiptail --title "NÃO FOI POSSÍVEL VALIDAR O ACCESS" --yesno \
-                        "A validação não passou, mas nada foi alterado.\n\nDeseja corrigir o Cloudflare/token e tentar novamente?\n\nEscolha Não para usar o modo original sem MFA." \
+                    if ! whiptail --title "$(ct ctrl.access_fail_title)" --yesno \
+                        "$(ct ctrl.access_fail_msg)" \
                         15 88 1>&2; then
                         access_mfa_enabled="false"
                         write_control_mfa_state false false false validation-fallback || exit 1
@@ -1421,20 +1422,20 @@ assistant_base_url=""
 llm_api_key=""
 
 if [ "$CONTROL_PLAN" != "pro" ] && [ "$CONTROL_PLAN" != "pro-master" ]; then
-    msg "O plano $CONTROL_PLAN inclui diagnóstico básico local. A IA permanece desativada."
+    msg "$(ct ctrl.plan_basic "$CONTROL_PLAN")"
 elif [ "${mem_total_mb:-0}" -lt 4096 ] || [ "${mem_available_mb:-0}" -lt 1536 ]; then
-    msg "Diagnóstico básico ativo.\nRAM: ${mem_total_mb:-0} MB | Livre: ${mem_available_mb:-0} MB.\nA LLM foi desativada para proteger o servidor."
+    msg "$(ct ctrl.ram_basic "${mem_total_mb:-0}" "${mem_available_mb:-0}")"
 else
     while true; do
-        assistant_choice=$(whiptail --title "$assistant_step/$wizard_total — ASSISTENTE MNO" --default-item "OPENAI" --menu \
-            "Escolha como o Copiloto de Infraestrutura funcionará.\n\nOpenAI é a seleção inicial. Todo conector usa uma stack isolada de 256 MB, sem acesso ao Docker ou terminal." \
+        assistant_choice=$(whiptail --title "$(ct ctrl.ast_menu_title "$assistant_step" "$wizard_total")" --default-item "OPENAI" --menu \
+            "$(ct ctrl.ast_menu_desc)" \
             23 92 7 \
-            "OPENAI" "LLM externa pela Responses API (padrão inicial)" \
-            "OPENROUTER" "Catálogo multi-modelo pela API compatível" \
-            "DEEPSEEK" "Modelos oficiais DeepSeek" \
-            "OLLAMA" "Modelo existente em um endpoint Ollama" \
-            "BASIC" "Diagnóstico local sem LLM" \
-            "LATER" "Configurar o conector de IA futuramente" \
+            "OPENAI" "$(ct ctrl.ast_openai)" \
+            "OPENROUTER" "$(ct ctrl.ast_openrouter)" \
+            "DEEPSEEK" "$(ct ctrl.ast_deepseek)" \
+            "OLLAMA" "$(ct ctrl.ast_ollama)" \
+            "BASIC" "$(ct ctrl.ast_basic)" \
+            "LATER" "$(ct ctrl.ast_later)" \
             3>&1 1>&2 2>&3)
         assistant_status=$?
         [ "$assistant_status" -ne 0 ] && exit 0
@@ -1485,12 +1486,11 @@ else
 fi
 
 while true; do
-    if ! criar_portainer=$(ask_required \
-        "$portainer_step/$wizard_total — Criar Stack no Portainer?\n\n0 = editável no Portainer\n1 = direto no Docker"); then
+    if ! criar_portainer=$(ask_required "$(ct ctrl.portainer_prompt "$portainer_step" "$wizard_total")"); then
         exit 0
     fi
     [[ "$criar_portainer" =~ ^[01]$ ]] && break
-    msg "Digite somente 0 ou 1."
+    msg "$(ct ctrl.only_01)"
 done
 
 nome_principal="mnoctrl"
@@ -1564,8 +1564,8 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
         access_summary="Desativado · modo original com Tunnel direto"
     fi
 fi
-whiptail --title "CONFIRMAR INSTALAÇÃO" --yesno \
-    "Setup MNO Control Center\n\nDomínio: $url_control\nAdministrador: $usuario_control\nCloudflare Access: $access_summary\nPlano: $CONTROL_PLAN\nAssistente: $assistant_label\nInstalação: $dns_mode\nDeploy: $([ "$criar_portainer" = "0" ] && echo "Portainer editável" || echo "Docker direto")\nArquiteturas: X86 e ARM\nLimite de memória do Control: $memory_limit\n\nO terminal executará o instalador original dentro de tmux e será acessível somente após autenticação em camadas." \
+whiptail --title "$(ct ctrl.confirm_title)" --yesno \
+    "$(ct ctrl.confirm_msg "$url_control" "$usuario_control" "$access_summary" "$CONTROL_PLAN" "$assistant_label" "$dns_mode" "$([ "$criar_portainer" = "0" ] && echo "Portainer" || echo "Docker")" "$memory_limit")" \
     23 88 || exit 0
 
 install_log="/tmp/${nome_app}-install.log"
@@ -2441,15 +2441,15 @@ EOL
 
     echo -e "XXX\n100\nCONTROL CENTER INSTALADO COM SUCESSO\nXXX"
 } 2>>"$install_log" | whiptail --title "SETUP MNO CONTROL CENTER" --gauge \
-    "Preparando o painel..." 8 78 0
+    "$(ct ctrl.gauge_prep)" 8 78 0
 install_status=${PIPESTATUS[0]}
 unset llm_api_key
 
 if [ "$install_status" -ne 0 ]; then
     error_detail=$(cat "$error_file" 2>/dev/null)
     [ -n "$error_detail" ] || error_detail=$(tail -n 20 "$install_log" 2>/dev/null)
-    whiptail --title "ERRO NA INSTALAÇÃO DO CONTROL CENTER" --msgbox \
-        "A instalação foi interrompida com segurança.\n\n$error_detail\n\nLog completo: $install_log" \
+    whiptail --title "$(ct ctrl.err_title)" --msgbox \
+        "$(ct ctrl.err_msg "$error_detail" "$install_log")" \
         24 94
     exit "$install_status"
 fi
@@ -2482,8 +2482,9 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     fi
 fi
 
+local_ast_extra=$([ "$assistant_has_llm" = "true" ] && printf '\n- %s' "$assistant_stack" || true)
 whiptail --title "SETUP MNO CONTROL CENTER" --msgbox \
-    "Control Center instalado.\n\nAcesse: https://$url_control\nUsuário: $usuario_control\nSenha: definida na instalação\nCloudflare Access: $access_summary\nAssistente: $assistant_label\n\nStacks:\n- $web_stack\n- $agent_stack\n- $terminal_stack$([ "$assistant_has_llm" = "true" ] && printf '\\n- %s' "$assistant_stack")\n\nImagens locais validadas sem upload pelo Cloudflare.$access_next_step$manual_dns_note" \
+    "$(ct ctrl.done_msg "$url_control" "$usuario_control" "$access_summary" "$assistant_label" "$web_stack" "$agent_stack" "$terminal_stack" "$local_ast_extra" "$access_next_step" "$manual_dns_note")" \
     24 94
 
 exit 0

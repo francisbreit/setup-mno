@@ -125,6 +125,12 @@ setupmno_i18n_load() {
         _SETUPMNO_TR_TARGET="FALLBACK"
         # shellcheck disable=SC1090
         source "$fallback_file"
+        for pack in ctrl apps; do
+            if [ -f "$dir/${pack}.pt-BR.lang" ] && [ ! -L "$dir/${pack}.pt-BR.lang" ]; then
+                # shellcheck disable=SC1090
+                source "$dir/${pack}.pt-BR.lang"
+            fi
+        done
         _SETUPMNO_I18N_FALLBACK_LOADED=1
     fi
 
@@ -135,6 +141,12 @@ setupmno_i18n_load() {
             _SETUPMNO_TR_TARGET="ACTIVE"
             # shellcheck disable=SC1090
             source "$active_file"
+            for pack in ctrl apps; do
+                if [ -f "$dir/${pack}.${lang}.lang" ] && [ ! -L "$dir/${pack}.${lang}.lang" ]; then
+                    # shellcheck disable=SC1090
+                    source "$dir/${pack}.${lang}.lang"
+                fi
+            done
         fi
         _SETUPMNO_I18N_ACTIVE_LANG="$lang"
     fi

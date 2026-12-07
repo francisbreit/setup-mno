@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -65,9 +67,9 @@ function msg() {
 
 while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO MILVUS + ATTU" --menu "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3    
+whiptail --title "INSTALAÇÃO DO MILVUS + ATTU" --menu "$(_t "app.c.menu_intro" "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "$INSTALL_TYPE")" 20 70 2 \
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3    
 )
 
 case $CHOICE in
@@ -90,7 +92,7 @@ while true; do
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ -z $urlmilvus ]]; then 
-            msg "Digite o link para poder continuar"
+            msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"
             continue
         else 
             break
@@ -112,11 +114,11 @@ if [[ ("$minio_container" == "") ]]; then
     msg "Minio não encontrado no servidor. Vamos instalar um Minio compartilhado junto com o Milvus.\n\nVocê precisará fornecer URLs e credenciais para o Minio."
 
     while true ; do
-        painel=$(whiptail --title "Dominio do Painel do Minio" --inputbox "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) 
+        painel=$(whiptail --title "$(_t "app.c.minio_t_panel" "Dominio do Painel do Minio")" --inputbox "$(_t "app.c.minio_p_panel" "Digite o Dominio do Painel do Minio (ex: admins3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) 
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ -z $painel ]]; then 
-                msg "Digite o dominio do painel do Minio para poder continuar" 
+                msg "$(_t "app.c.minio_err_panel" "Digite o dominio do painel do Minio para poder continuar")" 
                 continue 
             else 
                 break
@@ -127,11 +129,11 @@ if [[ ("$minio_container" == "") ]]; then
     done
 
     while true ; do
-        publico=$(whiptail --title "Dominio Pública do Minio" --inputbox "Digite o dominio Público (ex: s3.seudominio.com):" --fb 12 60 3>&1 1>&2 2>&3) 
+        publico=$(whiptail --title "$(_t "app.c.minio_t_pub" "Dominio Público do Minio")" --inputbox "$(_t "app.c.minio_p_pub" "Digite o dominio Público (ex: s3.seudominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) 
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ -z $publico ]]; then 
-                msg "Digite o dominio público do Minio para poder continuar" 
+                msg "$(_t "app.c.minio_err_pub" "Digite o dominio público do Minio para poder continuar")" 
                 continue 
             else 
                 break
@@ -142,11 +144,11 @@ if [[ ("$minio_container" == "") ]]; then
     done
 
     while true ; do
-        usuariominio=$(whiptail --title "Nome do Usuário do Minio" --inputbox "Digite o Usuário do Minio (ex: SeuNome):" --fb 12 60 3>&1 1>&2 2>&3) 
+        usuariominio=$(whiptail --title "$(_t "app.c.minio_t_user" "Nome do Usuário do Minio")" --inputbox "$(_t "app.c.minio_p_user" "Digite o Usuário do Minio (ex: SeuNome):")" --fb 12 60 3>&1 1>&2 2>&3) 
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $usuariominio) || ("$usuariominio" =~ [^a-zA-Z0-9]) || (${#usuariominio} -gt 16) ]]; then 
-                msg "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar" 
+                msg "$(_t "app.c.minio_err_user" "Digite o nome do usuário do Minio, sem caracteres especiais e até 16 dígitos para poder continuar")" 
                 continue 
             else 
                 break
@@ -157,11 +159,11 @@ if [[ ("$minio_container" == "") ]]; then
     done
 
     while true ; do
-        senhaminio=$(whiptail --title "Senha do Minio" --inputbox "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):" --fb 12 60 3>&1 1>&2 2>&3) 
+        senhaminio=$(whiptail --title "$(_t "app.c.minio_t_pw" "Senha do Minio")" --inputbox "$(_t "app.c.minio_p_pw" "Crie sua Senha do Minio (ex: senha de acesso. Use uma senha de 8 a 16 dígitos, sem caracteres especiais):")" --fb 12 60 3>&1 1>&2 2>&3) 
         saida=$?
         if [[ $saida -eq '0' ]]; then
             if [[ (-z $senhaminio) || ("$senhaminio" =~ [^a-zA-Z0-9]) || (${#senhaminio} -lt 8) || (${#senhaminio} -gt 16) ]]; then 
-                msg "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar" 
+                msg "$(_t "app.c.minio_err_pw" "Digite a senha do Minio, sem caracteres especiais e de 8 até 16 dígitos para poder continuar")" 
                 continue 
             else 
                 break
@@ -174,11 +176,11 @@ fi
 
 # SOLICITAR SE CRIA STACK NO PORTAINER
 while true; do
-    criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3)
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
         if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then 
-            msg "Digite apenas o número 0 ou o número 1, para poder continuar."
+            msg "$(_t "app.c.port_err2" "Digite apenas o número 0 ou o número 1, para poder continuar.")"
             continue
         else 
             break
@@ -212,27 +214,27 @@ fi
 } || true
 
 if [[ ("$minio_container" == "") ]]; then
-    whiptail --title "Dados Fornecidos" \
-     --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlmilvus\n2) Link do Painel Minio: $painel\n3) Link Público Minio: $publico\n4) Usuário do Minio: $usuariominio\n5) Senha do Minio: $senhaminio\n6) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+     --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlmilvus\n2) Link do Painel Minio: $painel\n3) Link Público Minio: $publico\n4) Usuário do Minio: $usuariominio\n5) Senha do Minio: $senhaminio\n6) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
      --fb 22 80
 else
-    whiptail --title "Dados Fornecidos" \
-     --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlmilvus\n2) Minio já existente no servidor - será reutilizado\n3) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+     --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Url: $urlmilvus\n2) Minio já existente no servidor - será reutilizado\n3) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar." \
      --fb 22 80
 fi
 
 while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p2" "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 
@@ -870,7 +872,7 @@ echo -e "XXX\n98\nCONFIGURAÇÃO CONCLUÍDA... \nXXX"
 echo -e "XXX\n100\nINSTALAÇÃO DO MILVUS + ATTU CONCLUÍDA! \nXXX"
 sleep 3
 
-}|whiptail --title "MILVUS + ATTU - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação" 6 60 0
+}|whiptail --title "MILVUS + ATTU - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_install" "Aguarde a instalação")" 6 60 0
 
 #######################################################
 # VERIFICAÇÃO FINAL E INSTRUÇÕES DE SETUP
@@ -887,15 +889,15 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$urlmilvus" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio ($urlmilvus). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio ($urlmilvus). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Instalação Concluída" --msgbox "Parabéns, Milvus + Attu foi instalado com sucesso!\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_done" "Instalação Concluída")" --msgbox "Parabéns, Milvus + Attu foi instalado com sucesso!\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     fi
 else
     if timeout 10 nslookup "$urlmilvus" >/dev/null 2>&1; then
-        whiptail --title "Instalação Concluída" --msgbox "Parabéns, Milvus + Attu foi instalado com sucesso!\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_done" "Instalação Concluída")" --msgbox "Parabéns, Milvus + Attu foi instalado com sucesso!\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio ($urlmilvus) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio ($urlmilvus) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\n$TEXTO_ACESSO\n\nPressione ENTER para voltar ao Menu Principal" 24 85
     fi
 fi
 

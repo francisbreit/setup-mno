@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -70,18 +72,18 @@ run_step_with_check() {
     fi
 
     if [ -n "$existing_svc" ]; then
-        if whiptail --title "APLICAÇÃO DETECTADA: $app_desc" \
-            --yes-button "Usar Existente" \
-            --no-button "Reinstalar / Atualizar" \
-            --yesno "Detectamos que '$app_desc' já está instalado e ativo nesta VPS!\n\nServiço identificado no Swarm: $existing_svc\n\nDeseja UTILIZAR A INSTALAÇÃO EXISTENTE (recomendado) ou deseja REINSTALAR / ATUALIZAR?" 13 72; then
-            whiptail --title "INSTALAÇÃO PRESERVADA" --msgbox "Utilizando a instalação existente de '$app_desc'. Avançando para a próxima etapa..." 10 65
+        if whiptail --title "$(_t "app.combo.detected_t" "APLICAÇÃO DETECTADA: %s" "$app_desc")" \
+            --yes-button "$(_t "app.combo.btn_use" "Usar Existente")" \
+            --no-button "$(_t "app.combo.btn_reinstall" "Reinstalar / Atualizar")" \
+            --yesno "$(_t "app.combo.detected_msg" "Detectamos que '%s' já está instalado e ativo nesta VPS!\n\nServiço identificado no Swarm: %s\n\nDeseja UTILIZAR A INSTALAÇÃO EXISTENTE (recomendado) ou deseja REINSTALAR / ATUALIZAR?" "$app_desc" "$existing_svc")" 13 72; then
+            whiptail --title "$(_t "app.combo.kept_t" "INSTALAÇÃO PRESERVADA")" --msgbox "$(_t "app.combo.kept_msg" "Utilizando a instalação existente de '%s'. Avançando para a próxima etapa..." "$app_desc")" 10 65
             return 0
         fi
     fi
 
     if [ "$is_guided" = "1" ]; then
         whiptail --title "$step_title" --msgbox \
-            "Iniciaremos agora o provisionamento de: $app_desc.\n\nApós concluir esta etapa, você retornará automaticamente para o fluxo." 12 70
+            "$(_t "app.combo.step_msg" "Iniciaremos agora o provisionamento de: %s.\n\nApós concluir esta etapa, você retornará automaticamente para o fluxo." "$app_desc")" 12 70
     fi
 
     if [ -f "/root/SetupLowCodeMno/$app_binary" ]; then
@@ -91,14 +93,14 @@ run_step_with_check() {
 
 while true; do
 CHOICE=$(
-whiptail --title "BLUEPRINT #001: COMBO WHATSAPP MARKETING COMPLETO" --menu \
-"Bem-vindo ao Combo do Blueprint #001: WhatsApp Marketing Completo!\n\nEste ecossistema integra 7 ferramentas profissionais para automação, campanhas, filas anti-bloqueio, chatbots e atendimento humano.\n\nTIPO DE INSTALAÇÃO: $INSTALL_TYPE\nREQUISITO RECOMENDADO: 8 GB a 12 GB de RAM\n\nEscolha uma opção (Utilize as setas e Enter):" 22 76 6 \
+whiptail --title "$(_t "app.combo.bp1_t" "BLUEPRINT #001: COMBO WHATSAPP MARKETING COMPLETO")" --menu \
+"$(_t "app.combo.bp1_m" "Bem-vindo ao Combo do Blueprint #001: WhatsApp Marketing Completo!\n\nEste ecossistema integra 7 ferramentas profissionais para automação, campanhas, filas anti-bloqueio, chatbots e atendimento humano.\n\nTIPO DE INSTALAÇÃO: %s\nREQUISITO RECOMENDADO: 8 GB a 12 GB de RAM\n\nEscolha uma opção (Utilize as setas e Enter):" "$INSTALL_TYPE")" 22 76 6 \
   "1)" "INSTALAÇÃO GUIADA COMPLETA (4 ETAPAS COM DETECÇÃO)" \
   "2)" "Etapa 1: Chatwoot (Desbloqueado) + Evolution 2.0 + RabbitMQ + MinIO" \
   "3)" "Etapa 2: Mautic 7 WhatsApp Mkt" \
   "4)" "Etapa 3: n8n v2 - Modo Fila (Queue)" \
   "5)" "Etapa 4: Typebot + MinIO" \
-  "6)" "SAIR PARA O MENU PRINCIPAL" 3>&2 2>&1 1>&3
+  "6)" "$(_t "app.combo.exit_main" "SAIR PARA O MENU PRINCIPAL")" 3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -108,8 +110,8 @@ case $CHOICE in
     run_step_with_check "PASSO 3 DE 4 — MOTOR DE AUTOMAÇÃO" "n8n2" "n8n" "n8n v2 - Modo Fila (Queue)" 1
     run_step_with_check "PASSO 4 DE 4 — FLUXOS CONVERSACIONAIS" "typebot_minio" "typebot" "Typebot + MinIO" 1
 
-    whiptail --title "PARABÉNS! INSTALAÇÃO DO COMBO CONCLUÍDA!" --msgbox \
-      "Todas as 4 ferramentas do Blueprint #001 foram configuradas com sucesso!\n\nConsulte o arquivo LEIA_ME.txt ou o Control Center na aba Blueprints para obter os arquivos de workflow do n8n, templates do Typebot e configurações de campanha do Mautic." 14 72
+    whiptail --title "$(_t "app.combo.done_t" "PARABÉNS! INSTALAÇÃO DO COMBO CONCLUÍDA!")" --msgbox \
+      "$(_t "app.combo.bp1_done" "Todas as 4 ferramentas do Blueprint #001 foram configuradas com sucesso!\n\nConsulte o arquivo LEIA_ME.txt ou o Control Center na aba Blueprints para obter os arquivos de workflow do n8n, templates do Typebot e configurações de campanha do Mautic.")" 14 72
     break
   ;;
 

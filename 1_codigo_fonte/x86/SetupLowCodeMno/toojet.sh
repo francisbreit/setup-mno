@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -69,9 +71,9 @@ function msg() {
 
   while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO TOOLJET: INTERNAL TOOL" --menu "Aperte ENTER para iniciar a instalação do Baserow ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "INSTALAÇÃO DO TOOLJET: INTERNAL TOOL" --menu "$(_t "app.c.menu_intro_baserow" "Aperte ENTER para iniciar a instalação do Baserow ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "$INSTALL_TYPE")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -87,7 +89,7 @@ case $CHOICE in
         exit 0
         ;; 
 esac
-#whiptail --msgbox "Pressione ENTER para voltar ao Menu Principal" 20 78
+#whiptail --msgbox "$(_t "app.c.done_back" "Pressione ENTER para voltar ao Menu Principal")" 20 78
 done
 
 
@@ -104,24 +106,24 @@ done
       while true ; do
 		email_smtp_tooljet=$(whiptail --title "2/6 - Email para o SMTP" --inputbox "Digite o Email do SMTP (ex: contato@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-			if [[ -z $email_smtp_tooljet ]] ; then msg "Digite o email, para poder continuar" ; continue ; else break; fi
+			if [[ -z $email_smtp_tooljet ]] ; then msg "$(_t "app.c.req_email" "Digite o email, para poder continuar")" ; continue ; else break; fi
 		else
 			echo $email_smtp_tooljet ; echo "saindo..."  &  exit 0 ;
 		fi
 	done
 
-     usuario_smtp_tooljet=$(whiptail --title "3/6 Usuário para o SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o usuário do SMTP(ex: contato@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+     usuario_smtp_tooljet=$(whiptail --title "3/6 Usuário para o SMTP" --inputbox "$(_t "app.c.smtp_p_user_ex" "Pressione ENTER para configurar depois, ou digite o usuário do SMTP(ex: contato@dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $usuario_smtp_tooljet ]] ; then user_smtp_tooljet=contato@dominio.com ; fi else echo "saindo..." ; exit ; fi
 
-    senha_smtp_tooljet=$(whiptail --title "4/6 Senha para o SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite a senha do SMTP do email:" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    senha_smtp_tooljet=$(whiptail --title "4/6 Senha para o SMTP" --inputbox "$(_t "app.c.smtp_p_pw_alt" "Pressione ENTER para configurar depois, ou digite a senha do SMTP do email:")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $senha_smtp_tooljet ]] ; then senha_smtp_tooljet=senha_do_email ; fi else echo "saindo..." ; exit ; fi
 
     
-    host_smtp_tooljet=$(whiptail --title "5/6 Host do SMTP do Email" --inputbox "Pressione ENTER para configurar depois, ou digite o Host do SMTP (ex: smtp.hostinger.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    host_smtp_tooljet=$(whiptail --title "5/6 Host do SMTP do Email" --inputbox "$(_t "app.c.smtp_p_host_alt" "Pressione ENTER para configurar depois, ou digite o Host do SMTP (ex: smtp.hostinger.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $host_smtp_tooljet ]] ; then host_smtp_tooljet=smtp.site.com ; fi else echo "saindo..." ; exit ; fi
 
 
- porta_smtp_tooljet=$(whiptail --title "6/6 Porta do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+ porta_smtp_tooljet=$(whiptail --title "6/6 Porta do SMTP" --inputbox "$(_t "app.c.smtp_p_port" "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $porta_smtp_tooljet ]] ; then porta_smtp_tooljet=465 ; fi else echo "saindo..." ; exit ; fi
 
 
@@ -135,10 +137,10 @@ done
 # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
-		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
 			echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -171,8 +173,8 @@ docker exec -it $container_id psql -U postgres -d postgres -c "CREATE  DATABASE 
 
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Tooljet: $url_tooljet\n2) Email para o SMTP: $email_smtp_tooljet\n3) Usuário para o SMTP: $usuario_smtp_tooljet\n4) Senha para o SMTP: $senha_smtp_tooljet\n5) Host do SMTP do Email: $host_smtp_tooljet\n6) Porta do SMTP: $porta_smtp_tooljet\n7) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) URL do Tooljet: $url_tooljet\n2) Email para o SMTP: $email_smtp_tooljet\n3) Usuário para o SMTP: $usuario_smtp_tooljet\n4) Senha para o SMTP: $senha_smtp_tooljet\n5) Host do SMTP do Email: $host_smtp_tooljet\n6) Porta do SMTP: $porta_smtp_tooljet\n7) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 
 # Solicita confirmação dentro de um loop
@@ -184,16 +186,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -737,7 +739,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO TOOLJET 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "TOOLJET - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "TOOLJET - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 # FIM DE INSTALANDO O TOOLJET
 #
@@ -752,16 +754,16 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$url_tooljet" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do Tooljet ($url_tooljet). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do Tooljet ($url_tooljet). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, Tooljet foi instalado com sucesso!\n\nAcesse: https://$url_tooljet\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, Tooljet foi instalado com sucesso!\n\nAcesse: https://$url_tooljet\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 else
     # Para Cloudflare Tunnel, verificação mais simples
     if nslookup "$url_tooljet" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, Tooljet foi instalado com sucesso!\n\nAcesse: https://$url_tooljet\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Parabéns, Tooljet foi instalado com sucesso!\n\nAcesse: https://$url_tooljet\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do Tooljet ($url_tooljet) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do Tooljet ($url_tooljet) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

@@ -24,6 +24,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '  
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -56,8 +58,8 @@ function msg() {
   while true; do
 CHOICE=$(
 whiptail --title "INSTALAÇÃO DO ANYTHING LLM: APP DE IA" --menu "Aperte ENTER para iniciar a instalação do ANYTHING LLM ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nAntes de prosseguir, apontar registros DNS para o(s) seguinte(s) dominio(s):\nRECORD A: Dê um nome para seu servidor (exemplo: manager1.seudominio.com.br) e aponte para o IP do seu servidor\nRECORDS CNAME: Crie subdominio para Admin do ANYTHING LLM e URL publica do ANYTHING LLM, apontando cada um para o nome do servidor criado (exemplo: manager1.seudominio.com.br)" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -74,7 +76,7 @@ case $CHOICE in
         exit 0
         ;; 
 esac
-#whiptail --msgbox "Pressione ENTER para voltar ao Menu Principal" 20 78
+#whiptail --msgbox "$(_t "app.c.done_back" "Pressione ENTER para voltar ao Menu Principal")" 20 78
 done
 
 
@@ -254,7 +256,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO ANYTHING LLM 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "ANYTHING LLM - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "ANYTHING LLM - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 
 # FIM DE INSTALANDO O ANYTHING LLM

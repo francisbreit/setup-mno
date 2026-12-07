@@ -1324,10 +1324,18 @@ function renderInstalled() {
   }).join("") : `<div class="empty-state">${escapeHTML(i18nT("installed.empty", "Nenhuma aplicação corresponde aos filtros."))}</div>`;
 }
 
+function localizedCatalogItem(item) {
+  const i18n = globalThis.SetupMNOI18n;
+  return i18n && typeof i18n.catalogEntry === "function" ? i18n.catalogEntry(item) : item;
+}
+
 function populateCategories() {
   const select = $("catalog-category");
   const selected = select.value;
-  const categories = [...new Set(state.catalog.flatMap(item => String(item.cats || "").split(",").map(v => v.trim()).filter(Boolean)))].sort((a,b) => a.localeCompare(b, currentLanguage()));
+  const categories = [...new Set(state.catalog.flatMap(raw => {
+    const item = localizedCatalogItem(raw);
+    return String(item.cats || "").split(",").map(v => v.trim()).filter(Boolean);
+  }))].sort((a,b) => a.localeCompare(b, currentLanguage()));
   select.innerHTML = `<option value="">${escapeHTML(i18nT("catalog.all_cats", "Todas as categorias"))}</option>` + categories.map(category => `<option>${escapeHTML(category)}</option>`).join("");
   if (categories.includes(selected)) select.value = selected;
 }
@@ -1336,12 +1344,15 @@ function renderCatalog() {
   const query = ($("catalog-search")?.value || "").trim().toLowerCase();
   const category = $("catalog-category")?.value || "";
   const arch = $("catalog-arch")?.value || "";
-  const items = state.catalog.filter(item => {
-    const searchable = `${item.name} ${item.cats} ${item.desc} ${item.search || ""}`.toLowerCase();
+  const items = state.catalog.map(raw => {
+    const localized = localizedCatalogItem(raw);
+    return { raw, item: localized };
+  }).filter(({ raw, item }) => {
+    const searchable = `${raw.name} ${item.cats} ${item.desc} ${raw.cats || ""} ${raw.desc || ""} ${raw.search || ""}`.toLowerCase();
     return (!query || searchable.includes(query))
       && (!category || String(item.cats).split(",").map(v => v.trim()).includes(category))
       && (!arch || item.arch === arch);
-  });
+  }).map(({ item }) => item);
   $("catalog-total").textContent = state.catalog.length;
   $("catalog-result").textContent = i18nT("catalog.result", "{{filtered}} de {{total}} setups encontrados", {
     filtered: items.length,

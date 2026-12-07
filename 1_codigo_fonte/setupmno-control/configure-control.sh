@@ -7,7 +7,10 @@ if [ "${SETUPMNO_CONFIG_SMOKE_TEST:-0}" = "1" ]; then
     exit 0
 fi
 
-title="SETUP MNO — CONFIGURAÇÕES"
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+cfgt() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
+
+title=$(cfgt cfg.title "SETUP MNO — CONFIGURAÇÕES")
 work_dir=$(mktemp -d)
 operation_log="/tmp/setupmno-control-configure-$(date +%Y%m%d-%H%M%S)-$$.log"
 preserve_operation_log=false
@@ -187,14 +190,14 @@ authenticate_admin() {
     height=$(dialog_height 14)
     width=$(dialog_width 84)
     entered=$(whiptail --title "$title" --passwordbox \
-        "Confirme a senha administrativa atual.\n\nEla será comparada localmente com o Docker Secret e não será registrada." \
+        "$(cfgt cfg.auth_pw "Confirme a senha administrativa atual.\n\nEla será comparada localmente com o Docker Secret e não será registrada.")" \
         "$height" "$width" 3>&1 1>&2 2>&3)
     status=$?
     [ "$status" -ne 0 ] && return 130
     expected_password=$(<"$admin_password_file")
     if [ "${#entered}" -ne "${#expected_password}" ] || [ "$entered" != "$expected_password" ]; then
         unset entered expected_password
-        msg "Senha atual incorreta. Nenhuma alteração foi realizada."
+        msg "$(cfgt cfg.auth_wrong "Senha atual incorreta. Nenhuma alteração foi realizada.")"
         return 1
     fi
     unset entered expected_password
@@ -653,7 +656,7 @@ configure_username() {
         fail "O Terminal Seguro recusou a atualização. O usuário anterior foi restaurado."
         return
     fi
-    msg "Usuário alterado com sucesso.\n\nNovo usuário: $new_username\n\nTodas as sessões foram encerradas e o Terminal Seguro será reiniciado."
+    msg "$(cfgt cfg.user_changed "Usuário alterado com sucesso.\n\nNovo usuário: %s\n\nTodas as sessões foram encerradas e o Terminal Seguro será reiniciado." "$new_username")"
     exit 0
 }
 
@@ -693,11 +696,11 @@ configure_password() {
     authenticate_admin || return $?
     while true; do
         new_password=$(whiptail --title "$title" --passwordbox \
-            "Nova senha administrativa:\n\nMínimo de 12 caracteres, com maiúscula, minúscula, número e símbolo." \
+            "$(cfgt cfg.new_pw "Nova senha administrativa:\n\nMínimo de 12 caracteres, com maiúscula, minúscula, número e símbolo.")" \
             "$height" "$width" 3>&1 1>&2 2>&3) || return 0
         validate_new_password "$new_password" || continue
         password_confirmation=$(whiptail --title "$title" --passwordbox \
-            "Confirme a nova senha administrativa:" "$confirmation_height" "$width" \
+            "$(cfgt cfg.new_pw_confirm "Confirme a nova senha administrativa:")" "$confirmation_height" "$width" \
             3>&1 1>&2 2>&3) || return 0
         [ "$new_password" = "$password_confirmation" ] || {
             msg "As senhas não coincidem."
@@ -743,7 +746,7 @@ configure_password() {
         return
     fi
     docker secret rm "$admin_secret" >>"$operation_log" 2>&1 || true
-    msg "Senha alterada com sucesso.\n\nTodas as sessões foram invalidadas e o Terminal Seguro será reiniciado."
+    msg "$(cfgt cfg.pw_changed "Senha alterada com sucesso.\n\nTodas as sessões foram invalidadas e o Terminal Seguro será reiniciado.")"
     exit 0
 }
 
@@ -870,13 +873,13 @@ configure_provider() {
     [ "$menu_rows" -ge 1 ] || menu_rows=1
     [ "$menu_rows" -le 7 ] || menu_rows=7
     provider=$(whiptail --title "$title" --default-item "OPENAI" --menu \
-        "Escolha o provedor do Assistente MNO.\n\nOpenAI permanece como padrão. Chaves são armazenadas somente como Docker Secrets." \
+        "$(cfgt cfg.prov_menu "Escolha o provedor do Assistente MNO.\n\nOpenAI permanece como padrão. Chaves são armazenadas somente como Docker Secrets.")" \
         "$height" "$width" "$menu_rows" \
-        "OPENAI" "Responses API oficial (padrão)" \
-        "OPENROUTER" "Catálogo multi-modelo pela API compatível" \
-        "DEEPSEEK" "Modelos oficiais DeepSeek" \
-        "OLLAMA" "Endpoint Ollama já existente" \
-        "BASIC" "Diagnóstico local sem LLM" \
+        "OPENAI" "$(cfgt cfg.prov_openai "Responses API oficial (padrão)")" \
+        "OPENROUTER" "$(cfgt cfg.prov_openrouter "Catálogo multi-modelo pela API compatível")" \
+        "DEEPSEEK" "$(cfgt cfg.prov_deepseek "Modelos oficiais DeepSeek")" \
+        "OLLAMA" "$(cfgt cfg.prov_ollama "Endpoint Ollama já existente")" \
+        "BASIC" "$(cfgt cfg.prov_basic "Diagnóstico local sem LLM")" \
         3>&1 1>&2 2>&3)
     status=$?
     [ "$status" -ne 0 ] && return 0
@@ -1044,17 +1047,17 @@ while true; do
     [ "$menu_rows" -le 4 ] || menu_rows=4
     if [ "$terminal_mode" = "gateway" ]; then
         exit_code="BACK"
-        exit_label="Voltar ao menu do Terminal Seguro"
+        exit_label=$(cfgt cfg.back_term "Voltar ao menu do Terminal Seguro")
     else
         exit_code="EXIT"
-        exit_label="Encerrar as configurações seguras"
+        exit_label=$(cfgt cfg.exit_cfg "Encerrar as configurações seguras")
     fi
     choice=$(whiptail --title "$title" --menu \
-        "As alterações são executadas somente neste terminal autenticado, com confirmação humana e rollback em caso de falha." \
+        "$(cfgt cfg.menu_desc "As alterações são executadas somente neste terminal autenticado, com confirmação humana e rollback em caso de falha.")" \
         "$menu_height" "$menu_width" "$menu_rows" \
-        "USERNAME" "Alterar nome do usuário administrador" \
-        "PASSWORD" "Alterar senha administrativa" \
-        "PROVIDER" "Alterar provedor e modelo do Assistente MNO" \
+        "USERNAME" "$(cfgt cfg.opt_user "Alterar nome do usuário administrador")" \
+        "PASSWORD" "$(cfgt cfg.opt_pass "Alterar senha administrativa")" \
+        "PROVIDER" "$(cfgt cfg.opt_prov "Alterar provedor e modelo do Assistente MNO")" \
         "$exit_code" "$exit_label" \
         3>&1 1>&2 2>&3)
     status=$?

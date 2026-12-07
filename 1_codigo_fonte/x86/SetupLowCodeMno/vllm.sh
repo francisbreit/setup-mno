@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # LOADING
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 SCRIPTS_VERSION="4.77.0"
 loading() {
     local i=0
@@ -46,13 +48,13 @@ fi
 postgres_password=$(grep -oP '(?<=POSTGRES_PASSWORD=).+' /root/postgres.yaml 2>/dev/null || echo "postgres")
 
 while true; do
-    opcao=$(whiptail --title "INSTALAÇÃO DO VLLM" --menu "O que deseja fazer?" --fb 12 60 2 "1" "Instalar vLLM" "2" "Sair" 3>&1 1>&2 2>&3)
-    case $opcao in "1") break;; "2") exit 0;; *) msg "Opção inválida";; esac
+    opcao=$(whiptail --title "INSTALAÇÃO DO VLLM" --menu "$(_t "app.c.t_action" "O que deseja fazer?")" --fb 12 60 2 "1" "Instalar vLLM" "2" "Sair" 3>&1 1>&2 2>&3)
+    case $opcao in "1") break;; "2") exit 0;; *) msg "$(_t "app.c.opt_invalid" "Opção inválida")";; esac
 done
 
 while true; do
     url_vllm=$(whiptail --title "1/3 - URL do vLLM" --inputbox "Digite o domínio (ex: llm.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
-    if [[ $saida -eq '0' ]]; then [[ -z $url_vllm ]] && { msg "Digite o link"; continue; } || break
+    if [[ $saida -eq '0' ]]; then [[ -z $url_vllm ]] && { msg "$(_t "app.c.req_link2" "Digite o link")"; continue; } || break
     else echo $url_vllm; echo "saindo..." & exit 0; fi
 done
 
@@ -71,9 +73,9 @@ while true; do
 done
 
 while true; do
-    criar_portainer=$(whiptail --title "4/4 - Criar Stack no Portainer?" --inputbox "Digite 0 (Portainer) ou 1 (Docker):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer_44" "4/4 - Criar Stack no Portainer?")" --inputbox "$(_t "app.c.port_p3" "Digite 0 (Portainer) ou 1 (Docker):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]]; then
-        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "Digite 0 ou 1"; continue; else break; fi
+        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "$(_t "app.c.port_err4" "Digite 0 ou 1")"; continue; else break; fi
     else echo $criar_portainer; echo "saindo..." & exit 0; fi
 done
 
@@ -281,9 +283,9 @@ whiptail --title "SETUPMNO v4.77.0" --gauge "Aguarde a instalação do vLLM..." 
 
 # TELA FINAL
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
-    whiptail --title "Mensagem" --msgbox "vLLM instalado!\n\nAPI Endpoint: https://$url_vllm\nModelo: $model_vllm\n\nAPI OpenAI-compatible:\n- POST /v1/chat/completions\n- GET /v1/models\n- GET /health\n\nUse a API com qualquer cliente OpenAI-compatible.\n\nPressione ENTER." 22 78
+    whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "vLLM instalado!\n\nAPI Endpoint: https://$url_vllm\nModelo: $model_vllm\n\nAPI OpenAI-compatible:\n- POST /v1/chat/completions\n- GET /v1/models\n- GET /health\n\nUse a API com qualquer cliente OpenAI-compatible.\n\nPressione ENTER." 22 78
 else
-    whiptail --title "Mensagem" --msgbox "vLLM instalado!\n\nAPI Endpoint: https://$url_vllm\n\nAPI OpenAI-compatible:\n- POST /v1/chat/completions\n- GET /v1/models\n- GET /health\n\nPressione ENTER." 22 78
+    whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "vLLM instalado!\n\nAPI Endpoint: https://$url_vllm\n\nAPI OpenAI-compatible:\n- POST /v1/chat/completions\n- GET /v1/models\n- GET /health\n\nPressione ENTER." 22 78
 fi
 
 exit 0

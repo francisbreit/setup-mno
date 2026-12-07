@@ -25,6 +25,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '  
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -57,8 +59,8 @@ function msg() {
   while true; do
 CHOICE=$(
 whiptail --title "INSTALAÇÃO DO LOWCODER" --menu "Aperte ENTER para iniciar a instalação do LOWCODER ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nAntes de prosseguir, apontar registros DNS para o(s) seguinte(s) dominio(s):\nRECORD A: Dê um nome para seu servidor (exemplo: manager1.seudominio.com.br) e aponte para o IP do seu servidor\nRECORD CNAME: Crie um subdominio para o lowcoder (exemplo: lowcoder.seudominio.com.br) a aponte para o nome do servidor criado (exemplo: manager1.seudominio.com.br)" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -74,7 +76,7 @@ case $CHOICE in
         exit 0
         ;; 
 esac
-#whiptail --msgbox "Pressione ENTER para voltar ao Menu Principal" 20 78
+#whiptail --msgbox "$(_t "app.c.done_back" "Pressione ENTER para voltar ao Menu Principal")" 20 78
 done
 mongodb_container=$(docker ps -qf name=mongodb)
 
@@ -114,18 +116,18 @@ mongodb_container=$(docker ps -qf name=mongodb)
    email_smtp_lowcoder=$(whiptail --title "Email do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o email do SMTP(ex: contato@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $email_smtp_lowcoder ]] ; then email_smtp_lowcoder=contato@dominio.com ; fi else echo "saindo..." ; exit ; fi
 
-  user_smtp_lowcoder=$(whiptail --title "Usuário para o SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite o usuário do SMTP(ex: contato@dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+  user_smtp_lowcoder=$(whiptail --title "Usuário para o SMTP" --inputbox "$(_t "app.c.smtp_p_user_ex" "Pressione ENTER para configurar depois, ou digite o usuário do SMTP(ex: contato@dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $user_smtp_lowcoder ]] ; then user_smtp_lowcoder=contato@dominio.com ; fi else echo "saindo..." ; exit ; fi
 
-    senha_smtp_lowcoder=$(whiptail --title "Senha para o SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite a senha do SMTP do email:" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    senha_smtp_lowcoder=$(whiptail --title "Senha para o SMTP" --inputbox "$(_t "app.c.smtp_p_pw_alt" "Pressione ENTER para configurar depois, ou digite a senha do SMTP do email:")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $senha_smtp_lowcoder ]] ; then senha_smtp_lowcoder=senha_do_email ; fi else echo "saindo..." ; exit ; fi
 
     
-    host_smtp_lowcoder=$(whiptail --title "Host do SMTP do Email" --inputbox "Pressione ENTER para configurar depois, ou digite o Host do SMTP (ex: smtp.hostinger.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    host_smtp_lowcoder=$(whiptail --title "$(_t "app.c.smtp_t_host" "Host do SMTP do Email")" --inputbox "$(_t "app.c.smtp_p_host_alt" "Pressione ENTER para configurar depois, ou digite o Host do SMTP (ex: smtp.hostinger.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $host_smtp_lowcoder ]] ; then host_smtp_lowcoder=smtp.site.com ; fi else echo "saindo..." ; exit ; fi
 
 
- porta_smtp_lowcoder=$(whiptail --title "Porta do SMTP" --inputbox "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+ porta_smtp_lowcoder=$(whiptail --title "$(_t "app.c.smtp_t_port" "Porta do SMTP")" --inputbox "$(_t "app.c.smtp_p_port" "Pressione ENTER para configurar depois, ou digite digite a Porta SMTP (ex: 465):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then if [[ -z $porta_smtp_lowcoder ]] ; then porta_smtp_lowcoder=465 ; fi else echo "saindo..." ; exit ; fi
 
  ## Verifica se a porta é 465, se sim deixa o ssl true, se não, deixa false 
@@ -442,7 +444,7 @@ sleep 2
 echo -e "XXX\n100\nFINALIZANDO BUILD DO LOWCODER 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
-}|whiptail --title "LOWCODER - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "LOWCODER - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 # FIM DE INSTALANDO O LOWCODER
 #

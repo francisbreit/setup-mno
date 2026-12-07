@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -65,14 +67,14 @@ fi
 
 function msg() {
 		msg=$1
-		whiptail --title "INSTALAÇÃO DO FLOWISE: CRIADOR LLM" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(_t "app.flow.title" "INSTALAÇÃO DO FLOWISE: CRIADOR LLM")" --msgbox "$msg" --fb 10 70;
 	}
 
   while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DO FLOWISE: CRIADOR LLM" --menu "Aperte ENTER para iniciar a instalação do FLOWISE ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(_t "app.flow.title" "INSTALAÇÃO DO FLOWISE: CRIADOR LLM")" --menu "$(_t "app.c.menu_intro_app" "Aperte ENTER para iniciar a instalação do %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "FLOWISE" "$INSTALL_TYPE")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -92,7 +94,7 @@ done
 
 
   while true ; do
-		dominioflowise=$(whiptail --title "1/3 - URL do Flowise" --inputbox "Digite o dominio para acessar o Flowise (ex: flowise.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominioflowise=$(whiptail --title "$(_t "app.flow.t_url" "1/3 - URL do Flowise")" --inputbox "$(_t "app.flow.p_url" "Digite o dominio para acessar o Flowise (ex: flowise.dominio.com):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $dominioflowise ]] ; then msg "Digite o link do FLOWISE para poder continuar" ; continue ; fi
 			# Proteção de rotas Cloudflare Route Guard
@@ -112,7 +114,7 @@ done
 	done
 
       while true ; do
-		usuarioflowise=$(whiptail --title "2/3 - Nome dao Usurio" --inputbox "Digite o nome do usuário do Flowise (ex: Mnozap):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		usuarioflowise=$(whiptail --title "$(_t "app.flow.t_user" "2/3 - Nome dao Usurio")" --inputbox "$(_t "app.flow.p_user" "Digite o nome do usuário do Flowise (ex: Mnozap):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			#if [[ -z $usuarioflowise ]] ; then msg "Digite o nome do usuário para poder continuar" ; continue ; else break; fi
 	  if [[ (-z $usuarioflowise) || ("$usuarioflowise" =~ [^a-zA-Z0-9]) || (${#usuarioflowise} -gt 16) ]] ; then msg "Digite o nome do usuário, sem caracteres especiais e até 16 digitos para poder continuar" ; continue ; else break; fi
@@ -122,7 +124,7 @@ done
 	done
 
      while true ; do
-		senhaflowise=$(whiptail --title "3/3 - Digite a senha do Flowise" --inputbox "Digite a senha do Flowise (ex: 46yddhrr7fdhddd):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		senhaflowise=$(whiptail --title "$(_t "app.flow.t_pw" "3/3 - Digite a senha do Flowise")" --inputbox "$(_t "app.flow.p_pw" "Digite a senha do Flowise (ex: 46yddhrr7fdhddd):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 	 #if [[ -z $senhaflowise ]] ; then msg "Digite a senha do Flowise para poder continuar" ; continue ; else break; fi
 		if [[ (-z $senhaflowise) || ("$senhaflowise" =~ [^a-zA-Z0-9]) || (${#senhaflowise} -gt 16) ]] ; then msg "Digite a senha do Flowise, sem caracteres especiais e até 16 digitos para poder continuar" ; continue ; else break; fi
@@ -134,10 +136,10 @@ done
 # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
-		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
 			echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -174,8 +176,8 @@ docker exec -it $container_id psql -U postgres -d postgres -c "CREATE  DATABASE 
 
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link do Flowise: $dominioflowise\n2) Nome da Usuário: $usuarioflowise\n3) Senha do Flowise: $senhaflowise\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Link do Flowise: $dominioflowise\n2) Nome da Usuário: $usuarioflowise\n3) Senha do Flowise: $senhaflowise\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 
 # Solicita confirmação dentro de um loop
@@ -187,16 +189,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -680,7 +682,7 @@ echo -e "XXX\n100\nFINALIZANDO BUILD DO FLOWISE 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "FLOWISE - PROGRESSO DA INSTALAÇO" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(_t "app.flow.prog" "FLOWISE - PROGRESSO DA INSTALAÇO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 #######################################################
 #
@@ -693,16 +695,16 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$dominioflowise" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do FLOWISE ($dominioflowise). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.fail_dns_domain" "Não foi possivel acessar o dominio do %s (%s). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" "FLOWISE" "$dominioflowise")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, FLOWISE foi instalado com sucesso!\n\nAcesse: https://$dominioflowise\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.done_domain" "Parabéns, %s foi instalado com sucesso!\n\nAcesse: https://%s\n\nPressione ENTER para voltar ao Menu Principal" "FLOWISE" "$dominioflowise")" 20 78
     fi
 else
     # Para Cloudflare Tunnel, validação resiliente de resolução DNS
     if setupmno_check_dns "$dominioflowise" 8 || nslookup "$dominioflowise" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, FLOWISE foi instalado com sucesso!\n\nAcesse: https://$dominioflowise\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.done_cf_domain" "Parabéns, %s foi instalado com sucesso!\n\nAcesse: https://%s\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" "FLOWISE" "$dominioflowise")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do FLOWISE ($dominioflowise) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.warn_dns_domain" "AVISO: O domínio do %s (%s) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" "FLOWISE" "$dominioflowise")" 20 78
     fi
 fi
 

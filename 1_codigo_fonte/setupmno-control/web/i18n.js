@@ -3,9 +3,11 @@
 
   const STORAGE_KEY = "setupmno_language";
   const SUPPORTED = Object.freeze(["pt-BR", "en", "es"]);
-  const VERSION_QUERY = "?v=4.44.6";
+  const VERSION_QUERY = "?v=4.44.7";
   const catalogs = Object.create(null);
+  const setupOverlays = Object.create(null);
   const inflight = Object.create(null);
+  const setupInflight = Object.create(null);
   let activeLanguage = "pt-BR";
 
   function normalize(raw) {
@@ -140,11 +142,51 @@
     });
   }
 
+  async function loadSetupCatalog(lang) {
+    const target = normalize(lang) || "pt-BR";
+    if (target === "pt-BR") return null;
+    if (setupOverlays[target]) return setupOverlays[target];
+    if (setupInflight[target]) return setupInflight[target];
+    if (typeof global.fetch !== "function") return null;
+    setupInflight[target] = global.fetch(`/i18n/catalog.${encodeURIComponent(target)}.json${VERSION_QUERY}`, {
+      credentials: "same-origin",
+      cache: "no-store"
+    })
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data && typeof data === "object" && !Array.isArray(data)) {
+          setupOverlays[target] = data;
+          return data;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        delete setupInflight[target];
+      });
+    return setupInflight[target];
+  }
+
+  function catalogEntry(item) {
+    if (!item || typeof item !== "object") return item;
+    const overlay = activeLanguage !== "pt-BR" ? setupOverlays[activeLanguage] : null;
+    if (!overlay) return item;
+    const translated = overlay.items && overlay.items[item.name];
+    const typeLabel = overlay.types && overlay.types[item.type];
+    if (!translated && !typeLabel) return item;
+    return {
+      ...item,
+      cats: translated?.cats || item.cats,
+      desc: translated?.desc || item.desc,
+      type: typeLabel || item.type
+    };
+  }
+
   async function setLanguage(lang, { persist = true } = {}) {
     const target = normalize(lang) || "pt-BR";
     activeLanguage = target;
     if (persist) persistLocal(target);
-    await Promise.all([loadCatalog("pt-BR"), loadCatalog(target)]);
+    await Promise.all([loadCatalog("pt-BR"), loadCatalog(target), loadSetupCatalog(target)]);
     applyDOM();
     return target;
   }
@@ -158,6 +200,8 @@
     current,
     t,
     loadCatalog,
+    loadSetupCatalog,
+    catalogEntry,
     applyDOM,
     setLanguage
   });

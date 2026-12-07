@@ -19,6 +19,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 {
   tput reset 2>/dev/null
@@ -54,8 +56,8 @@ function msg() {
 while true; do
 CHOICE=$(
 whiptail --title "INSTALAÇÃO DO HERMES AGENT" --menu "Aperte ENTER para iniciar a instalação ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO: $INSTALL_TYPE" 20 70 2 \
-    "1)" "CONTINUAR"   \
-    "2)" "SAIR"  3>&2 2>&1 1>&3    
+    "1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+    "2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3    
 )
 
 case $CHOICE in
@@ -69,7 +71,7 @@ while true; do
     urlhermes=$(whiptail --title "1/5 -URL do Hermes" --inputbox "Digite o Link de acesso da API do Hermes (ex: hermes.seudominio.com.br):" --fb 12 60 3>&1 1>&2 2>&3)
     saida=$?
     if [[ $saida -eq '0' ]]; then
-        if [[ -z $urlhermes ]]; then msg "Digite o link para poder continuar"; continue; else break; fi
+        if [[ -z $urlhermes ]]; then msg "$(_t "app.c.req_link" "Digite o link para poder continuar")"; continue; else break; fi
     else
         exit 0
     fi
@@ -136,17 +138,17 @@ whiptail --title "Confirmação de Dados" \
  --fb 22 80
  
  while true; do
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p2" "Informações estão corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n2" "Você digitou N. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' ou 'n'."
+        msg "$(_t "app.c.yn_err4" "Entrada inválida! Por favor, use apenas 'y' ou 'n'.")"
     fi
 done
 
@@ -419,15 +421,15 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$urlhermes" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio do Hermes Agent ($urlhermes). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possivel acessar o dominio do Hermes Agent ($urlhermes). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
     else
-				whiptail --title "Sucesso" --msgbox "Hermes Agent instalado com sucesso!\n\nURL da API: https://$urlhermes\nToken de Segurança: $key\nUsuário do Hermes: $user_hermes\nSenha do Hermes: $pass_hermes\n\nAtenção: Aguarde alguns minutos para a aplicação iniciar.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+				whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "Hermes Agent instalado com sucesso!\n\nURL da API: https://$urlhermes\nToken de Segurança: $key\nUsuário do Hermes: $user_hermes\nSenha do Hermes: $pass_hermes\n\nAtenção: Aguarde alguns minutos para a aplicação iniciar.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 else
     if timeout 10 nslookup "$urlhermes" >/dev/null 2>&1; then
-		whiptail --title "Sucesso" --msgbox "Hermes Agent instalado com sucesso!\n\nURL da API: https://$urlhermes\nToken de Segurança: $key\nUsuário do Hermes: $user_hermes\nSenha do Hermes: $pass_hermes\n\nAtenção: Aguarde alguns minutos para a aplicação iniciar.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+		whiptail --title "$(_t "app.c.t_success" "Sucesso")" --msgbox "Hermes Agent instalado com sucesso!\n\nURL da API: https://$urlhermes\nToken de Segurança: $key\nUsuário do Hermes: $user_hermes\nSenha do Hermes: $pass_hermes\n\nAtenção: Aguarde alguns minutos para a aplicação iniciar.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio do Hermes Agent ($urlhermes) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: O domínio do Hermes Agent ($urlhermes) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
     fi
 fi
 

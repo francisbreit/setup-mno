@@ -25,13 +25,13 @@ fi
 
 # MENU INICIAL
 while true; do
-    opcao=$(whiptail --title "INSTALAÇÃO DO LISTMONK" --menu "O que deseja fazer?" --fb 12 60 2 \
+    opcao=$(whiptail --title "INSTALAÇÃO DO LISTMONK" --menu "$(_t "app.c.t_action" "O que deseja fazer?")" --fb 12 60 2 \
         "1" "Instalar Listmonk" \
         "2" "Sair" 3>&1 1>&2 2>&3)
     case $opcao in
         "1") break ;;
         "2") exit 0 ;;
-        *) msg "Opção inválida" ;;
+        *) msg "$(_t "app.c.opt_invalid" "Opção inválida")" ;;
     esac
 done
 
@@ -39,7 +39,7 @@ done
 while true; do
     url_listmonk=$(whiptail --title "1/4 - URL do Listmonk" --inputbox "Digite o domínio (ex: mail.dominio.com):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]]; then
-        [[ -z $url_listmonk ]] && { msg "Digite o link"; continue; } || break
+        [[ -z $url_listmonk ]] && { msg "$(_t "app.c.req_link2" "Digite o link")"; continue; } || break
     else
         echo $url_listmonk; echo "saindo..." & exit 0
     fi
@@ -61,9 +61,9 @@ done
 
 # Pergunta Portainer
 while true; do
-    criar_portainer=$(whiptail --title "4/4 - Criar Stack no Portainer?" --inputbox "Digite 0 para criar stack editável no Portainer ou 1 para criar direto no Docker:" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+    criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer_44" "4/4 - Criar Stack no Portainer?")" --inputbox "$(_t "app.c.port_p2" "Digite 0 para criar stack editável no Portainer ou 1 para criar direto no Docker:")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
     if [[ $saida -eq '0' ]]; then
-        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "Digite apenas 0 ou 1"; continue; else break; fi
+        if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]]; then msg "$(_t "app.c.port_err3" "Digite apenas 0 ou 1")"; continue; else break; fi
     else
         echo $criar_portainer; echo "saindo..." & exit 0
     fi
@@ -93,8 +93,8 @@ clear
     clear
 } || true
 
-whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\n1) URL: $url_listmonk\n2) Admin: $admin_user\n3) Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nTecle Enter." \
+whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\n1) URL: $url_listmonk\n2) Admin: $admin_user\n3) Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nTecle Enter." \
     --fb 14 70
 
 while true; do
@@ -104,14 +104,14 @@ while true; do
         sleep 0.01
         clear
     } || true
-    confirma1=$(whiptail --title "Confirmação" \
-        --inputbox "Confirmar? (y/n):" --fb 10 60 3>&1 1>&2 2>&3)
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+        --inputbox "$(_t "app.c.conf_p3" "Confirmar? (y/n):")" --fb 10 60 3>&1 1>&2 2>&3)
     if [[ $confirma1 =~ ^[yY]$ ]]; then
         break
     elif [[ $confirma1 =~ ^[nN]$ ]]; then
-        msg "Saindo..."; exit 0
+        msg "$(_t "app.c.exiting" "Saindo...")"; exit 0
     else
-        msg "Use 'y' ou 'n'"
+        msg "$(_t "app.c.yn_err3" "Use 'y' ou 'n'")"
     fi
 done
 
@@ -123,6 +123,8 @@ border=white,black
 textbox=white,black
 button=black,white
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 {
@@ -364,22 +366,22 @@ sleep 12
 echo -e "XXX\n100\nINSTALAÇÃO CONCLUÍDA! \nXXX"
 sleep 3
 
-}|whiptail --title "LISTMONK - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos itens necessários" 6 60 0
+}|whiptail --title "LISTMONK - PROGRESSO DA INSTALAÇÃO" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 # VERIFICAÇÃO FINAL
 if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     ip_servidor=$(curl -s --max-time 10 ipinfo.io/ip)
     dns_ip=$(timeout 10 nslookup "$url_listmonk" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possível acessar $url_listmonk. Verifique o DNS.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Não foi possível acessar $url_listmonk. Verifique o DNS.\n\nPressione ENTER." 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Listmonk instalado com sucesso!\n\nAcesse: https://$url_listmonk\nLogin: $admin_user\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Listmonk instalado com sucesso!\n\nAcesse: https://$url_listmonk\nLogin: $admin_user\n\nPressione ENTER." 20 78
     fi
 else
     if nslookup "$url_listmonk" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Listmonk instalado com sucesso!\n\nAcesse: https://$url_listmonk\nLogin: $admin_user\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "Listmonk instalado com sucesso!\n\nAcesse: https://$url_listmonk\nLogin: $admin_user\n\nPressione ENTER." 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: $url_listmonk não está resolvendo.\nVerifique o Cloudflare Tunnel.\n\nPressione ENTER." 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "AVISO: $url_listmonk não está resolvendo.\nVerifique o Cloudflare Tunnel.\n\nPressione ENTER." 20 78
     fi
 fi
 

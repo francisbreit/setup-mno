@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -70,18 +72,18 @@ run_step_with_check() {
     fi
 
     if [ -n "$existing_svc" ]; then
-        if whiptail --title "APLICAÇÃO DETECTADA: $app_desc" \
-            --yes-button "Usar Existente" \
-            --no-button "Reinstalar / Atualizar" \
-            --yesno "Detectamos que '$app_desc' já está instalado e ativo nesta VPS!\n\nServiço identificado no Swarm: $existing_svc\n\nDeseja UTILIZAR A INSTALAÇÃO EXISTENTE (recomendado) ou deseja REINSTALAR / ATUALIZAR?" 13 72; then
-            whiptail --title "INSTALAÇÃO PRESERVADA" --msgbox "Utilizando a instalação existente de '$app_desc'. Avançando para a próxima etapa..." 10 65
+        if whiptail --title "$(_t "app.combo.detected_t" "APLICAÇÃO DETECTADA: %s" "$app_desc")" \
+            --yes-button "$(_t "app.combo.btn_use" "Usar Existente")" \
+            --no-button "$(_t "app.combo.btn_reinstall" "Reinstalar / Atualizar")" \
+            --yesno "$(_t "app.combo.detected_msg" "Detectamos que '%s' já está instalado e ativo nesta VPS!\n\nServiço identificado no Swarm: %s\n\nDeseja UTILIZAR A INSTALAÇÃO EXISTENTE (recomendado) ou deseja REINSTALAR / ATUALIZAR?" "$app_desc" "$existing_svc")" 13 72; then
+            whiptail --title "$(_t "app.combo.kept_t" "INSTALAÇÃO PRESERVADA")" --msgbox "$(_t "app.combo.kept_msg" "Utilizando a instalação existente de '%s'. Avançando para a próxima etapa..." "$app_desc")" 10 65
             return 0
         fi
     fi
 
     if [ "$is_guided" = "1" ]; then
         whiptail --title "$step_title" --msgbox \
-            "Iniciaremos agora o provisionamento de: $app_desc.\n\nApós concluir esta etapa, você retornará automaticamente para o fluxo." 12 70
+            "$(_t "app.combo.step_msg" "Iniciaremos agora o provisionamento de: %s.\n\nApós concluir esta etapa, você retornará automaticamente para o fluxo." "$app_desc")" 12 70
     fi
 
     if [ -f "/root/SetupLowCodeMno/$app_binary" ]; then
@@ -91,13 +93,13 @@ run_step_with_check() {
 
 while true; do
 CHOICE=$(
-whiptail --title "BLUEPRINT #002: COMBO AGENTES IA WHATSAPP + SDR 24/7 + MARKETING" --menu \
-"Bem-vindo ao Combo do Blueprint #002: Agentes IA no WhatsApp com Automação de Marketing!\n\nEste ecossistema integra Inteligência Artificial receptiva (24/7), triagem SDR, follow-up anti-vácuo, motor n8n e nutrição de leads no Mautic 7 Padrão e handoff para atendentes no Chatwoot.\n\nTIPO DE INSTALAÇÃO: $INSTALL_TYPE\nREQUISITO RECOMENDADO: 8 GB a 12 GB de RAM\n\nEscolha uma opção (Utilize as setas e Enter):" 22 76 5 \
+whiptail --title "$(_t "app.combo.bp2_t" "BLUEPRINT #002: COMBO AGENTES IA WHATSAPP + SDR 24/7 + MARKETING")" --menu \
+"$(_t "app.combo.bp2_m" "Bem-vindo ao Combo do Blueprint #002: Agentes IA no WhatsApp com Automação de Marketing!\n\nEste ecossistema integra Inteligência Artificial receptiva (24/7), triagem SDR, follow-up anti-vácuo, motor n8n e nutrição de leads no Mautic 7 Padrão e handoff para atendentes no Chatwoot.\n\nTIPO DE INSTALAÇÃO: %s\nREQUISITO RECOMENDADO: 8 GB a 12 GB de RAM\n\nEscolha uma opção (Utilize as setas e Enter):" "$INSTALL_TYPE")" 22 76 5 \
   "1)" "INSTALAÇÃO GUIADA COMPLETA (3 ETAPAS COM DETECÇÃO)" \
   "2)" "Etapa 1: Chatwoot (Desbloqueado) + Evolution 2.0 + RabbitMQ + MinIO" \
   "3)" "Etapa 2: n8n v2 - Modo Fila (Queue)" \
   "4)" "Etapa 3: Mautic 7 Padrão (Automação de Marketing)" \
-  "5)" "SAIR PARA O MENU PRINCIPAL" 3>&2 2>&1 1>&3
+  "5)" "$(_t "app.combo.exit_main" "SAIR PARA O MENU PRINCIPAL")" 3>&2 2>&1 1>&3
 )
 
 case $CHOICE in
@@ -106,8 +108,8 @@ case $CHOICE in
     run_step_with_check "PASSO 2 DE 3 — MOTOR DE AUTOMAÇÃO E AGENTES IA" "n8n2" "n8n" "n8n v2 - Modo Fila (Queue)" 1
     run_step_with_check "PASSO 3 DE 3 — NUTRIÇÃO E MARKETING BLINDADO" "mautic7padrao" "mautic" "Mautic 7 Padrão" 1
 
-    whiptail --title "PARABÉNS! INSTALAÇÃO DO COMBO CONCLUÍDA!" --msgbox \
-      "Todas as ferramentas do Blueprint #002 foram configuradas com sucesso!\n\nConsulte o arquivo LEIA_ME.txt ou o Control Center na aba Blueprints para obter os arquivos de workflow do n8n, personas/prompts do SDR e fluxos de nutrição no Mautic 7 Padrão." 14 72
+    whiptail --title "$(_t "app.combo.done_t" "PARABÉNS! INSTALAÇÃO DO COMBO CONCLUÍDA!")" --msgbox \
+      "$(_t "app.combo.bp2_done" "Todas as ferramentas do Blueprint #002 foram configuradas com sucesso!\n\nConsulte o arquivo LEIA_ME.txt ou o Control Center na aba Blueprints para obter os arquivos de workflow do n8n, personas/prompts do SDR e fluxos de nutrição no Mautic 7 Padrão.")" 14 72
     break
   ;;
 

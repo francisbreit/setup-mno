@@ -18,6 +18,8 @@ actsellistbox=white,blue
 checkbox=red,black
 actcheckbox=white,blue
 '    
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
 
@@ -65,14 +67,14 @@ fi
 
 function msg() {
 		msg=$1
-		whiptail --title "INSTALAÇÃO DA EVOLUTION 2.0 API: Restful API para funções WhatsaApp" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(_t "app.evo2.title" "INSTALAÇÃO DA EVOLUTION 2.0 API: Restful API para funções WhatsaApp")" --msgbox "$msg" --fb 10 70;
 	}
 
   while true; do
 CHOICE=$(
-whiptail --title "INSTALAÇÃO DA EVOLUTION 2.0 API: Restful API para funções WhatsaApp" --menu "Aperte ENTER para iniciar a instalação da EVOLUTION 2.0 API ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: $INSTALL_TYPE\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(_t "app.evo2.title" "INSTALAÇÃO DA EVOLUTION 2.0 API: Restful API para funções WhatsaApp")" --menu "$(_t "app.c.menu_intro_app_f" "Aperte ENTER para iniciar a instalação da %s ou selecione SAIR (Utilize setas e Enter)\n\nTIPO DE INSTALAÇÃO DETECTADA: %s\n\nINSTRUÇÕES:\nAntes de prosseguir, verifique os registros DNS conforme seu tipo de instalação:" "EVOLUTION 2.0 API" "$INSTALL_TYPE")" 20 70 2 \
+	"1)" "$(_t "app.c.continue" "CONTINUAR")"   \
+	"2)" "$(_t "app.c.exit" "SAIR")"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -102,9 +104,9 @@ postgres_password=$(grep -oP '(?<=POSTGRES_PASSWORD=).+' /root/postgres.yaml)
 #  Evolution variaveis - inicio
 
 while true ; do
-		dominio=$(whiptail --title "1/3 - URL da Evolution 2 API" --inputbox "Digite seu dominio para acessar a api (ex: api.dominio.com): " --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominio=$(whiptail --title "$(_t "app.evo2.t_url" "1/3 - URL da Evolution 2 API")" --inputbox "$(_t "app.evo2.p_url" "Digite seu dominio para acessar a api (ex: api.dominio.com): ")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-			if [[ -z $dominio ]] ; then msg "Digite o link da Evolution API para poder continuar" ; continue ; fi
+			if [[ -z $dominio ]] ; then msg "$(_t "app.evo2.e_url" "Digite o link da Evolution API para poder continuar")" ; continue ; fi
 			# Proteção de rotas Cloudflare Route Guard
 			if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] && declare -F setupmno_guard_route >/dev/null 2>&1; then
 			    setupmno_guard_route "$dominio"
@@ -122,7 +124,7 @@ while true ; do
 	done
 
       while true ; do
-		client=$(whiptail --title "2/3 - Nome da Empresa" --inputbox "Digite o nome da sua empresa (ex: MNOzap):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		client=$(whiptail --title "$(_t "app.evo2.t_client" "2/3 - Nome da Empresa")" --inputbox "$(_t "app.evo2.p_client" "Digite o nome da sua empresa (ex: MNOzap):")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $client ]] ; then msg "Digite o nome da empresa para poder continuar" ; continue ; else break; fi
 		else
@@ -131,7 +133,7 @@ while true ; do
 	done
 chave_hexadecimal=$(openssl rand -hex 16)
      while true ; do
-		key=$(whiptail --title "3/3 - Global API Key" --inputbox "Digite a Api Global Key (sugestão gerada aleatriamente: $chave_hexadecimal):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		key=$(whiptail --title "$(_t "app.evo2.t_key" "3/3 - Global API Key")" --inputbox "$(_t "app.evo2.p_key" "Digite a Api Global Key (sugestão gerada aleatriamente: %s):" "$chave_hexadecimal")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 			if [[ -z $key ]] ; then msg "Crie uma Global APi Key para oa Evolution, para poder continuar" ; continue ; else break; fi
 		else
@@ -144,10 +146,10 @@ chave_hexadecimal=$(openssl rand -hex 16)
 # Perguntar ao usuário se deseja criar a stack no Portainer
 
  while true ; do
-		criar_portainer=$(whiptail --title "Criar Stack no Portainer? - 0 ou 1" --inputbox "Digite 0 para poder editar stack no portainer ou 1 para não poder editar" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		criar_portainer=$(whiptail --title "$(_t "app.c.t_portainer" "Criar Stack no Portainer? - 0 ou 1")" --inputbox "$(_t "app.c.port_p1" "Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $senhamautic ]] ; then msg "Digite a senha do Mautic, para poder continuar" ; continue ; else break; fi
-		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar" ; continue ; else break; fi
+		if [[ "$criar_portainer" != "0" && "$criar_portainer" != "1" ]] ; then msg "$(_t "app.c.port_err1" "Digite apenas o número 0 ou o número 1, para poder continuar. Digite 0 para poder editar stack no portainer ou 1 para não poder editar")" ; continue ; else break; fi
     else
 			echo $criar_portainer ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -184,8 +186,8 @@ nome_app_evolution=$nome_principal_evolution$sufixo_app
 } || true
 
     # Exibe as informações formatadas com mais espaço na tela
-    whiptail --title "Dados Fornecidos" \
-    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Dominio Evolution 2 API: $dominio\n2) Nome Empresa: $client\n3) Global API Key: $key\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && echo "0 (Editável)" || echo "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
+    whiptail --title "$(_t "app.c.t_data" "Dados Fornecidos")" \
+    --msgbox "TIPO DE INSTALAÇÃO: $INSTALL_TYPE\n\nDados Preenchidos:\n\n1) Dominio Evolution 2 API: $dominio\n2) Nome Empresa: $client\n3) Global API Key: $key\n4) Criar Stack no Portainer: $([ "$criar_portainer" == "0" ] && _t "app.c.editable" "0 (Editável)" || _t "app.c.non_editable" "1 (Não editável)")\n\nConfira e Tecle Enter para continuar. Na próxima etapa você poderá confirmar os dados ou corrigir, se necessário." \
     --fb 22 80
 
 # Solicita confirmação dentro de um loop
@@ -197,16 +199,16 @@ while true; do
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-    confirma1=$(whiptail --title "Confirmação" \
-    --inputbox "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:" \
+    confirma1=$(whiptail --title "$(_t "app.c.t_confirm" "Confirmação")" \
+    --inputbox "$(_t "app.c.conf_p1" "Informações estavam corretas? Digite 'y' para confirmar e instalar ou 'n' para voltar e corrigir:")" \
     --fb 10 60 3>&1 1>&2 2>&3)
     if [[ "$confirma1" =~ ^[yY]$ ]]; then
         break
     elif [[ "$confirma1" =~ ^[nN]$ ]]; then
-        msg "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação"
+        msg "$(_t "app.c.cancel_n1" "Você digitou N e não confirmou os dados preenchidos. Tecle Enter para sair da instalação")"
         exit 0
     else
-        msg "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar"
+        msg "$(_t "app.c.yn_err1" "Entrada inválida! Por favor, use apenas 'y' para sim ou 'n' para não. Digite Enter para continuar")"
     fi
 done
 
@@ -1055,7 +1057,7 @@ echo -e "XXX\n100\nFINALIZANDO INSTALAÇÃO 4/4 - CONCLUIDO  \nXXX"
 
 sleep 3
 
-}|whiptail --title "EVOLUTION 2.0 - PROGRESSO DA INSTALAÇÃO" --gauge "Aguarde a instalação dos ítens necessrios" 6 60 0
+}|whiptail --title "$(_t "app.evo2.prog" "EVOLUTION 2.0 - PROGRESSO DA INSTALAÇÃO")" --gauge "$(_t "app.c.wait_items" "Aguarde a instalação dos ítens necessários")" 6 60 0
 
 
 #
@@ -1069,16 +1071,16 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     dns_ip=$(timeout 10 nslookup "$dominio" | grep "Address" | tail -n1 | awk '{print $2}' 2>/dev/null)
 
     if [[ "$dns_ip" != "$ip_servidor" ]]; then
-        whiptail --title "Mensagem" --msgbox "Não foi possivel acessar o dominio da EVOLUTION 2.0 ($dominio). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.fail_dns_domain" "Não foi possivel acessar o dominio do %s (%s). A instalação foi cancelada. Por favor, verifique se os apontamentos DNS estão corretos e propagados!. Depois, instale novamente. Pressione ENTER para voltar ao Menu Principal" "EVOLUTION 2.0" "$dominio")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "Parabéns, EVOLUTION 2.0 foi instalada com sucesso!\n\nAcesse: https://$dominio\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.evo2.done_ok" "Parabéns, EVOLUTION 2.0 foi instalada com sucesso!\n\nAcesse: https://%s\n\nPressione ENTER para voltar ao Menu Principal" "$dominio")" 20 78
     fi
 else
     # Para Cloudflare Tunnel, validação resiliente de resolução DNS
     if setupmno_check_dns "$dominio" 8 || nslookup "$dominio" >/dev/null 2>&1; then
-        whiptail --title "Mensagem" --msgbox "Parabéns, EVOLUTION 2.0 foi instalada com sucesso!\n\nAcesse: https://$dominio\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.evo2.done_cf" "Parabéns, EVOLUTION 2.0 foi instalada com sucesso!\n\nAcesse: https://%s\n\nConfiguração Cloudflare Tunnel concluída com rotas e DNS.\n\nPressione ENTER para voltar ao Menu Principal" "$dominio")" 20 78
     else
-        whiptail --title "Mensagem" --msgbox "AVISO: O domínio da EVOLUTION 2.0 ($dominio) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" 20 78
+        whiptail --title "$(_t "app.c.t_msg" "Mensagem")" --msgbox "$(_t "app.c.warn_dns_domain" "AVISO: O domínio do %s (%s) não está resolvendo.\nVerifique a configuração do Cloudflare Tunnel.\n\nA instalação foi concluída, mas o acesso pode não funcionar até que o DNS esteja configurado corretamente.\n\nPressione ENTER para voltar ao Menu Principal" "EVOLUTION 2.0" "$dominio")" 20 78
     fi
 fi
 

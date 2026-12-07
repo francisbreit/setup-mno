@@ -1,5 +1,7 @@
 #!/usr/bin/bash
 # HOMEPAGE PRO — dashboard de serviços com descoberta segura do Docker Swarm.
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+_t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 umask 077
 
@@ -33,7 +35,7 @@ ask_required() {
             printf '%s' "$value"
             return 0
         fi
-        msg "Este campo é obrigatório."
+        msg "$(_t "app.c.req_field" "Este campo é obrigatório.")"
     done
 }
 
@@ -44,7 +46,7 @@ ask_password() {
         status=$?
         [ "$status" -ne 0 ] && return 130
         if [ "${#value}" -lt 12 ]; then
-            msg "A senha precisa ter pelo menos 12 caracteres."
+            msg "$(_t "app.c.err_pw_len12" "A senha precisa ter pelo menos 12 caracteres.")"
         elif [[ ! "$value" =~ [A-Z] ]]; then
             msg "A senha precisa ter pelo menos uma letra maiúscula."
         elif [[ ! "$value" =~ [a-z] ]]; then
@@ -72,7 +74,7 @@ while true; do
        [[ "$url_homepage" == *.* ]]; then
         break
     fi
-    msg "Informe somente o domínio, sem http://, https://, barras ou caminhos."
+    msg "$(_t "app.c.domain_fmt_err" "Informe somente o domínio, sem http://, https://, barras ou caminhos.")"
 done
 
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
@@ -83,7 +85,7 @@ if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
         "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/cfd_tunnel/$TUNNEL_ID/configurations" \
         >"$route_check" 2>/dev/null; then
         rm -f "$route_check"
-        msg "Não foi possível consultar o Cloudflare Tunnel. Verifique as credenciais e tente novamente."
+        msg "$(_t "app.c.cf_conn_err" "Não foi possível consultar o Cloudflare Tunnel. Verifique as credenciais e tente novamente.")"
         exit 1
     fi
     existing_service=$(jq -r --arg host "$url_homepage" \
@@ -101,7 +103,7 @@ while true; do
     if [[ "$usuario_homepage" =~ ^[A-Za-z0-9_.-]+$ ]]; then
         break
     fi
-    msg "Use somente letras, números, ponto, hífen ou sublinhado no usuário."
+    msg "$(_t "app.c.err_user_chars" "Use somente letras, números, ponto, hífen ou sublinhado no usuário.")"
 done
 
 if ! senha_homepage=$(ask_password "3/4 — Senha de acesso\n\nMínimo: 12 caracteres, com maiúscula, minúscula, número e caractere especial."); then
@@ -114,7 +116,7 @@ while true; do
         exit 0
     fi
     [[ "$criar_portainer" =~ ^[01]$ ]] && break
-    msg "Digite somente 0 ou 1."
+    msg "$(_t "app.c.port_err5" "Digite somente 0 ou 1.")"
 done
 
 nome_principal="homepage"
@@ -139,7 +141,7 @@ if [ "$INSTALL_TYPE" = "TRADICIONAL" ]; then
     fi
 fi
 
-whiptail --title "Confirmar instalação" --yesno \
+whiptail --title "$(_t "app.c.t_confirm2" "Confirmar instalação")" --yesno \
     "Homepage PRO\n\nDomínio: $url_homepage\nUsuário: $usuario_homepage\nInstalação: $dns_mode\nStacks: $([ "$criar_portainer" = "0" ] && echo "Portainer editáveis" || echo "Docker diretas")\nArquiteturas: X86 e ARM\nRAM máxima total: 768 MB\nPortas 3000 e 2375: somente internas\nSocket Docker: somente na substack proxy, leitura estrita" \
     23 86 || {
         unset senha_homepage

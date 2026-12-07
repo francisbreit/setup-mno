@@ -1,0 +1,642 @@
+{
+  "types": {
+    "Banco de Dados": "Database",
+    "Combo": "Combo",
+    "Individual": "Standalone",
+    "Utilitário": "Utility"
+  },
+  "items": {
+    "ACTIVEPIECES": {
+      "cats": "Automation, Workflows",
+      "desc": "Open-source process automation platform, alternative to Zapier. Build no-code workflows across different apps."
+    },
+    "ADGUARDHOME": {
+      "cats": "DNS, Privacy, Ad Blocker",
+      "desc": "Modern, full-featured DNS blocker. Blocks ads, tracking, and malware with an advanced web UI."
+    },
+    "AFFINE": {
+      "cats": "Productivity, Notes, Wiki",
+      "desc": "All-in-one productivity workspace combining notes, docs, kanban, and whiteboard. Open-source alternative to Notion and Miro."
+    },
+    "ACTUAL BUDGET": {
+      "cats": "Finance, Budgeting, Personal",
+      "desc": "Open-source personal and family budget manager. Modern interface with multi-device synchronization."
+    },
+    "APPSMITH": {
+      "cats": "Low-Code, Dashboards, Internal Tools",
+      "desc": "Low-code platform for building admin panels and internal tools connected to databases and APIs."
+    },
+    "AUTOGEN STUDIO": {
+      "cats": "AI, Agents, Multi-Agent",
+      "desc": "Visual interface to create and manage multi-agent AI teams using Microsoft's AutoGen framework."
+    },
+    "BASEROW": {
+      "cats": "Database, Spreadsheets, No-Code",
+      "desc": "No-code tool to build Airtable-like databases. Spreadsheet interface powered by a relational database."
+    },
+    "BESZEL": {
+      "cats": "Monitoring, Server, Lightweight",
+      "desc": "Lightweight server monitoring hub. Real-time Docker container stats, alerts, and server metrics."
+    },
+    "BOOKSTACK": {
+      "cats": "Wiki, Documentation, Collaboration",
+      "desc": "Open-source wiki and documentation platform. Confluence alternative with pages, books, and structured content."
+    },
+    "BOTPRESS": {
+      "cats": "Chatbot, AI, Customer Support",
+      "desc": "Platform to build smart chatbots powered by generative AI with a visual drag-and-drop flow builder."
+    },
+    "BUDIBASE": {
+      "cats": "Low-Code, Internal Tools, Retool Alt",
+      "desc": "Low-code internal tools platform. Drag-and-drop builder, automations, and multiple data sources."
+    },
+    "BYTEBASE": {
+      "cats": "Database, DevOps, DevSecOps, Governance",
+      "desc": "Database DevOps platform with schema migrations, SQL review, access control, audit logs, and GitOps workflows."
+    },
+    "CAL.COM": {
+      "cats": "Scheduling, Calendar",
+      "desc": "Open-source scheduling platform, alternative to Calendly. Lets clients book slots automatically."
+    },
+    "COMBO WHATSAPP MARKETING COMPLETO*": {
+      "cats": "Customer Support, WhatsApp, Marketing, Automation",
+      "desc": "Complete Blueprint #001 stack: Chatwoot + Evolution 2.0 + RabbitMQ + MinIO + Mautic 7 + n8n Queue + Typebot for automated campaigns and support."
+    },
+    "COMBO AGENTE IA WHATSAPP + CRM (SDR 24/7)*": {
+      "cats": "Customer Support, WhatsApp, CRM, Artificial Intelligence, Automation",
+      "desc": "Complete Blueprint #002 stack: Chatwoot Unlocked v4 + Evolution API v2 + RabbitMQ + MinIO + Krayin CRM + n8n v2 (Queue) with AI personas, SDR qualification, and anti-ghosting follow-up."
+    },
+    "COMBO VIBE OPS (HERMES AGENT + N8N)*": {
+      "cats": "AI, Agents, Automation, DevOps, SRE",
+      "desc": "Official Blueprint #006 stack: Hermes Agent + n8n v2 (Queue Mode) integrated with MNO Fleet Hub and Sentinel for autonomous natural-language server operations."
+    },
+    "CHATWOOTORIG + EVOLUTIONN 2.0 + RABBITMQ + MINIO*": {
+      "cats": "Customer Support, WhatsApp, Omnichannel",
+      "desc": "Original Chatwoot combo with default configuration plus Evolution 2.0, RabbitMQ, and MinIO."
+    },
+    "CHATWOOTORIG (DESBLOQUEADO) + EVOLUTIONN 2.0 + RABBITMQ + MINIO*": {
+      "cats": "Customer Support, WhatsApp, Omnichannel",
+      "desc": "Unlocked Chatwoot edition with premium capabilities enabled alongside Evolution 2.0, RabbitMQ, and MinIO."
+    },
+    "CHATWOOT AI CUSTOMER SERVICE*": {
+      "cats": "Customer Support, AI, Automation",
+      "desc": "Chatwoot combo integrated with AI for intelligent automated customer support."
+    },
+    "CHANGEDETECTION.IO": {
+      "cats": "Monitoring, Change Tracking, Web Scraping, Notifications",
+      "desc": "Open-source webpage change monitor. Detects content, price, and availability updates with alerts via email, Telegram, Slack, and more."
+    },
+    "CHROMADB": {
+      "cats": "Vector DB, RAG, AI",
+      "desc": "Fast, lightweight open-source vector database for AI and RAG apps. High-performance embeddings API."
+    },
+    "CLICKHOUSE": {
+      "cats": "Database, Analytics, Big Data",
+      "desc": "High-performance columnar analytical database for real-time large-scale data processing."
+    },
+    "CODE SERVER": {
+      "cats": "IDE, Development, VS Code",
+      "desc": "VS Code running in your browser. Complete remote development IDE with terminal, extensions, and Git."
+    },
+    "COGNEE": {
+      "cats": "AI, Graph RAG, Knowledge",
+      "desc": "Framework to build long-term memory for AI agents using knowledge graphs."
+    },
+    "DATABASUS": {
+      "cats": "Database, NoSQL, Firebase",
+      "desc": "Open-source Firebase alternative providing authentication, real-time database, and storage."
+    },
+    "DIFY": {
+      "cats": "AI, Workflow, LLM, No-Code",
+      "desc": "Open-source LLM orchestration platform with AI agents, RAG, and visual workflow automation."
+    },
+    "DIRECTUS": {
+      "cats": "Headless CMS, API, No-Code",
+      "desc": "Headless CMS that wraps any SQL database into a complete REST and GraphQL API."
+    },
+    "DISCOURSE": {
+      "cats": "Forum, Community, Support",
+      "desc": "Modern forum and community platform with Markdown, trust levels, and integrations."
+    },
+    "DUPLICATI": {
+      "cats": "Backup, Storage, Cloud",
+      "desc": "Encrypted open-source backup software supporting multiple cloud targets (S3, Azure, Google Drive)."
+    },
+    "DOCMOST": {
+      "cats": "Wiki, Documentation, Collaboration",
+      "desc": "Collaborative wiki and documentation workspace. Open-source alternative to Notion and Confluence with rich-text editor."
+    },
+    "DOCUMENSO": {
+      "cats": "Digital Signature, Documents",
+      "desc": "Open-source digital signature platform, alternative to DocuSign and PandaDoc."
+    },
+    "DOCUSEAL": {
+      "cats": "Digital Signature, Documents",
+      "desc": "Open-source digital signing platform focused on simplicity and API automation."
+    },
+    "DOZZLE": {
+      "cats": "Monitoring, Logs, DevOps",
+      "desc": "Lightweight, real-time web log viewer for Docker containers."
+    },
+    "EVOAI": {
+      "cats": "AI, Agents, WhatsApp",
+      "desc": "Platform for building AI agents integrated with WhatsApp and other messaging channels."
+    },
+    "EVOAI + EVOLUTION 2.0 + MINIO*": {
+      "cats": "AI, WhatsApp, Agents",
+      "desc": "WhatsApp AI agent combo: Evo AI for logic + Evolution API for connectivity + MinIO for storage."
+    },
+    "EVOLUTION 1.0 API PADRÃO": {
+      "cats": "WhatsApp, API, Messaging",
+      "desc": "Complete WhatsApp integration API managing multiple instances and connections."
+    },
+    "EVOLUTION 2.0 API PADRÃO": {
+      "cats": "WhatsApp, API, Messaging",
+      "desc": "Evolution API v2.0 with performance improvements and new capabilities."
+    },
+    "EVOLUTION CRM": {
+      "cats": "CRM, WhatsApp, Sales",
+      "desc": "WhatsApp-integrated CRM for relationship management and sales pipelines."
+    },
+    "EVOLUTION GO": {
+      "cats": "WhatsApp, API, Messaging",
+      "desc": "Go-compiled edition of Evolution API offering higher throughput and lower memory footprint."
+    },
+    "EVO NEXUS": {
+      "cats": "WhatsApp, AI, Automation",
+      "desc": "Advanced platform combining WhatsApp messaging with intelligent AI agents."
+    },
+    "EXCALIDRAW": {
+      "cats": "Design, Wireframe, Collaboration",
+      "desc": "Collaborative whiteboard tool with hand-drawn style for wireframes, diagrams, and brainstorming."
+    },
+    "FIRECRAWL": {
+      "cats": "Web Scraping, AI, Data",
+      "desc": "Web scraping engine converting websites into clean structured data for AI training and RAG."
+    },
+    "FLOWISE": {
+      "cats": "AI, Chatbot, Agents, Low-Code",
+      "desc": "Visual drag-and-drop builder for LangChain AI flows, chatbots, and no-code agents."
+    },
+    "FOCALBOARD": {
+      "cats": "Project Management, Kanban, Tasks",
+      "desc": "Open-source project manager with boards, kanban, timeline, and reports. Trello/Asana alternative."
+    },
+    "FRESHRSS": {
+      "cats": "RSS, Feed Reader, News",
+      "desc": "Self-hosted RSS feed aggregator for news, blogs, and podcasts with filters and categories."
+    },
+    "FILEBROWSER": {
+      "cats": "File Manager, Files, Web",
+      "desc": "Web-based file manager to upload, download, edit, and share files directly from your browser."
+    },
+    "FIREFLY III": {
+      "cats": "Finance, Budgeting, Accounting",
+      "desc": "Open-source personal and business finance manager for expenses, income, budgets, and reports."
+    },
+    "FORMBRICKS": {
+      "cats": "Forms, Surveys, UX",
+      "desc": "In-app forms and survey platform to collect user feedback inside your application."
+    },
+    "GHOST": {
+      "cats": "CMS, Blog, Newsletter",
+      "desc": "Professional publishing platform for blogs and newsletters with built-in memberships."
+    },
+    "GLPI": {
+      "cats": "ITSM, Help Desk, IT Management",
+      "desc": "IT Service Management (ITSM) platform covering tickets, assets, contracts, and inventory."
+    },
+    "GITEA": {
+      "cats": "Git, Self-hosted, Code",
+      "desc": "Fast, lightweight self-hosted Git service with issues, pull requests, and built-in CI/CD."
+    },
+    "GITLAB": {
+      "cats": "DevOps, CI/CD, Git",
+      "desc": "Complete DevOps platform combining Git repositories, CI/CD, issue tracking, and container registry."
+    },
+    "GRAFANA/PROMETHEUS MONITOR": {
+      "cats": "Monitoring, Metrics, Observability",
+      "desc": "Complete monitoring stack: Prometheus collects metrics, Grafana builds dashboards, and cAdvisor inspects containers."
+    },
+    "HERMES AGENT": {
+      "cats": "AI, Agents, Automation",
+      "desc": "Framework to create autonomous AI agents with reasoning and tool-calling actions."
+    },
+    "HEYFORM": {
+      "cats": "Forms, Surveys, Typeform",
+      "desc": "Open-source form builder, Typeform alternative featuring conditional logic and integrations."
+    },
+    "HOME ASSISTANT": {
+      "cats": "Home Automation, IoT, Smart Home",
+      "desc": "Open-source home automation hub integrating 3,000+ devices, sensors, cameras, lights, and voice assistants."
+    },
+    "IMMICH": {
+      "cats": "Photos, Videos, Media, Google Photos",
+      "desc": "Self-hosted Google Photos alternative with automatic mobile backup, AI face/object search, OCR, and albums."
+    },
+    "HUMHUB": {
+      "cats": "Social Network, Community, Intranet",
+      "desc": "Enterprise social network and intranet kit with user profiles, spaces, feeds, and messaging."
+    },
+    "INFISICAL": {
+      "cats": "Secrets, Security, DevOps",
+      "desc": "Team secrets manager with versioning, audit logs, and access control. Vault alternative."
+    },
+    "JITSI MEET": {
+      "cats": "Video Conferencing, Meetings, Communication",
+      "desc": "Open-source video conferencing platform with unlimited participants, screen sharing, and recording."
+    },
+    "JELLYFIN": {
+      "cats": "Media, Streaming, Plex Alt",
+      "desc": "Open-source media server organizing and streaming movies, series, and music. Plex alternative."
+    },
+    "JOPLIN": {
+      "cats": "Notes, Sync, Evernote Alt",
+      "desc": "Joplin sync server for end-to-end encrypted Markdown notes, notebooks, and tags."
+    },
+    "KEYCLOAK": {
+      "cats": "IAM, SSO, Authentication",
+      "desc": "Identity and Access Management (IAM) supporting SSO, OAuth2, OIDC, LDAP, and identity federation."
+    },
+    "KRAYIN CRM": {
+      "cats": "CRM, Sales, Sales Management",
+      "desc": "Laravel-based open-source CRM featuring sales pipelines, leads, deals, and reporting."
+    },
+    "KARAKEEP": {
+      "cats": "Bookmarks, AI, Read-it-later",
+      "desc": "AI-powered bookmark manager with automatic tagging, full-text search, and page archiving."
+    },
+    "LANGFLOW": {
+      "cats": "AI, LangChain, Low-Code",
+      "desc": "Visual drag-and-drop interface to design and ship LangChain AI applications."
+    },
+    "LANGFUSE + MINIO + CLICKHOUSE*": {
+      "cats": "AI, Observability, Analytics",
+      "desc": "Homologated AI observability stack combining Langfuse 4, ClickHouse 25.12, MinIO, dedicated Redis, OTLP tracing, and private S3 storage."
+    },
+    "LIBRECHAT": {
+      "cats": "AI, Chat, Multi-Model",
+      "desc": "Multi-model AI chat workspace supporting OpenAI, Anthropic, Google, and local LLMs."
+    },
+    "LINKWARDEN": {
+      "cats": "Productivity, Bookmarks, Archival, Collaboration",
+      "desc": "Collaborative bookmark manager preserving pages as screenshots, PDFs, and HTML in an isolated domain."
+    },
+    "LISTMONK": {
+      "cats": "Newsletter, Mailing, Email Marketing",
+      "desc": "Self-hosted newsletter and mailing-list manager with template editor, segments, campaigns, and analytics."
+    },
+    "LITELLM": {
+      "cats": "AI, Proxy, Gateway",
+      "desc": "Unified gateway proxy for 100+ LLMs providing a single OpenAI-compatible API endpoint."
+    },
+    "LOBECHAT": {
+      "cats": "AI, Chat, Multi-Model",
+      "desc": "Open-source AI chat framework with plugin support across OpenAI, Anthropic, Google, and local models."
+    },
+    "LOCALAI": {
+      "cats": "AI, LLM, Local, Inference",
+      "desc": "Local OpenAI-compatible AI server to run open-source LLMs privately on your own hardware."
+    },
+    "MATTERMOST": {
+      "cats": "Communication, Chat, Team",
+      "desc": "Open-source team messaging platform, Slack alternative with channels, threads, and integrations."
+    },
+    "MATOMO": {
+      "cats": "Analytics, Metrics, Web",
+      "desc": "Privacy-first open-source web analytics platform, alternative to Google Analytics."
+    },
+    "MAYBE": {
+      "cats": "Finance, Budgeting, Personal",
+      "desc": "Open-source personal finance tracker covering accounts, transactions, investments, and budgets."
+    },
+    "MEILISEARCH": {
+      "cats": "Search Engine, Search, Full-Text",
+      "desc": "Ultra-fast full-text search engine featuring typo tolerance, facets, and filtering."
+    },
+    "MILVUS + ATTU*": {
+      "cats": "Vector DB, AI, Web UI",
+      "desc": "Production vector database paired with Attu Web UI for similarity search, hybrid indexing, and large-scale RAG."
+    },
+    "MEMOS": {
+      "cats": "Notes, Microblog, Quick Capture",
+      "desc": "Lightweight microblog-style note taking with Markdown, tags, timeline, and API."
+    },
+    "MAUTIC 4 PADRÃO": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Open-source marketing automation platform for email campaigns, landing pages, and lead scoring (Mautic 4)."
+    },
+    "MAUTIC 6 PADRÃO": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Open-source marketing automation platform for email campaigns, landing pages, and lead scoring (Mautic 6)."
+    },
+    "MAUTIC 7 PADRÃO": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Open-source marketing automation platform for email campaigns, landing pages, and lead scoring (Mautic 7)."
+    },
+    "MAUTIC 4 WHATSAPP MKT": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Mautic 4 integrated with WhatsApp Marketing automation for multi-channel campaigns and lead nurturing."
+    },
+    "MAUTIC 6 WHATSAPP MKT": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Mautic 6 integrated with WhatsApp Marketing automation for multi-channel campaigns and lead nurturing."
+    },
+    "MAUTIC 7 WHATSAPP MKT": {
+      "cats": "Automation, Marketing, CRM",
+      "desc": "Mautic 7 integrated with WhatsApp Marketing automation for multi-channel campaigns and lead nurturing."
+    },
+    "MEMGRAPH": {
+      "cats": "Database, Graphs, AI",
+      "desc": "High-performance Cypher-compatible graph database tailored for real-time Graph RAG and AI."
+    },
+    "METABASE": {
+      "cats": "BI, Dashboards, Data Analytics",
+      "desc": "Business Intelligence tool to build dashboards and visual reports directly from any database."
+    },
+    "MINIO": {
+      "cats": "Storage, Object Storage, S3",
+      "desc": "High-performance S3-compatible object storage, open-source alternative to AWS S3."
+    },
+    "MONGODB": {
+      "cats": "Database, NoSQL, Documents",
+      "desc": "Flexible, scalable document-oriented NoSQL database built for modern applications."
+    },
+    "MYSQL": {
+      "cats": "Database, SQL, Relational",
+      "desc": "The world's most widely adopted relational SQL database, robust and battle-tested."
+    },
+    "N8N V2 - FILA (QUEUE)": {
+      "cats": "Automation, Workflows, Integration",
+      "desc": "Visual workflow automation tool in Queue Mode with Redis and workers to connect APIs and orchestrate complex tasks."
+    },
+    "N8N V3 - FILA (QUEUE)": {
+      "cats": "Automation, Workflows, Integration",
+      "desc": "n8n v3.4.1 visual workflow automation in Queue Mode featuring Redis, Workers, MCP, and isolated Task Runners."
+    },
+    "N8N TEMPLATES FREE - + DE 2000 WORKFLOWS": {
+      "cats": "Automation, Workflows, Integration",
+      "desc": "n8n automation environment bundled with 2,000+ ready-to-import workflow templates."
+    },
+    "NEO4J": {
+      "cats": "Database, Graphs, AI",
+      "desc": "Market-leading graph database with Cypher query language, APOC, and Graph Data Science."
+    },
+    "NETDADA": {
+      "cats": "Monitoring, Observability, Docker, Server",
+      "desc": "Real-time server and Docker container monitoring covering CPU, RAM, disks, processes, alerts, and protected UI."
+    },
+    "NGINXPROXYMANAGER": {
+      "cats": "Reverse Proxy, SSL, Let's Encrypt",
+      "desc": "Visual reverse proxy manager with automated Let's Encrypt SSL certificates and wildcard routing."
+    },
+    "NEXTCLOUD": {
+      "cats": "Storage, Collaboration, Files",
+      "desc": "Complete self-hosted file storage and collaboration suite with Drive, calendar, contacts, and chat."
+    },
+    "NOCODB": {
+      "cats": "Database, Spreadsheets, No-Code",
+      "desc": "Turns any SQL database into a smart spreadsheet. Open-source Airtable alternative."
+    },
+    "NOCOBASE": {
+      "cats": "No-Code, Platform, Workflows",
+      "desc": "Extensible no-code platform for building business apps, workflows, permissions, and APIs."
+    },
+    "NTFY": {
+      "cats": "Notifications, Push, Alerts",
+      "desc": "Simple HTTP-based push notification service to deliver alerts to mobile phones and desktops."
+    },
+    "ODOO": {
+      "cats": "ERP, CRM, Business Management",
+      "desc": "Complete business app suite combining CRM, ERP, e-commerce, accounting, HR, and manufacturing."
+    },
+    "OLLAMA + OPENWEBUI*": {
+      "cats": "AI, LLM, Local, Privacy",
+      "desc": "Local private AI combo pairing Ollama model runner with Open WebUI chat interface."
+    },
+    "OPEN WEBUI": {
+      "cats": "AI, Interface, LLM",
+      "desc": "User-friendly, extensible web interface for Ollama, OpenAI, RAG, knowledge bases, and multi-user chat."
+    },
+    "OPENCLAW": {
+      "cats": "AI, Agents, Automation",
+      "desc": "Framework for building autonomous AI agents with tools and long-term memory."
+    },
+    "OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG*": {
+      "cats": "AI, Agents, Graph RAG, Search",
+      "desc": "Advanced AI agent combo pairing OpenClaw, Qdrant vector DB, Neo4j graph DB, Cognee memory, and SearXNG web search."
+    },
+    "OPENFANG": {
+      "cats": "AI, Agents, Automation",
+      "desc": "Platform to build and manage AI agents capable of real-world tool execution."
+    },
+    "OPENOBSERVE": {
+      "cats": "Observability, Logs, Metrics, Traces",
+      "desc": "Unified open-source observability platform to ingest, search, and visualize logs, metrics, and traces."
+    },
+    "OPEN PROJECT": {
+      "cats": "Project Management, Agile, Scrum",
+      "desc": "Professional project management suite featuring Scrum, Kanban, Gantt charts, time tracking, and reports."
+    },
+    "OUTLINE": {
+      "cats": "Wiki, Knowledge Base, Documentation",
+      "desc": "Modern team wiki and knowledge base alternative to Notion with Markdown and real-time collaboration."
+    },
+    "PAPERCLIP": {
+      "cats": "Management, Documents, Collaboration",
+      "desc": "Collaborative management tool for organizing documents and business processes."
+    },
+    "PAPERLESS": {
+      "cats": "Documents, OCR, Archiving",
+      "desc": "Document management system turning scanned files into searchable archives using automatic OCR."
+    },
+    "PENPOT": {
+      "cats": "Design, Prototyping, UI/UX",
+      "desc": "Open-source UI/UX design and prototyping platform, Figma alternative with real-time collaboration."
+    },
+    "PI-HOLE": {
+      "cats": "DNS, Privacy, Ad Blocker",
+      "desc": "Network-level DNS ad and tracker blocker with customizable blocklists and privacy analytics."
+    },
+    "POCKET ID": {
+      "cats": "Security, Identity, OIDC, Passkeys",
+      "desc": "Self-hosted OIDC identity provider with passwordless login via passkeys, biometrics, device PIN, or security keys."
+    },
+    "POCKETBASE": {
+      "cats": "Backend, API, SQLite",
+      "desc": "Single-binary backend featuring REST API, auth, real-time subscriptions, and admin UI."
+    },
+    "PGADMIN4": {
+      "cats": "Database, Administration, PostgreSQL",
+      "desc": "Web administration interface for PostgreSQL with query editor, monitoring, and backup tools."
+    },
+    "PHOTOPRISM": {
+      "cats": "Photos, AI, Google Photos Alt",
+      "desc": "AI-powered photo management with face recognition, auto-labeling, and content search."
+    },
+    "PHPMYADMIN": {
+      "cats": "Database, Administration, MySQL",
+      "desc": "Classic web UI to manage MySQL/MariaDB databases, tables, and SQL imports."
+    },
+    "PLANE": {
+      "cats": "Project Management, Kanban, Scrum, Jira/Linear",
+      "desc": "Open-source Jira and Linear alternative with issues, sprints, cycles, wikis, analytics, and integrated AI over PostgreSQL, Redis, RabbitMQ, and MinIO."
+    },
+    "PLANKA": {
+      "cats": "Project Management, Kanban, Tasks",
+      "desc": "Open-source real-time kanban board for team project tracking, alternative to Trello and Asana."
+    },
+    "QDRANT": {
+      "cats": "AI, Vectors, RAG",
+      "desc": "High-performance vector search database for AI/ML semantic retrieval, RAG, and recommendations."
+    },
+    "RABBITMQ": {
+      "cats": "Messaging, Queues, Events",
+      "desc": "Open-source message broker providing reliable queues, event streaming, and pub/sub routing."
+    },
+    "REACTIVE RESUME": {
+      "cats": "Resume, Resume Builder, Career",
+      "desc": "Open-source resume builder with professional templates, PDF export, and AI writing assistance."
+    },
+    "REDIS": {
+      "cats": "Cache, Queues, Key-Value Store",
+      "desc": "Ultra-fast in-memory database powering caching, queues, pub/sub messaging, and data structures."
+    },
+    "REDIS COMMANDER": {
+      "cats": "Redis, Administration, Interface",
+      "desc": "Web UI for inspecting Redis keys, executing commands, and monitoring instances."
+    },
+    "REDISINSIGHT": {
+      "cats": "Redis, Administration, Monitoring",
+      "desc": "Official Redis UI tool to inspect, profile, and monitor Redis instances."
+    },
+    "ROCKET.CHAT": {
+      "cats": "Chat, Communication, Collaboration",
+      "desc": "Open-source team communication platform with channels, direct messaging, video calls, and integrations."
+    },
+    "NAVIDROME": {
+      "cats": "Music, Audio, Streaming, Subsonic",
+      "desc": "Lightweight personal music streaming server compatible with Subsonic mobile and desktop clients."
+    },
+    "SEARXNG": {
+      "cats": "Search, Privacy, Metasearch",
+      "desc": "Privacy-respecting open-source metasearch engine aggregating results without tracking users."
+    },
+    "SYNCTHING": {
+      "cats": "Sync, Files, P2P, Backup",
+      "desc": "Continuous peer-to-peer file synchronization across devices with TLS encryption and zero central servers."
+    },
+    "SHLINK": {
+      "cats": "URL Shortener, Links, Marketing",
+      "desc": "Self-hosted URL shortener with click tracking, analytics, and custom domains."
+    },
+    "SIYUAN": {
+      "cats": "PKM, Notes, Knowledge Base",
+      "desc": "Offline-first personal knowledge base featuring block-based Markdown editing and graph view."
+    },
+    "STIRLING PDF": {
+      "cats": "PDF, Documents, Conversion",
+      "desc": "All-in-one web tool for PDFs: merge, split, convert, compress, OCR, and digital signing."
+    },
+    "TOOLJET": {
+      "cats": "App Builder, Low-Code, Dashboard",
+      "desc": "Low-code platform for building internal apps and dashboards across 50+ data sources."
+    },
+    "SUPERSET": {
+      "cats": "Dashboards, Analytics, BI",
+      "desc": "Open-source business intelligence and dashboard platform with interactive charts and SQL Lab."
+    },
+    "TRILIUMNEXT": {
+      "cats": "Notes, Knowledge Base, Personal",
+      "desc": "Self-hosted hierarchical personal knowledge base with scripting and relationship graphs."
+    },
+    "TWENTY CRM": {
+      "cats": "CRM, Sales, Sales Management",
+      "desc": "Modern open-source CRM featuring pipelines, contacts, deals, and email tracking."
+    },
+    "TYPEBOT": {
+      "cats": "Chatbot, Forms, Conversations",
+      "desc": "Visual chatbot and conversational form builder, open-source alternative to Typeform."
+    },
+    "UMAMI": {
+      "cats": "Analytics, Web, Privacy",
+      "desc": "Fast, lightweight, privacy-focused open-source web analytics alternative to Google Analytics."
+    },
+    "TYPEBOT + MINIO*": {
+      "cats": "Chatbot, Forms, Storage",
+      "desc": "Typebot combo paired with MinIO S3 storage to persist user file uploads from conversational flows."
+    },
+    "UPTIMEKUMA": {
+      "cats": "Monitoring, Uptime, Alerts",
+      "desc": "Sleek, easy-to-use self-hosted uptime monitor with notifications across websites and services."
+    },
+    "WAHA API": {
+      "cats": "WhatsApp, API, Messaging",
+      "desc": "Full-featured WhatsApp HTTP API with dashboard, Swagger docs, GOWS engine, and multi-session support."
+    },
+    "VAULTWARDEN": {
+      "cats": "Passwords, Security, Credential Management",
+      "desc": "Lightweight Bitwarden-compatible password vault server working with all official Bitwarden clients."
+    },
+    "VIKUNJA": {
+      "cats": "To-Do, Kanban, Task Management",
+      "desc": "Self-hosted to-do list and kanban planner with projects, labels, and team collaboration."
+    },
+    "VLLM": {
+      "cats": "AI, LLM, Inference, GPU/CPU",
+      "desc": "High-throughput LLM inference server with OpenAI-compatible API optimized for Llama, Mistral, and Qwen."
+    },
+    "WEAVIATE": {
+      "cats": "Vector DB, AI, RAG",
+      "desc": "Open-source vector database built for AI/RAG semantic search, classification, and clustering."
+    },
+    "WINDMILL": {
+      "cats": "Developer, Scripts, Workflows",
+      "desc": "Developer platform turning scripts into workflows and internal apps, Airflow alternative."
+    },
+    "WOOFED CRM": {
+      "cats": "CRM, WhatsApp, Sales",
+      "desc": "Open-source CRM with native WhatsApp integration for sales pipelines and customer support."
+    },
+    "WORDPRESS": {
+      "cats": "CMS, Blog, E-commerce",
+      "desc": "World's most popular CMS for building websites, blogs, and WooCommerce stores."
+    },
+    "WIKI.JS": {
+      "cats": "Wiki, Documentation, Collaboration",
+      "desc": "Modern, extensible wiki platform with Markdown editor, LDAP auth, Git sync, and multi-language support."
+    },
+    "WUZAP": {
+      "cats": "WhatsApp, API, Messaging",
+      "desc": "Lightweight WhatsApp API engineered for simplicity and session stability."
+    },
+    "WEKAN": {
+      "cats": "Project Management, Kanban, Tasks",
+      "desc": "Open-source kanban project board powered by MongoDB, self-hosted Trello alternative."
+    },
+    "STRAPI": {
+      "cats": "Headless CMS, API, Content",
+      "desc": "Open-source headless CMS for rapidly creating REST and GraphQL APIs with an admin dashboard."
+    },
+    "IT-TOOLS": {
+      "cats": "Development, Utilities, Converters, Productivity",
+      "desc": "Handy web collection of developer and IT utilities: converters, generators, networking, crypto, and formatting tools."
+    },
+    "GLANCE": {
+      "cats": "Dashboard, Productivity, Monitoring, Feeds",
+      "desc": "Highly customizable self-hosted dashboard combining search, bookmarks, feeds, news, releases, and service monitoring."
+    },
+    "HOMEPAGE": {
+      "cats": "Dashboard, Services, Docker, Productivity",
+      "desc": "Self-hosted service dashboard organizing apps, bookmarks, and widgets with safe read-only Swarm discovery."
+    },
+    "HOPPSCOTCH": {
+      "cats": "Development, APIs, Testing, Collaboration",
+      "desc": "Open-source API ecosystem for testing and documenting REST, GraphQL, and WebSocket APIs with shared workspaces."
+    },
+    "SETUP MNO CONTROL CENTER": {
+      "cats": "DevOps, Deploy, Monitoring, Administration",
+      "desc": "Official Setup MNO web console featuring Docker Swarm inventory, server metrics, catalog, AI diagnostics, and authenticated installer access."
+    }
+  }
+}
