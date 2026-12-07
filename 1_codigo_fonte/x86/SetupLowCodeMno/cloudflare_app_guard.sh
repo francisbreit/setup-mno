@@ -135,21 +135,36 @@ setupmno_guard_route() {
     dns_target=$(jq -r '.result[0].content // "desconhecido"' <<< "$dns_resp" 2>/dev/null)
 
     # Preparação para Whiptail com suporte a TTY
+    local title_txt prompt_txt opt_back opt_over opt_cancel cli_prompt
+    if declare -F setupmno_t >/dev/null 2>&1; then
+        title_txt=$(setupmno_t guard.title)
+        prompt_txt=$(setupmno_t guard.menu_prompt "$hostname" "$dns_type" "$dns_target")
+        opt_back=$(setupmno_t guard.opt_back)
+        opt_over=$(setupmno_t guard.opt_overwrite)
+        opt_cancel=$(setupmno_t guard.opt_cancel)
+        cli_prompt=$(setupmno_t guard.cli_prompt)
+    else
+        title_txt="HOSTNAME JÁ UTILIZADO"
+        prompt_txt="O hostname ${hostname} já está em uso na sua conta Cloudflare!\n\n• Registro DNS atual: ${dns_type} -> ${dns_target}\n\nEscolha como continuar:"
+        opt_back="Digitar outro subdomínio — RECOMENDADO"
+        opt_over="Transferir esta rota para esta aplicação"
+        opt_cancel="Encerrar a instalação sem fazer alterações"
+        cli_prompt="Deseja sobrescrever? (s/N/voltar): "
+    fi
     if command -v whiptail >/dev/null 2>&1; then
-        choice=$(whiptail --title "HOSTNAME JÁ UTILIZADO" --default-item "VOLTAR" --menu \
-            "O hostname ${hostname} já está em uso na sua conta Cloudflare!\n\n• Registro DNS atual: ${dns_type} -> ${dns_target}\n\nEscolha como continuar:" \
+        choice=$(whiptail --title "$title_txt" --default-item "VOLTAR" --menu \
+            "$prompt_txt" \
             18 80 3 \
-            "VOLTAR" "Digitar outro subdomínio — RECOMENDADO" \
-            "SOBRESCREVER" "Transferir esta rota para esta aplicação" \
-            "CANCELAR" "Encerrar a instalação sem fazer alterações" \
+            "VOLTAR" "$opt_back" \
+            "SOBRESCREVER" "$opt_over" \
+            "CANCELAR" "$opt_cancel" \
             3>&1 1>&2 2>&3) || return 130
     else
-        echo "O hostname ${hostname} já está em uso na sua conta Cloudflare!"
-        echo "Registro DNS atual: ${dns_type} -> ${dns_target}"
-        read -r -p "Deseja sobrescrever? (s/N/voltar): " ans
+        printf '%b\n' "$prompt_txt"
+        read -r -p "$cli_prompt" ans
         case "$ans" in
-            [sS]*) choice="SOBRESCREVER" ;;
-            [vV]*) choice="VOLTAR" ;;
+            [sSyY]*) choice="SOBRESCREVER" ;;
+            [vVbB]*) choice="VOLTAR" ;;
             *) choice="CANCELAR" ;;
         esac
     fi

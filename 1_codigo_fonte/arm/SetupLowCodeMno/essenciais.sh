@@ -31,6 +31,11 @@ amarelo="\e[33m"   # Amarelo
 branco="\e[97m"    # Branco
 reset="\e[0m"      # Reseta
 
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+
 #
 # FIM DE LOADING
 #
@@ -49,7 +54,7 @@ reset="\e[0m"      # Reseta
 
 function msg() {
 		msg=$1
-		whiptail --title "HABILITAR EDIÇÃO DOS ESSENCIAIS NO PORTAINER" --msgbox "$msg" --fb 10 70;
+		whiptail --title "$(setupmno_t ess.title)" --msgbox "$msg" --fb 10 70;
 	}
 
 while true; do
@@ -63,9 +68,9 @@ while true; do
 } || true
 
 CHOICE=$(
-whiptail --title "HABILITAR EDIÇÃO DOS ESSENCIAIS NO PORTAINER" --menu "Aperte ENTER para iniciar o setup para que as ferramentas essenciais (Postgres, Redis e Pgbouncer) tenham os stacks editáveis no Portainer ou selecione SAIR (Utilize setas e Enter)" 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(setupmno_t ess.title)" --menu "$(setupmno_t ess.menu_prompt)" 20 70 2 \
+	"1)" "$(setupmno_t common.continue)"   \
+	"2)" "$(setupmno_t common.exit)"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -559,7 +564,7 @@ get_swarm_id || exit 1
 create_stack || exit 1
 # echo "[SUCESSO] Processo concluído."
 
- echo -e "XXX\n100\nPROCESSO CONCLUÍDO \nXXX"
+ echo -e "XXX\n100\n$(setupmno_t ess.done) \nXXX"
 
  sleep 5
 {
@@ -568,7 +573,7 @@ create_stack || exit 1
   sleep 0.01                     # Pausa microscópica para sincronia
   clear                          # Limpeza final antes do whiptail
 } || true
-}|whiptail --title "AJUSTE DE ESSENCIAIS EDITÁVEIS NO PORTAINER" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(setupmno_t ess.gauge_title)" --gauge "$(setupmno_t ess.gauge_wait)" 6 60 0
 
 
 exit 0

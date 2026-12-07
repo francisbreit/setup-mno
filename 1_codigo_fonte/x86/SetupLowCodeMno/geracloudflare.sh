@@ -31,6 +31,11 @@ amarelo="\e[33m"   # Amarelo
 branco="\e[97m"    # Branco
 reset="\e[0m"      # Reseta
 
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+
 #
 # FIM DE LOADING
 #
@@ -48,14 +53,14 @@ reset="\e[0m"      # Reseta
 
 function msg() {
     msg=$1
-    whiptail --title "GERADOR DE REGISTROS DE DNS (CLOUDFLARE)" --msgbox "$msg" --fb 10 70
+    whiptail --title "$(setupmno_t gcdns.title)" --msgbox "$msg" --fb 10 70
 }
 
 while true; do
 CHOICE=$(
-whiptail --title "GERADOR DE REGISTROS DE DNS (CLOUDFLARE)" --menu "Aperte ENTER para iniciar o Gerador automático ou manual de registros de Dns (compatível com Cloudflare) ou selecione SAIR (Utilize setas e Enter)\nINSTRUÇÕES\nO Setup MNO precisa que sejam apontados todos os registros de DNS.\nSe você usa Cloudflare, use esse gerador para criar todos os apontamentos de Dns de suas aplicações, para este servidor.\nBasta informar os subdominios.\nObservação: Para o modo gerador automático de registros, você precisa ter uma conta ativa na Cloudflare com seu dominio e um token de API com permissões para modificar DNS." 20 70 2 \
-	"1)" "CONTINUAR"   \
-	"2)" "SAIR"  3>&2 2>&1 1>&3	
+whiptail --title "$(setupmno_t gcdns.title)" --menu "$(setupmno_t gcdns.menu_prompt)" 20 70 2 \
+	"1)" "$(setupmno_t common.continue)"   \
+	"2)" "$(setupmno_t common.exit)"  3>&2 2>&1 1>&3	
 )
 
 case $CHOICE in
@@ -100,7 +105,7 @@ actcheckbox=white,blue
 
 function msg() {
     msg=$1
-    whiptail --title "CONFIGURAÇÃO DNS" --msgbox "$msg" --fb 10 70
+    whiptail --title "$(setupmno_t gcdns.cfg_title)" --msgbox "$msg" --fb 10 70
 }
 
 #########################################################
@@ -109,7 +114,7 @@ function msg() {
 #
 ip_servidor=$(hostname -I | awk '{print $1}')
 if [[ -z $ip_servidor ]]; then
-    msg "Não foi possível capturar automaticamente o IP do servidor. Verifique a configuração da rede."
+    msg "$(setupmno_t gcdns.ip_fail)"
     exit 1
 fi
 
@@ -121,10 +126,9 @@ fi
 dominio_principal=""
 
       while true ; do
-		dominio_principal=$(whiptail --title "DOMÍNIO PRINCIPAL" --inputbox "Digite o domínio principal (sem https:// ou www . Exemplo: seudominio.com.br):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		dominio_principal=$(whiptail --title "$(setupmno_t gcdns.domain_title)" --inputbox "$(setupmno_t gcdns.domain_prompt)" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
-		#	if [[ -z $usuariomq ]] ; then msg "Digite o usuário do Rabbitmq para poder continuar" ; continue ; else break; fi
-		if [[ (-z $dominio_principal) || (${#dominio_principal} -gt 100) || ($dominio_principal =~ https://|www) ]] ; then msg "Digite o dominio principal, sem caracteres especiais, sem https:// ou www e com até 100 digitos para poder continuar" ; continue ; else break; fi
+		if [[ (-z $dominio_principal) || (${#dominio_principal} -gt 100) || ($dominio_principal =~ https://|www) ]] ; then msg "$(setupmno_t gcdns.domain_invalid)" ; continue ; else break; fi
     else
 			echo $dominio_principal ; echo "saindo..."  &  exit 0 ;
 		fi
@@ -133,7 +137,7 @@ dominio_principal=""
 nome_do_servidor=""
 
       while true ; do
-		nome_do_servidor=$(whiptail --title "NOME DO SERVIDOR" --inputbox "Digite o nome do servidor c/ letras minúsculas, sem acento e sem o dominio (exemplo: manager1, server02, etc):" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
+		nome_do_servidor=$(whiptail --title "$(setupmno_t gcdns.server_title)" --inputbox "$(setupmno_t gcdns.server_prompt)" --fb 12 60 3>&1 1>&2 2>&3) ; saida=$?
 		if [[ $saida -eq '0' ]] ; then
 		#	if [[ -z $usuariomq ]] ; then msg "Digite o usuário do Rabbitmq para poder continuar" ; continue ; else break; fi
 		if [[ (-z $nome_do_servidor) || ("$nome_do_servidor" =~ [^a-zA-Z0-9]) || (${#nome_do_servidor} -gt 50) ]] ; then msg "Digite o nome do servidor, sem caracteres especiais e até 50 digitos para poder continuar" ; continue ; else break; fi
@@ -149,7 +153,7 @@ nome_do_servidor=""
 
 subdominios=()
 while true; do
-    subdominio=$(whiptail --title "SUBDOMÍNIOS" --inputbox "Digite o subdomínio do seu aplicativo (sem https:// ou www). Apenas letras minúsculas, sem acentos e sem o dominio Exemplo: atendimento, n8n, typebot, etc):" --fb 12 70 3>&1 1>&2 2>&3)
+    subdominio=$(whiptail --title "$(setupmno_t gcdns.sub_title)" --inputbox "$(setupmno_t gcdns.sub_prompt)" --fb 12 70 3>&1 1>&2 2>&3)
     
     if [[ $subdominio =~ https://|www ]]; then
         msg "O subdomínio não pode conter 'https://' ou 'www'."
@@ -160,7 +164,7 @@ while true; do
         subdominios+=("$subdominio")
     fi
 
-    if ! whiptail --title "ADICIONAR MAIS SUBDOMÍNIOS? (Use as Teclas TAB e ENTER)" --yesno "Deseja adicionar outro subdomínio?" --fb 10 70; then
+    if ! whiptail --title "$(setupmno_t gcdns.more_title)" --yesno "$(setupmno_t gcdns.more_prompt)" --fb 10 70; then
         break
     fi
 done
@@ -170,7 +174,7 @@ done
 # SELEÇÃO DO MÉTODO DE CONFIGURAÇÃO DO DNS
 #
 
-metodo_dns=$(whiptail --title "MÉTODO DE CONFIGURAÇÃO DNS" --menu "Escolha como deseja configurar os registros DNS:" 20 70 3 \
+metodo_dns=$(whiptail --title "$(setupmno_t gcdns.method_title)" --menu "$(setupmno_t gcdns.method_prompt)" 20 70 3 \
     "1)" "Configuração Manual (Gerar arquivo para importação)" \
     "2)" "Configuração Automática (Via API Cloudflare)" \
     "3)" "Sair" 3>&2 2>&1 1>&3)
@@ -203,10 +207,10 @@ case $metodo_dns in
         # PERGUNTA SE O USUÁRIO DESEJA ENVIAR O ARQUIVO POR E-MAIL
         #
 
-        if whiptail --title "ENVIAR ARQUIVO POR E-MAIL?" --yesno "Deseja enviar o arquivo DNS gerado para seu e-mail (recomendado)?" --fb 10 70; then
+        if whiptail --title "$(setupmno_t gcdns.mail_title)" --yesno "$(setupmno_t gcdns.mail_prompt)" --fb 10 70; then
             email=""
             while [[ -z $email ]]; do
-                email=$(whiptail --title "DIGITE O E-MAIL" --inputbox "Digite o endereço de e-mail para envio do arquivo DNS:" --fb 10 70 3>&1 1>&2 2>&3)
+                email=$(whiptail --title "$(setupmno_t gcdns.mail_input_title)" --inputbox "$(setupmno_t gcdns.mail_input_prompt)" --fb 10 70 3>&1 1>&2 2>&3)
                 if ! [[ $email =~ ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$ ]]; then
                     msg "E-mail inválido. Por favor, insira um e-mail válido."
                     email=""
@@ -241,7 +245,7 @@ case $metodo_dns in
         # Solicitar token da Cloudflare
         cf_token=""
         while [[ -z $cf_token ]]; do
-            cf_token=$(whiptail --title "TOKEN DA CLOUDFLARE" --inputbox "Digite o token da API Cloudflare (com permissões DNS Edit):" --fb 10 70 3>&1 1>&2 2>&3)
+            cf_token=$(whiptail --title "$(setupmno_t gcdns.token_title)" --inputbox "$(setupmno_t gcdns.token_prompt)" --fb 10 70 3>&1 1>&2 2>&3)
             if [[ -z $cf_token ]]; then
                 msg "O token não pode estar vazio."
             fi
@@ -374,7 +378,7 @@ case $metodo_dns in
             echo -e "XXX\n100\nConfiguração concluída!\nXXX"
             sleep 2
 
-        } | whiptail --title "PROGRESSO DA CONFIGURAÇÃO DNS" --gauge "Aguarde a configuração dos registros DNS" 8 60 0
+        } | whiptail --title "$(setupmno_t gcdns.gauge_title)" --gauge "$(setupmno_t gcdns.gauge_wait)" 8 60 0
 
         # Montar mensagem de resultado
         mensagem_resultado="Processamento concluído!\n\n"
@@ -410,7 +414,7 @@ case $metodo_dns in
             mensagem_resultado+="\n⚠️ Alguns registros podem não ter sido criados."
         fi
 
-        whiptail --title "RESULTADO DA CONFIGURAÇÃO DNS" --msgbox "$mensagem_resultado" 20 78
+        whiptail --title "$(setupmno_t gcdns.result_title)" --msgbox "$mensagem_resultado" 20 78
         ;;
 
     	"3)") 

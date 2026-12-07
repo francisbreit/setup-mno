@@ -19,6 +19,407 @@ reset="\e[0m"
 INSTALL_TYPE_FILE="/root/.cloudflared_config/installation_type"
 TARGET_DIR="/root/SetupLowCodeMno"
 SETUP_MNO_TMUX_SESSION_PREFIX="setup-mno"
+SETUPMNO_LANG_FILE="${SETUPMNO_LANG_FILE:-/root/.setupmno_config/language}"
+SETUPMNO_LANG="${SETUPMNO_LANG:-}"
+
+# ------------------------------------------------------------------------------
+# 0. MOTOR MULTILÍNGUE DE BOOTSTRAP (PT-BR / EN / ES)
+# ------------------------------------------------------------------------------
+
+setupmno_bs_normalize_lang() {
+    local raw="${1:-}"
+    raw=$(printf '%s' "$raw" | tr -d '\r\n[:space:]')
+    case "${raw,,}" in
+        pt|pt-br|pt_br|portugues|portuguese|1) printf 'pt-BR\n' ;;
+        en|en-us|en_us|en-gb|english|ingles|inglês|2) printf 'en\n' ;;
+        es|es-es|es_es|es-419|es-mx|es-ar|espanol|español|spanish|3) printf 'es\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+setupmno_bs_save_lang() {
+    local lang="$1" dir tmp_file
+    lang=$(setupmno_bs_normalize_lang "$lang") || return 1
+    dir=$(dirname "$SETUPMNO_LANG_FILE")
+    [ ! -L "$dir" ] || return 1
+    mkdir -p "$dir" || return 1
+    chmod 0755 "$dir" 2>/dev/null || true
+    [ ! -L "$SETUPMNO_LANG_FILE" ] || return 1
+    [ ! -e "$SETUPMNO_LANG_FILE" ] || [ -f "$SETUPMNO_LANG_FILE" ] || return 1
+    tmp_file=$(mktemp "$dir/language.tmp.XXXXXX") || return 1
+    chmod 0644 "$tmp_file" || { rm -f "$tmp_file"; return 1; }
+    printf '%s\n' "$lang" >"$tmp_file" || { rm -f "$tmp_file"; return 1; }
+    mv -f "$tmp_file" "$SETUPMNO_LANG_FILE" || { rm -f "$tmp_file"; return 1; }
+    SETUPMNO_LANG="$lang"
+    export SETUPMNO_LANG
+}
+
+setupmno_bs_init_language() {
+    local saved="" normalized="" choice=""
+    if [ -n "$SETUPMNO_LANG" ] && normalized=$(setupmno_bs_normalize_lang "$SETUPMNO_LANG"); then
+        SETUPMNO_LANG="$normalized"
+        export SETUPMNO_LANG
+        if [ ! -e "$SETUPMNO_LANG_FILE" ] && [ ! -L "$SETUPMNO_LANG_FILE" ]; then
+            setupmno_bs_save_lang "$SETUPMNO_LANG" 2>/dev/null || true
+        fi
+        return 0
+    fi
+
+    if [ -f "$SETUPMNO_LANG_FILE" ] && [ ! -L "$SETUPMNO_LANG_FILE" ]; then
+        local fsize
+        fsize=$(stat -c '%s' "$SETUPMNO_LANG_FILE" 2>/dev/null || printf '999')
+        if [ "$fsize" -gt 0 ] && [ "$fsize" -le 64 ]; then
+            saved=$(head -n 1 "$SETUPMNO_LANG_FILE" 2>/dev/null || true)
+            if normalized=$(setupmno_bs_normalize_lang "$saved"); then
+                SETUPMNO_LANG="$normalized"
+                export SETUPMNO_LANG
+                return 0
+            fi
+        fi
+    fi
+
+    if [ "${SETUPMNO_NONINTERACTIVE_BOOTSTRAP:-0}" != "1" ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
+        if command -v whiptail >/dev/null 2>&1; then
+            choice=$(whiptail --title "SETUP MNO — Idioma / Language / Idioma" --menu \
+                $'Selecione o idioma padrão:\nSelect your default language:\nSeleccione su idioma predeterminado:' \
+                16 72 3 \
+                "pt-BR" "Português (Brasil)" \
+                "en" "English" \
+                "es" "Español" \
+                3>&1 1>&2 2>&3 </dev/tty) || choice="pt-BR"
+        else
+            clear >/dev/tty 2>/dev/null || true
+            {
+                echo "================================================================"
+                echo "  SETUP MNO — Idioma / Language / Idioma"
+                echo "================================================================"
+                echo "  Selecione o idioma / Select language / Seleccione el idioma:"
+                echo ""
+                echo "  [1] Português (Brasil)  [Enter = Padrão / Default]"
+                echo "  [2] English"
+                echo "  [3] Español"
+                echo "================================================================"
+            } >/dev/tty
+            while true; do
+                printf '  Opcao / Option / Opcion [1-3] (default 1): ' >/dev/tty
+                IFS= read -r choice </dev/tty || { choice="1"; break; }
+                choice=$(printf '%s' "$choice" | tr -d '\r\n[:space:]')
+                [ -n "$choice" ] || choice="1"
+                if normalized=$(setupmno_bs_normalize_lang "$choice"); then
+                    choice="$normalized"
+                    break
+                fi
+                printf '  Opcao invalida / Invalid option / Opcion invalida. Use 1, 2 ou 3.\n' >/dev/tty
+            done
+        fi
+        normalized=$(setupmno_bs_normalize_lang "$choice" 2>/dev/null || printf 'pt-BR')
+        setupmno_bs_save_lang "$normalized" 2>/dev/null || {
+            SETUPMNO_LANG="$normalized"
+            export SETUPMNO_LANG
+        }
+    else
+        SETUPMNO_LANG="pt-BR"
+        export SETUPMNO_LANG
+    fi
+}
+
+setupmno_bs_t() {
+    local key="$1" lang="${SETUPMNO_LANG:-pt-BR}" tpl=""
+    shift || true
+    case "${lang}:${key}" in
+        en:wsl_title) tpl='DOCKER DESKTOP UNAVAILABLE' ;;
+        es:wsl_title) tpl='DOCKER DESKTOP NO DISPONIBLE' ;;
+        *:wsl_title) tpl='DOCKER DESKTOP INDISPONÍVEL' ;;
+
+        en:wsl_body) tpl=$'%s\n\nSetup MNO stopped before modifying the installation.\n\n1. Open Docker Desktop on Windows.\n2. Enable Use WSL 2 based engine.\n3. In Resources > WSL Integration, enable %s.\n4. Click Apply & Restart.\n5. Confirm in Ubuntu with: docker info\n6. Run Setup MNO again.\n\nDo not run docker swarm init manually.' ;;
+        es:wsl_body) tpl=$'%s\n\nSetup MNO se detuvo antes de modificar la instalación.\n\n1. Abra Docker Desktop en Windows.\n2. Active Use WSL 2 based engine.\n3. En Resources > WSL Integration, active %s.\n4. Haga clic en Apply & Restart.\n5. Confirme en Ubuntu con: docker info\n6. Ejecute Setup MNO nuevamente.\n\nNo ejecute docker swarm init manualmente.' ;;
+        *:wsl_body) tpl=$'%s\n\nO Setup MNO foi interrompido antes de alterar a instalação.\n\n1. Abra o Docker Desktop no Windows.\n2. Ative Use WSL 2 based engine.\n3. Em Resources > WSL Integration, ative %s.\n4. Clique em Apply & Restart.\n5. Confirme no Ubuntu com: docker info\n6. Execute novamente o Setup MNO.\n\nNão execute docker swarm init manualmente.' ;;
+
+        en:wsl_no_client) tpl='Docker CLI is not available in this WSL2 distro. Integration may be disabled.' ;;
+        es:wsl_no_client) tpl='El cliente Docker no está disponible en esta distro WSL2. La integración puede estar desactivada.' ;;
+        *:wsl_no_client) tpl='O cliente Docker não está disponível nesta distribuição WSL2. A integração pode estar desativada.' ;;
+
+        en:wsl_no_engine) tpl='Docker CLI exists, but the engine did not respond. Docker Desktop may be closed or starting up.' ;;
+        es:wsl_no_engine) tpl='El cliente Docker existe, pero el motor no respondió. Docker Desktop puede estar cerrado o iniciándose.' ;;
+        *:wsl_no_engine) tpl='O cliente Docker existe, mas o engine não respondeu. O Docker Desktop pode estar fechado ou inicializando.' ;;
+
+        en:wsl_not_linux) tpl='Docker Desktop is not exposing a valid Linux engine. Select Linux Containers.' ;;
+        es:wsl_not_linux) tpl='Docker Desktop no está exponiendo un motor Linux válido. Seleccione Linux Containers.' ;;
+        *:wsl_not_linux) tpl='O Docker Desktop não está disponibilizando um engine Linux válido. Selecione Linux Containers.' ;;
+
+        en:wsl_arch_bad) tpl='Docker engine architecture (%s) is incompatible with Ubuntu WSL2 (%s).' ;;
+        es:wsl_arch_bad) tpl='La arquitectura del motor Docker (%s) es incompatible con Ubuntu WSL2 (%s).' ;;
+        *:wsl_arch_bad) tpl='A arquitetura do engine Docker (%s) é incompatível com o Ubuntu WSL2 (%s).' ;;
+
+        en:wsl_swarm_bad) tpl='Docker responded, but Swarm is in an inconsistent state (%s).' ;;
+        es:wsl_swarm_bad) tpl='Docker respondió, pero Swarm está en un estado inconsistente (%s).' ;;
+        *:wsl_swarm_bad) tpl='O Docker respondeu, mas o Swarm está em estado inconsistente (%s).' ;;
+
+        en:wsl_ipv4) tpl='⚠️  WSL2 detected. Applying APT IPv4 network fix...' ;;
+        es:wsl_ipv4) tpl='⚠️  WSL2 detectado. Aplicando ajuste de red IPv4 en APT...' ;;
+        *:wsl_ipv4) tpl='⚠️  WSL2 detectado. Aplicando ajuste de rede no APT...' ;;
+
+        en:wsl_ipv4_ok) tpl='✅ IPv4 fix applied successfully.' ;;
+        es:wsl_ipv4_ok) tpl='✅ Ajuste IPv4 aplicado con éxito.' ;;
+        *:wsl_ipv4_ok) tpl='✅ Fix IPv4 aplicado com sucesso.' ;;
+
+        en:wsl_ipv4_set) tpl='✅ IPv4 fix was already configured.' ;;
+        es:wsl_ipv4_set) tpl='✅ El ajuste IPv4 ya estaba configurado.' ;;
+        *:wsl_ipv4_set) tpl='✅ Fix IPv4 já estava configurado.' ;;
+
+        en:wsl_clock) tpl='⏳ Syncing WSL2 system clock with host (Clock Drift fix)...' ;;
+        es:wsl_clock) tpl='⏳ Sincronizando reloj de WSL2 con el host (Clock Drift fix)...' ;;
+        *:wsl_clock) tpl='⏳ Sincronizando relógio do WSL2 com o host (Clock Drift fix)...' ;;
+
+        en:wsl_clock_hw) tpl='✅ System clock synchronized via hwclock.' ;;
+        es:wsl_clock_hw) tpl='✅ Reloj del sistema sincronizado vía hwclock.' ;;
+        *:wsl_clock_hw) tpl='✅ Relógio do sistema sincronizado via hwclock.' ;;
+
+        en:wsl_clock_ntp_try) tpl='⚠️ hwclock failed: trying NTP synchronization...' ;;
+        es:wsl_clock_ntp_try) tpl='⚠️ hwclock falló: intentando sincronización vía NTP...' ;;
+        *:wsl_clock_ntp_try) tpl='⚠️ hwclock falhou: tentando sincronização via NTP...' ;;
+
+        en:wsl_clock_ntp_ok) tpl='✅ Clock synchronized via NTP.' ;;
+        es:wsl_clock_ntp_ok) tpl='✅ Reloj sincronizado vía NTP.' ;;
+        *:wsl_clock_ntp_ok) tpl='✅ Relógio sincronizado via NTP.' ;;
+
+        en:reinstall_ok) tpl='✅ Previous installation detected. Proceeding with reconfiguration/update...' ;;
+        es:reinstall_ok) tpl='✅ Instalación previa detectada. Continuando con reconfiguración/actualización...' ;;
+        *:reinstall_ok) tpl='✅ Instalação anterior detectada. Continuando com reconfiguração/atualização...' ;;
+
+        en:clean_check) tpl='Checking whether server is clean...' ;;
+        es:clean_check) tpl='Verificando si el servidor está limpio...' ;;
+        *:clean_check) tpl='Verificando se o servidor está limpo...' ;;
+
+        en:clean_wsl) tpl='⚠️ Windows (WSL) environment detected! Adapting safety checks...' ;;
+        es:clean_wsl) tpl='⚠️ ¡Entorno Windows (WSL) detectado! Adaptando reglas de seguridad...' ;;
+        *:clean_wsl) tpl='⚠️ Ambiente Windows (WSL) detectado! Adaptando regras de segurança...' ;;
+
+        en:clean_docker) tpl='❌ Docker was found already installed on this system!' ;;
+        es:clean_docker) tpl='❌ ¡Se encontró Docker ya instalado en el sistema!' ;;
+        *:clean_docker) tpl='❌ Docker encontrado no sistema!' ;;
+
+        en:clean_containers) tpl='❌ Running Docker containers were found!' ;;
+        es:clean_containers) tpl='❌ ¡Se encontraron contenedores Docker en ejecución!' ;;
+        *:clean_containers) tpl='❌ Containers Docker encontrados em execução!' ;;
+
+        en:clean_pkgs) tpl='❌ Existing Docker packages were found!' ;;
+        es:clean_pkgs) tpl='❌ ¡Se encontraron paquetes Docker instalados!' ;;
+        *:clean_pkgs) tpl='❌ Pacotes Docker encontrados!' ;;
+
+        en:clean_wsl_ok) tpl='✅ Windows Docker Desktop validated successfully.' ;;
+        es:clean_wsl_ok) tpl='✅ Docker Desktop de Windows validado con éxito.' ;;
+        *:clean_wsl_ok) tpl='✅ Docker Desktop do Windows validado com sucesso.' ;;
+
+        en:clean_port_conflict) tpl='❌ Service %s is running and causes a port conflict!' ;;
+        es:clean_port_conflict) tpl='❌ ¡El servicio %s está en ejecución y genera conflicto de puerto!' ;;
+        *:clean_port_conflict) tpl='❌ Serviço %s está em execução e causando conflito de porta!' ;;
+
+        en:clean_ok) tpl='✅ Server verified and approved for installation!' ;;
+        es:clean_ok) tpl='✅ ¡Servidor verificado y aprobado para la instalación!' ;;
+        *:clean_ok) tpl='✅ Servidor verificado e aprovado para instalação!' ;;
+
+        en:distro_check) tpl='Checking Linux distribution...' ;;
+        es:distro_check) tpl='Verificando distribución Linux...' ;;
+        *:distro_check) tpl='Verificando distribuição...' ;;
+
+        en:distro_deb_ok) tpl='✅ Debian %s detected - Recommended' ;;
+        es:distro_deb_ok) tpl='✅ Debian %s detectado - Recomendado' ;;
+        *:distro_deb_ok) tpl='✅ Debian %s detectado - Recomendado' ;;
+
+        en:distro_deb_bad) tpl='❌ Unsupported Debian version: %s' ;;
+        es:distro_deb_bad) tpl='❌ Versión de Debian no soportada: %s' ;;
+        *:distro_deb_bad) tpl='❌ Versão do Debian não suportada: %s' ;;
+
+        en:distro_deb_hint) tpl='⚠️  Only Debian 11, 12, or 13 are supported' ;;
+        es:distro_deb_hint) tpl='⚠️  Solo Debian 11, 12 o 13 están soportados' ;;
+        *:distro_deb_hint) tpl='⚠️  Apenas Debian 11, 12 ou 13 são suportados' ;;
+
+        en:distro_ubu_ok) tpl='⚠️  Ubuntu %s detected — Supported distro!' ;;
+        es:distro_ubu_ok) tpl='⚠️  Ubuntu %s detectado — ¡Distro soportada!' ;;
+        *:distro_ubu_ok) tpl='⚠️  Ubuntu %s detectado — Distro Suportada!' ;;
+
+        en:distro_ubu_bad) tpl='❌ Unsupported Ubuntu version: %s' ;;
+        es:distro_ubu_bad) tpl='❌ Versión de Ubuntu no soportada: %s' ;;
+        *:distro_ubu_bad) tpl='❌ Versão do Ubuntu não suportada: %s' ;;
+
+        en:distro_ubu_hint) tpl='⚠️  Only Ubuntu 22.04, 24.04, and 26.04 are supported' ;;
+        es:distro_ubu_hint) tpl='⚠️  Solo Ubuntu 22.04, 24.04 y 26.04 están soportados' ;;
+        *:distro_ubu_hint) tpl='⚠️  Apenas Ubuntu 22.04, 24.04 e 26.04 são suportados' ;;
+
+        en:distro_like_ok) tpl='✅ Compatible Debian/Ubuntu-based distro (%s %s).' ;;
+        es:distro_like_ok) tpl='✅ Distribución compatible basada en Debian/Ubuntu (%s %s).' ;;
+        *:distro_like_ok) tpl='✅ Distribuição base Debian/Ubuntu (%s %s) compatível.' ;;
+
+        en:distro_bad) tpl='❌ Unsupported distribution: %s' ;;
+        es:distro_bad) tpl='❌ Distribución no soportada: %s' ;;
+        *:distro_bad) tpl='❌ Distribuição não suportada: %s' ;;
+
+        en:distro_none) tpl='❌ Could not detect Linux distribution' ;;
+        es:distro_none) tpl='❌ No se pudo detectar la distribución' ;;
+        *:distro_none) tpl='❌ Não foi possível detectar a distribuição' ;;
+
+        en:tmux_keep) tpl='⚠️  Current tmux session %s preserved.' ;;
+        es:tmux_keep) tpl='⚠️  Sesión tmux actual %s preservada.' ;;
+        *:tmux_keep) tpl='⚠️  Sessão tmux atual %s preservada.' ;;
+
+        en:spinner_fail) tpl='Failed at: %s\nTechnical log: %s\n' ;;
+        es:spinner_fail) tpl='Fallo en: %s\nLog técnico: %s\n' ;;
+        *:spinner_fail) tpl='Falha em: %s\nLog técnico: %s\n' ;;
+
+        en:sys_checks) tpl='Starting system checks...' ;;
+        es:sys_checks) tpl='Iniciando verificaciones del sistema...' ;;
+        *:sys_checks) tpl='Iniciando verificações do sistema...' ;;
+
+        en:env_wsl) tpl='✅ Environment detected: Windows WSL2 + Docker Desktop' ;;
+        es:env_wsl) tpl='✅ Entorno detectado: Windows WSL2 + Docker Desktop' ;;
+        *:env_wsl) tpl='✅ Ambiente detectado: Windows WSL2 + Docker Desktop' ;;
+
+        en:env_vps) tpl='✅ Environment detected: Dedicated Linux VPS' ;;
+        es:env_vps) tpl='✅ Entorno detectado: Servidor VPS Linux Dedicado' ;;
+        *:env_vps) tpl='✅ Ambiente detectado: Servidor VPS Linux Dedicado' ;;
+
+        en:reconf_skip) tpl='✅ Reconfiguration mode detected. Skipping clean-server checks.' ;;
+        es:reconf_skip) tpl='✅ Modo de reconfiguración detectado. Omitiendo verificación de servidor limpio.' ;;
+        *:reconf_skip) tpl='✅ Modo de reconfiguração detectado. Ignorando verificações de servidor limpo.' ;;
+
+        en:not_clean_title) tpl='❌ CRITICAL WARNING: SERVER IS NOT CLEAN!' ;;
+        es:not_clean_title) tpl='❌ AVISO CRÍTICO: ¡EL SERVIDOR NO ESTÁ LIMPIO!' ;;
+        *:not_clean_title) tpl='❌ AVISO CRÍTICO: SERVIDOR NÃO ESTÁ LIMPO!' ;;
+
+        en:not_clean_1) tpl='This script requires a completely fresh server (fresh install).' ;;
+        es:not_clean_1) tpl='Este script requiere un servidor totalmente limpio (instalación limpia).' ;;
+        *:not_clean_1) tpl='Este script requer um servidor totalmente limpo (fresh install).' ;;
+
+        en:not_clean_2) tpl='Existing apps or services were found that may conflict with the setup.' ;;
+        es:not_clean_2) tpl='Se encontraron aplicaciones o servicios que pueden entrar en conflicto.' ;;
+        *:not_clean_2) tpl='Foram encontradas aplicações ou serviços que podem conflitar com a instalação.' ;;
+
+        en:not_clean_rec) tpl='🛑 RECOMMENDATIONS:' ;;
+        es:not_clean_rec) tpl='🛑 RECOMENDACIONES:' ;;
+        *:not_clean_rec) tpl='🛑 RECOMENDAÇÕES:' ;;
+
+        en:not_clean_b1) tpl='• Reinstall with clean Debian 12 or Ubuntu' ;;
+        es:not_clean_b1) tpl='• Formatee el servidor con Debian 12 o Ubuntu limpio' ;;
+        *:not_clean_b1) tpl='• Formate o servidor com Debian 12 ou Ubuntu limpo' ;;
+
+        en:not_clean_b2) tpl='• Make sure NO services are pre-installed' ;;
+        es:not_clean_b2) tpl='• Asegúrese de que NINGÚN servicio esté instalado previamente' ;;
+        *:not_clean_b2) tpl='• Certifique-se de que NENHUM serviço esteja instalado previamente' ;;
+
+        en:not_clean_b3) tpl='• Completely remove Docker and any existing workloads' ;;
+        es:not_clean_b3) tpl='• Elimine por completo Docker y cualquier otra aplicación' ;;
+        *:not_clean_b3) tpl='• Remova completamente Docker e quaisquer outras aplicações' ;;
+
+        en:not_clean_end) tpl='Installation aborted for safety.' ;;
+        es:not_clean_end) tpl='La instalación será detenida por seguridad.' ;;
+        *:not_clean_end) tpl='A instalação será interrompida por segurança.' ;;
+
+        en:banner_distro) tpl='DISTRO DETECTED: %s - OK' ;;
+        es:banner_distro) tpl='DISTRO DETECTADA: %s - OK' ;;
+        *:banner_distro) tpl='DISTRO DETECTADA: %s - OK' ;;
+
+        en:banner_reconf) tpl='RECONFIGURATION MODE DETECTED - OK' ;;
+        es:banner_reconf) tpl='MODO DE RECONFIGURACIÓN DETECTADO - OK' ;;
+        *:banner_reconf) tpl='MODO DE RECONFIGURAÇÃO DETECTADO - OK' ;;
+
+        en:banner_updating) tpl='UPDATING/REINSTALLING SETUP MNO v%s (OPEN-SOURCE)!' ;;
+        es:banner_updating) tpl='¡ACTUALIZANDO/REINSTALANDO SETUP MNO v%s (OPEN-SOURCE)!' ;;
+        *:banner_updating) tpl='ATUALIZANDO/REINSTALANDO O SETUP MNO v%s (OPEN-SOURCE)!' ;;
+
+        en:banner_clean) tpl='SERVER VERIFIED AND CLEAN - OK' ;;
+        es:banner_clean) tpl='SERVIDOR VERIFICADO Y LIMPIO - OK' ;;
+        *:banner_clean) tpl='SERVIDOR VERIFICADO E LIMPO - OK' ;;
+
+        en:banner_starting) tpl='STARTING SETUP MNO v%s (OPEN-SOURCE) INSTALLATION!' ;;
+        es:banner_starting) tpl='¡INICIANDO INSTALACIÓN DE SETUP MNO v%s (OPEN-SOURCE)!' ;;
+        *:banner_starting) tpl='INICIANDO INSTALAÇÃO DO SETUP MNO v%s (OPEN-SOURCE)!' ;;
+
+        en:req_min) tpl='MINIMUM REQUIREMENTS:' ;;
+        es:req_min) tpl='REQUISITOS MÍNIMOS:' ;;
+        *:req_min) tpl='REQUISITOS MÍNIMOS:' ;;
+
+        en:req_rec) tpl='RECOMMENDED:' ;;
+        es:req_rec) tpl='RECOMENDADOS:' ;;
+        *:req_rec) tpl='REQUISITOS RECOMENDADOS:' ;;
+
+        en:mode_label) tpl='MODE:' ;;
+        es:mode_label) tpl='MODO:' ;;
+        *:mode_label) tpl='MODO:' ;;
+
+        en:mode_val) tpl='Pure Open-Source (No SHC / Transparent)' ;;
+        es:mode_val) tpl='Open-Source Puro (Sin SHC / Transparente)' ;;
+        *:mode_val) tpl='Open-Source Puro (Sem SHC / Transparente)' ;;
+
+        en:support_label) tpl='SUPPORT:' ;;
+        es:support_label) tpl='SOPORTE:' ;;
+        *:support_label) tpl='SUPORTE:' ;;
+
+        en:apt_sources_err) tpl='✗ Could not adjust APT sources.' ;;
+        es:apt_sources_err) tpl='✗ No se pudieron ajustar las fuentes APT.' ;;
+        *:apt_sources_err) tpl='✗ Não foi possível ajustar fontes do APT.' ;;
+
+        en:apt_updating) tpl='Updating package lists...' ;;
+        es:apt_updating) tpl='Actualizando lista de paquetes...' ;;
+        *:apt_updating) tpl='Atualizando lista de pacotes...' ;;
+
+        en:apt_installing) tpl='Installing required dependencies...' ;;
+        es:apt_installing) tpl='Instalando dependencias obligatorias...' ;;
+        *:apt_installing) tpl='Instalando dependências obrigatórias...' ;;
+
+        en:arch_x86) tpl='✅ Architecture detected: 64-bit (x86_64/amd64)' ;;
+        es:arch_x86) tpl='✅ Arquitectura detectada: 64 bits (x86_64/amd64)' ;;
+        *:arch_x86) tpl='✅ Arquitetura detectada: 64 bits (x86_64/amd64)' ;;
+
+        en:arch_arm) tpl='✅ Architecture detected: 64-bit ARM (aarch64/arm64)' ;;
+        es:arch_arm) tpl='✅ Arquitectura detectada: 64 bits ARM (aarch64/arm64)' ;;
+        *:arch_arm) tpl='✅ Arquitetura detectada: 64 bits ARM (aarch64/arm64)' ;;
+
+        en:arch_bad) tpl='❌ Unsupported architecture: %s' ;;
+        es:arch_bad) tpl='❌ Arquitectura no soportada: %s' ;;
+        *:arch_bad) tpl='❌ Arquitetura não suportada: %s' ;;
+
+        en:sync_local) tpl='📂 Syncing local SetupLowCodeMno folder...' ;;
+        es:sync_local) tpl='📂 Sincronizando carpeta local SetupLowCodeMno...' ;;
+        *:sync_local) tpl='📂 Sincronizando pasta local SetupLowCodeMno...' ;;
+
+        en:sync_zip) tpl='📂 Using local SetupLowCodeMno.zip package...' ;;
+        es:sync_zip) tpl='📂 Usando paquete local SetupLowCodeMno.zip...' ;;
+        *:sync_zip) tpl='📂 Usando pacote local SetupLowCodeMno.zip...' ;;
+
+        en:gh_updating) tpl='🔄 Existing installation detected in %s. Updating from GitHub (Open-Source)...' ;;
+        es:gh_updating) tpl='🔄 Instalación existente detectada en %s. Actualizando desde GitHub (Open-Source)...' ;;
+        *:gh_updating) tpl='🔄 Instalação existente detectada em %s. Atualizando a partir do GitHub (Open-Source)...' ;;
+
+        en:gh_downloading) tpl='⬇️  Downloading official SetupLowCodeMno from GitHub (Open-Source)...' ;;
+        es:gh_downloading) tpl='⬇️  Descargando SetupLowCodeMno oficial desde GitHub (Open-Source)...' ;;
+        *:gh_downloading) tpl='⬇️  Baixando SetupLowCodeMno oficial do GitHub (Open-Source)...' ;;
+
+        en:gh_ok) tpl='✅ Source code downloaded from GitHub successfully!' ;;
+        es:gh_ok) tpl='✅ ¡Código fuente descargado desde GitHub con éxito!' ;;
+        *:gh_ok) tpl='✅ Código-fonte baixado do GitHub com sucesso!' ;;
+
+        en:gh_err) tpl='❌ Error downloading repository from GitHub.' ;;
+        es:gh_err) tpl='❌ Error al descargar el repositorio desde GitHub.' ;;
+        *:gh_err) tpl='❌ Erro ao baixar o repositório do GitHub.' ;;
+
+        en:perms_cfg) tpl='⚙️  Configuring environment permissions...' ;;
+        es:perms_cfg) tpl='⚙️  Configurando permisos del entorno...' ;;
+        *:perms_cfg) tpl='⚙️  Configurando permissões do ambiente...' ;;
+
+        en:ready_ok) tpl='✅ Setup MNO Open-Source prepared successfully!' ;;
+        es:ready_ok) tpl='✅ ¡Setup MNO Open-Source preparado con éxito!' ;;
+        *:ready_ok) tpl='✅ Setup MNO Open-Source preparado com sucesso!' ;;
+
+        *) tpl="$key" ;;
+    esac
+    if [ "$#" -gt 0 ]; then
+        # shellcheck disable=SC2059
+        printf -- "$tpl" "$@"
+    else
+        printf '%s' "$tpl"
+    fi
+}
 
 # ------------------------------------------------------------------------------
 # 1. FUNÇÕES DE DETECÇÃO DE SISTEMA, DISTRO E VIRTUALIZAÇÃO
@@ -77,14 +478,15 @@ setupmno_apt() {
 }
 
 setupmno_wsl_docker_alert() {
-    local reason="$1" distro="${WSL_DISTRO_NAME:-Ubuntu}" message
-    message="${reason}\n\nO Setup MNO foi interrompido antes de alterar a instalação.\n\n1. Abra o Docker Desktop no Windows.\n2. Ative Use WSL 2 based engine.\n3. Em Resources > WSL Integration, ative ${distro}.\n4. Clique em Apply & Restart.\n5. Confirme no Ubuntu com: docker info\n6. Execute novamente o Setup MNO.\n\nNão execute docker swarm init manualmente."
+    local reason="$1" distro="${WSL_DISTRO_NAME:-Ubuntu}" message title
+    title=$(setupmno_bs_t wsl_title)
+    message=$(setupmno_bs_t wsl_body "$reason" "$distro")
     if command -v whiptail >/dev/null 2>&1; then
-        whiptail --title "DOCKER DESKTOP INDISPONÍVEL" --msgbox "$message" 22 82 1>&2
+        whiptail --title "$title" --msgbox "$message" 22 82 1>&2
     elif command -v dialog >/dev/null 2>&1; then
-        dialog --title "DOCKER DESKTOP INDISPONÍVEL" --msgbox "$message" 22 82 1>&2
+        dialog --title "$title" --msgbox "$message" 22 82 1>&2
     else
-        printf '\nDOCKER DESKTOP INDISPONÍVEL\n%b\n' "$message" >&2
+        printf '\n%s\n%b\n' "$title" "$message" >&2
     fi
 }
 
@@ -102,29 +504,29 @@ setupmno_validate_wsl_docker() {
 
     setupmno_is_wsl || return 0
     if ! command -v docker >/dev/null 2>&1; then
-        setupmno_wsl_docker_alert "O cliente Docker não está disponível nesta distribuição WSL2. A integração pode estar desativada."
+        setupmno_wsl_docker_alert "$(setupmno_bs_t wsl_no_client)"
         return 71
     fi
     if ! runtime_info=$(setupmno_docker_runtime_info); then
-        setupmno_wsl_docker_alert "O cliente Docker existe, mas o engine não respondeu. O Docker Desktop pode estar fechado ou inicializando."
+        setupmno_wsl_docker_alert "$(setupmno_bs_t wsl_no_engine)"
         return 72
     fi
     IFS='|' read -r docker_os docker_arch swarm_state server_version <<<"$runtime_info"
     if [ "$docker_os" != "linux" ] || [ -z "$server_version" ]; then
-        setupmno_wsl_docker_alert "O Docker Desktop não está disponibilizando um engine Linux válido. Selecione Linux Containers."
+        setupmno_wsl_docker_alert "$(setupmno_bs_t wsl_not_linux)"
         return 73
     fi
     host_arch=$(uname -m 2>/dev/null) || host_arch=""
     normalized_host_arch=$(setupmno_normalize_arch "$host_arch") || normalized_host_arch=""
     normalized_docker_arch=$(setupmno_normalize_arch "$docker_arch") || normalized_docker_arch=""
     if [ -z "$normalized_host_arch" ] || [ "$normalized_host_arch" != "$normalized_docker_arch" ]; then
-        setupmno_wsl_docker_alert "A arquitetura do engine Docker (${docker_arch:-desconhecida}) é incompatível com o Ubuntu WSL2 (${host_arch:-desconhecida})."
+        setupmno_wsl_docker_alert "$(setupmno_bs_t wsl_arch_bad "${docker_arch:-?}" "${host_arch:-?}")"
         return 74
     fi
     case "$swarm_state" in
         active|inactive) return 0 ;;
         *)
-            setupmno_wsl_docker_alert "O Docker respondeu, mas o Swarm está em estado inconsistente (${swarm_state:-desconhecido})."
+            setupmno_wsl_docker_alert "$(setupmno_bs_t wsl_swarm_bad "${swarm_state:-?}")"
             return 75
             ;;
     esac
@@ -132,15 +534,15 @@ setupmno_validate_wsl_docker() {
 
 configure_wsl_ipv4() {
     if setupmno_is_wsl; then
-        echo -e "${bege}⚠️  WSL2 detectado. Aplicando ajuste de rede no APT...${reset}"
+        echo -e "${bege}$(setupmno_bs_t wsl_ipv4)${reset}"
         mkdir -p /etc/apt/apt.conf.d 2>/dev/null || true
         if [ ! -f /etc/apt/apt.conf.d/99force-ipv4 ] || ! grep -q 'Acquire::ForceIPv4 "true";' /etc/apt/apt.conf.d/99force-ipv4 2>/dev/null; then
             cat > /etc/apt/apt.conf.d/99force-ipv4 <<'EOF'
 Acquire::ForceIPv4 "true";
 EOF
-            echo -e "${verde}✅ Fix IPv4 aplicado com sucesso.${reset}"
+            echo -e "${verde}$(setupmno_bs_t wsl_ipv4_ok)${reset}"
         else
-            echo -e "${verde}✅ Fix IPv4 já estava configurado.${reset}"
+            echo -e "${verde}$(setupmno_bs_t wsl_ipv4_set)${reset}"
         fi
         sleep 1
     fi
@@ -148,14 +550,14 @@ EOF
 
 fix_wsl_clock() {
     if setupmno_is_wsl; then
-        echo -e "${amarelo}⏳ Sincronizando relógio do WSL2 com o host (Clock Drift fix)...${reset}"
+        echo -e "${amarelo}$(setupmno_bs_t wsl_clock)${reset}"
         if hwclock -s 2>/dev/null; then
-            echo -e "${verde}✅ Relógio do sistema sincronizado via hwclock.${reset}"
+            echo -e "${verde}$(setupmno_bs_t wsl_clock_hw)${reset}"
         else
-            echo -e "${bege}⚠️ hwclock falhou: tentando sincronização via NTP...${reset}"
+            echo -e "${bege}$(setupmno_bs_t wsl_clock_ntp_try)${reset}"
             if command -v ntpdate >/dev/null 2>&1; then
                 ntpdate pool.ntp.org >/dev/null 2>&1 || true
-                echo -e "${verde}✅ Relógio sincronizado via NTP.${reset}"
+                echo -e "${verde}$(setupmno_bs_t wsl_clock_ntp_ok)${reset}"
             fi
         fi
         sleep 1
@@ -168,7 +570,7 @@ fix_wsl_clock() {
 
 check_reinstallation() {
     if [ -f "$INSTALL_TYPE_FILE" ] || [ -f "$TARGET_DIR/install.sh" ]; then
-        echo -e "${verde}✅ Instalação anterior detectada. Continuando com reconfiguração/atualização...${reset}"
+        echo -e "${verde}$(setupmno_bs_t reinstall_ok)${reset}"
         sleep 2
         return 0
     fi
@@ -176,20 +578,20 @@ check_reinstallation() {
 }
 
 check_clean_server() {
-    echo -e "${amarelo}Verificando se o servidor está limpo...${reset}"
+    echo -e "${amarelo}$(setupmno_bs_t clean_check)${reset}"
     sleep 1
 
     local is_wsl=0
     if setupmno_is_wsl; then
         is_wsl=1
-        echo -e "${bege}⚠️ Ambiente Windows (WSL) detectado! Adaptando regras de segurança...${reset}"
+        echo -e "${bege}$(setupmno_bs_t clean_wsl)${reset}"
         sleep 1
     fi
 
     if [ "$is_wsl" -eq 0 ]; then
         # 1. Verifica se Docker está instalado na VPS
         if command -v docker &> /dev/null; then
-            echo -e "${vermelho}❌ Docker encontrado no sistema!${reset}"
+            echo -e "${vermelho}$(setupmno_bs_t clean_docker)${reset}"
             sleep 1
             return 1
         fi
@@ -197,7 +599,7 @@ check_clean_server() {
         # 2. Verifica se há containers Docker em execução
         if docker ps &> /dev/null; then
             if [ $(docker ps -q | wc -l) -gt 0 ]; then
-                echo -e "${vermelho}❌ Containers Docker encontrados em execução!${reset}"
+                echo -e "${vermelho}$(setupmno_bs_t clean_containers)${reset}"
                 sleep 1
                 return 1
             fi
@@ -205,30 +607,30 @@ check_clean_server() {
 
         # 3. Verifica se há pacotes Docker instalados
         if dpkg -l 2>/dev/null | grep -q docker; then
-            echo -e "${vermelho}❌ Pacotes Docker encontrados!${reset}"
+            echo -e "${vermelho}$(setupmno_bs_t clean_pkgs)${reset}"
             sleep 1
             return 1
         fi
     else
-        echo -e "${verde}✅ Docker Desktop do Windows validado com sucesso.${reset}"
+        echo -e "${verde}$(setupmno_bs_t clean_wsl_ok)${reset}"
     fi
 
     # 4. Verifica se há serviços comuns que causam conflito de porta
     local conflicting_services=("nginx" "apache2" "mysql" "postgresql" "redis" "mongod")
     for service in "${conflicting_services[@]}"; do
         if systemctl is-active --quiet "$service" 2>/dev/null; then
-            echo -e "${vermelho}❌ Serviço $service está em execução e causando conflito de porta!${reset}"
+            echo -e "${vermelho}$(setupmno_bs_t clean_port_conflict "$service")${reset}"
             return 1
         fi
     done
 
-    echo -e "${verde}✅ Servidor verificado e aprovado para instalação!${reset}"
+    echo -e "${verde}$(setupmno_bs_t clean_ok)${reset}"
     sleep 1
     return 0
 }
 
 check_distribution() {
-    echo -e "${amarelo}Verificando distribuição...${reset}"
+    echo -e "${amarelo}$(setupmno_bs_t distro_check)${reset}"
     if [ -f /etc/os-release ]; then
         . /etc/os-release
         DISTRO=$ID
@@ -236,24 +638,23 @@ check_distribution() {
         case "$DISTRO" in
             debian)
                 if [ "$VERSION" = "11" ] || [ "$VERSION" = "12" ] || [ "$VERSION" = "13" ]; then
-                    echo -e "${verde}✅ Debian $VERSION detectado - Recomendado${reset}"
+                    echo -e "${verde}$(setupmno_bs_t distro_deb_ok "$VERSION")${reset}"
                     sleep 1
                     return 0
                 else
-                    echo -e "${vermelho}❌ Versão do Debian não suportada: $VERSION${reset}"
-                    echo -e "${amarelo}⚠️  Apenas Debian 11, 12 ou 13 são suportados${reset}"
+                    echo -e "${vermelho}$(setupmno_bs_t distro_deb_bad "$VERSION")${reset}"
+                    echo -e "${amarelo}$(setupmno_bs_t distro_deb_hint)${reset}"
                     return 1
                 fi
                 ;;
             ubuntu)
                 if [ "$VERSION" = "22.04" ] || [ "$VERSION" = "24.04" ] || [ "$VERSION" = "26.04" ]; then
-                    echo -e "${bege}⚠️  Ubuntu $VERSION detectado${reset}"
-                    echo -e "${amarelo}📢 Distro Suportada!${reset}"
+                    echo -e "${bege}$(setupmno_bs_t distro_ubu_ok "$VERSION")${reset}"
                     sleep 1
                     return 0
                 else
-                    echo -e "${vermelho}❌ Versão do Ubuntu não suportada: $VERSION${reset}"
-                    echo -e "${amarelo}⚠️  Apenas Ubuntu 22.04, 24.04 e 26.04 são suportados${reset}"
+                    echo -e "${vermelho}$(setupmno_bs_t distro_ubu_bad "$VERSION")${reset}"
+                    echo -e "${amarelo}$(setupmno_bs_t distro_ubu_hint)${reset}"
                     return 1
                 fi
                 ;;
@@ -262,18 +663,18 @@ check_distribution() {
                 id_like=$(sed -n 's/^ID_LIKE=//p' /etc/os-release | head -n1 | tr -d "\"'" | tr '[:upper:]' '[:lower:]')
                 case "$id_like" in
                     *debian*|*ubuntu*)
-                        echo -e "${verde}✅ Distribuição base Debian/Ubuntu ($DISTRO $VERSION) compatível.${reset}"
+                        echo -e "${verde}$(setupmno_bs_t distro_like_ok "$DISTRO" "$VERSION")${reset}"
                         return 0
                         ;;
                     *)
-                        echo -e "${vermelho}❌ Distribuição não suportada: $DISTRO${reset}"
+                        echo -e "${vermelho}$(setupmno_bs_t distro_bad "$DISTRO")${reset}"
                         return 1
                         ;;
                 esac
                 ;;
         esac
     else
-        echo -e "${vermelho}❌ Não foi possível detectar a distribuição${reset}"
+        echo -e "${vermelho}$(setupmno_bs_t distro_none)${reset}"
         return 1
     fi
 }
@@ -291,7 +692,7 @@ setup_mno_cleanup_stale_runtime() {
             case "$session" in
                 "$SETUP_MNO_TMUX_SESSION_PREFIX"|"$SETUP_MNO_TMUX_SESSION_PREFIX"-*)
                     if [ "$session" = "$current_session" ]; then
-                        echo -e "${amarelo}⚠️  Sessão tmux atual $session preservada.${reset}"
+                        echo -e "${amarelo}$(setupmno_bs_t tmux_keep "$session")${reset}"
                     elif tmux kill-session -t "$session" >/dev/null 2>&1; then
                         removed_sessions=$((removed_sessions + 1))
                     fi
@@ -339,7 +740,7 @@ execute_with_spinner() {
         echo -e "$verde✓$reset"
     else
         echo -e "$vermelho✗$reset"
-        printf 'Falha em: %s\nLog técnico: %s\n' "$message" "$log_file" >&2
+        setupmno_bs_t spinner_fail "$message" "$log_file" >&2
         tail -n 20 "$log_file" >&2
     fi
     return "$status"
@@ -358,52 +759,54 @@ type_effect() {
 # 3. EXECUÇÃO PRINCIPAL DO BOOTSTRAP
 # ------------------------------------------------------------------------------
 
-echo -e "${amarelo}Iniciando verificações do sistema...${reset}"
-sleep 1
-
 # Garante execução como root
 if [ "$EUID" -ne 0 ]; then
-    echo -e "${vermelho}❌ Este script deve ser executado como root!${reset}"
+    echo -e "${vermelho}❌ Este script deve ser executado como root / Run as root / Ejecute como root!${reset}"
     echo -e "${amarelo}Use: sudo ./setup-mno.sh${reset}"
     exit 1
 fi
 
+setupmno_bs_init_language
+
+echo -e "${amarelo}$(setupmno_bs_t sys_checks)${reset}"
+sleep 1
+
 # Validação de Ambiente (WSL2 ou Servidor VPS)
 if setupmno_is_wsl; then
-    echo -e "${verde}✅ Ambiente detectado: Windows WSL2 + Docker Desktop${reset}"
+    echo -e "${verde}$(setupmno_bs_t env_wsl)${reset}"
     setupmno_validate_wsl_docker || exit $?
     configure_wsl_ipv4
     fix_wsl_clock
 else
-    echo -e "${verde}✅ Ambiente detectado: Servidor VPS Linux Dedicado${reset}"
+    echo -e "${verde}$(setupmno_bs_t env_vps)${reset}"
 fi
 
 # Checagem de reinstalação / servidor limpo
 IS_REINSTALLATION=0
 if check_reinstallation; then
     IS_REINSTALLATION=1
-    echo -e "${verde}✅ Modo de reconfiguração detectado. Ignorando verificações de servidor limpo.${reset}"
+    echo -e "${verde}$(setupmno_bs_t reconf_skip)${reset}"
     sleep 1
 else
     if ! check_distribution; then
-        echo -e "${vermelho}❌ Distribuição não suportada!${reset}"
+        echo -e "${vermelho}$(setupmno_bs_t distro_bad "${DISTRO:-Linux}")${reset}"
         exit 1
     fi
 
     if ! check_clean_server; then
         echo -e "${vermelho}"
         echo "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
-        echo "❌ AVISO CRÍTICO: SERVIDOR NÃO ESTÁ LIMPO!"
+        setupmno_bs_t not_clean_title; echo ""
         echo ""
-        echo "Este script requer um servidor totalmente limpo (fresh install)."
-        echo "Foram encontradas aplicações ou serviços que podem conflitar com a instalação."
+        setupmno_bs_t not_clean_1; echo ""
+        setupmno_bs_t not_clean_2; echo ""
         echo ""
-        echo "🛑 RECOMENDAÇÕES:"
-        echo "• Formate o servidor com Debian 12 ou Ubuntu limpo"
-        echo "• Certifique-se de que NENHUM serviço esteja instalado previamente"
-        echo "• Remova completamente Docker e quaisquer outras aplicações"
+        setupmno_bs_t not_clean_rec; echo ""
+        setupmno_bs_t not_clean_b1; echo ""
+        setupmno_bs_t not_clean_b2; echo ""
+        setupmno_bs_t not_clean_b3; echo ""
         echo ""
-        echo "A instalação será interrompida por segurança."
+        setupmno_bs_t not_clean_end; echo ""
         echo "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓${reset}"
         exit 1
     fi
@@ -428,38 +831,38 @@ DISTRO_NAME="Linux"
 [ -f /etc/os-release ] && { . /etc/os-release; DISTRO_NAME="$NAME $VERSION_ID"; }
 echo -e "\033[1;32m"
 echo -n " ➤ "
-type_effect "DISTRO DETECTADA: $DISTRO_NAME - OK"
+type_effect "$(setupmno_bs_t banner_distro "$DISTRO_NAME")"
 
 if [ "$IS_REINSTALLATION" -eq 1 ]; then
     echo -n " ➤ "
-    type_effect "MODO DE RECONFIGURAÇÃO DETECTADO - OK"
+    type_effect "$(setupmno_bs_t banner_reconf)"
     echo -n " ➤ "
-    type_effect "ATUALIZANDO/REINSTALANDO O SETUP MNO v${VERSIONSETUP} (OPEN-SOURCE)!"
+    type_effect "$(setupmno_bs_t banner_updating "$VERSIONSETUP")"
 else
     echo -n " ➤ "
-    type_effect "SERVIDOR VERIFICADO E LIMPO - OK"
+    type_effect "$(setupmno_bs_t banner_clean)"
     echo -n " ➤ "
-    type_effect "INICIANDO INSTALAÇÃO DO SETUP MNO v${VERSIONSETUP} (OPEN-SOURCE)!"
+    type_effect "$(setupmno_bs_t banner_starting "$VERSIONSETUP")"
 fi
 
 echo "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫"
-echo -e "   \033[1;35m🚀 REQUISITOS MÍNIMOS:\033[1;37m 4GB RAM - 2 vCPU\033[1;32m"
-echo -e "   \033[1;35m🚀 REQUISITOS RECOMENDADOS:\033[1;37m 8GB RAM - 4 vCPU\033[1;32m"
-echo -e "   \033[1;35m🚀 MODO:\033[1;37m Open-Source Puro (Sem SHC / Transparente)\033[1;32m"
-echo -e "   \033[1;35m📡 SUPORTE:\033[1;36m WhatsApp +55 (11) 96816-2690 | GitHub github.com/francisbreit\033[1;32m"
+echo -e "   \033[1;35m🚀 $(setupmno_bs_t req_min)\033[1;37m 4GB RAM - 2 vCPU\033[1;32m"
+echo -e "   \033[1;35m🚀 $(setupmno_bs_t req_rec)\033[1;37m 8GB RAM - 4 vCPU\033[1;32m"
+echo -e "   \033[1;35m🚀 $(setupmno_bs_t mode_label)\033[1;37m $(setupmno_bs_t mode_val)\033[1;32m"
+echo -e "   \033[1;35m📡 $(setupmno_bs_t support_label)\033[1;36m WhatsApp +55 (11) 96816-2690 | GitHub github.com/francisbreit\033[1;32m"
 echo "┣━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫"
 echo -e "\033[0m"
 
 # Preparação e instalação de dependências via APT
 if ! setupmno_prepare_debian13_apt; then
-    echo -e "${vermelho}✗ Não foi possível ajustar fontes do APT.${reset}"
+    echo -e "${vermelho}$(setupmno_bs_t apt_sources_err)${reset}"
     exit 1
 fi
 
 SETUPMNO_COMMAND_LOG="/tmp/setup-mno-bootstrap-apt.log"
 : >"$SETUPMNO_COMMAND_LOG"
-execute_with_spinner "Atualizando lista de pacotes..." setupmno_apt update || exit 1
-execute_with_spinner "Instalando dependências obrigatórias..." \
+execute_with_spinner "$(setupmno_bs_t apt_updating)" setupmno_apt update || exit 1
+execute_with_spinner "$(setupmno_bs_t apt_installing)" \
     setupmno_apt install sudo dnsutils dialog whiptail jq tmux curl wget unzip tar || exit 1
 
 # Limpeza de sessões e temporários antigos
@@ -470,14 +873,14 @@ ARCH=$(uname -m)
 case "$ARCH" in
     x86_64|amd64)
         ARCH_DIR="x86"
-        echo -e "${verde}✅ Arquitetura detectada: 64 bits (x86_64/amd64)${reset}"
+        echo -e "${verde}$(setupmno_bs_t arch_x86)${reset}"
         ;;
     aarch64|arm64)
         ARCH_DIR="arm"
-        echo -e "${verde}✅ Arquitetura detectada: 64 bits ARM (aarch64/arm64)${reset}"
+        echo -e "${verde}$(setupmno_bs_t arch_arm)${reset}"
         ;;
     *)
-        echo -e "${vermelho}❌ Arquitetura não suportada: $ARCH${reset}" >&2
+        echo -e "${vermelho}$(setupmno_bs_t arch_bad "$ARCH")${reset}" >&2
         exit 1
         ;;
 esac
@@ -486,35 +889,35 @@ esac
 mkdir -p "$TARGET_DIR"
 
 if [ -d "./SetupLowCodeMno" ] && [ ! "$PWD" = "/root" ]; then
-    echo -e "${bege}📂 Sincronizando pasta local SetupLowCodeMno...${reset}"
+    echo -e "${bege}$(setupmno_bs_t sync_local)${reset}"
     rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
     cp -af "./SetupLowCodeMno/." "$TARGET_DIR/"
 elif [ -f "./SetupLowCodeMno.zip" ]; then
-    echo -e "${bege}📂 Usando pacote local SetupLowCodeMno.zip...${reset}"
+    echo -e "${bege}$(setupmno_bs_t sync_zip)${reset}"
     unzip -q -o "./SetupLowCodeMno.zip" -d /root/
 else
     if [ -f "$TARGET_DIR/install.sh" ]; then
-        echo -e "${amarelo}🔄 Instalação existente detectada em $TARGET_DIR. Atualizando a partir do GitHub (Open-Source)...${reset}"
+        echo -e "${amarelo}$(setupmno_bs_t gh_updating "$TARGET_DIR")${reset}"
     else
-        echo -e "${amarelo}⬇️  Baixando SetupLowCodeMno oficial do GitHub (Open-Source)...${reset}"
+        echo -e "${amarelo}$(setupmno_bs_t gh_downloading)${reset}"
     fi
     TMP_DIR="/tmp/setupmno_github_download"
     rm -rf "$TMP_DIR"
     mkdir -p "$TMP_DIR"
     CACHE_BUSTER=$(date +%s 2>/dev/null || echo 1)
     if curl --fail --location --silent --show-error "https://github.com/francisbreit/setup-mno/archive/refs/heads/master.tar.gz?t=${CACHE_BUSTER}" | tar -xz -C "$TMP_DIR" 2>/dev/null; then
-        echo -e "${verde}✅ Código-fonte baixado do GitHub com sucesso!${reset}"
+        echo -e "${verde}$(setupmno_bs_t gh_ok)${reset}"
         rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
         cp -af "$TMP_DIR/setup-mno-master/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno/." "$TARGET_DIR/"
         rm -rf "$TMP_DIR"
     else
-        echo -e "${vermelho}❌ Erro ao baixar o repositório do GitHub.${reset}" >&2
+        echo -e "${vermelho}$(setupmno_bs_t gh_err)${reset}" >&2
         exit 1
     fi
 fi
 
 # Garantir permissões de execução
-echo -e "${amarelo}⚙️  Configurando permissões do ambiente...${reset}"
+echo -e "${amarelo}$(setupmno_bs_t perms_cfg)${reset}"
 chmod +x "$TARGET_DIR"/*.sh 2>/dev/null || true
 ln -sf "$TARGET_DIR/install.sh" "$TARGET_DIR/install"
 
@@ -606,6 +1009,7 @@ setupmno_ensure_control_runtime() {
         done
     fi
 
+    local active_lang="${SETUPMNO_LANG:-pt-BR}"
     local needs_env=0
     if [ ! -f "$env_file" ]; then
         needs_env=1
@@ -613,23 +1017,33 @@ setupmno_ensure_control_runtime() {
         needs_env=1
     elif [ "$(jq -r '.installationType // empty' "$env_file" 2>/dev/null)" != "$inst_type" ]; then
         needs_env=1
+    elif [ "$(jq -r '.language // empty' "$env_file" 2>/dev/null)" != "$active_lang" ]; then
+        needs_env=1
     fi
 
     if [ "$needs_env" -eq 1 ]; then
         tmp_file=$(mktemp "$control_dir/environment.json.tmp.XXXXXX" 2>/dev/null || printf '%s/environment.json.tmp' "$control_dir")
-        if command -v jq >/dev/null 2>&1; then
+        if [ -f "$env_file" ] && jq -e '.schemaVersion == 1' "$env_file" >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+            jq \
+                --arg plan "$plan" \
+                --arg installationType "$inst_type" \
+                --arg language "$active_lang" \
+                '.plan = $plan | .installationType = $installationType | .language = $language | .fleetMode = (.fleetMode // "disabled")' \
+                "$env_file" > "$tmp_file" 2>/dev/null || true
+        elif command -v jq >/dev/null 2>&1; then
             jq -n \
                 --arg plan "$plan" \
                 --arg installationType "$inst_type" \
-                '{schemaVersion:1,plan:$plan,installationType:$installationType,fleetMode:"disabled"}' \
+                --arg language "$active_lang" \
+                '{schemaVersion:1,plan:$plan,installationType:$installationType,fleetMode:"disabled",language:$language}' \
                 > "$tmp_file" 2>/dev/null || {
                     cat > "$tmp_file" <<EOF
-{"schemaVersion":1,"plan":"$plan","installationType":"$inst_type","fleetMode":"disabled"}
+{"schemaVersion":1,"plan":"$plan","installationType":"$inst_type","fleetMode":"disabled","language":"$active_lang"}
 EOF
                 }
         else
             cat > "$tmp_file" <<EOF
-{"schemaVersion":1,"plan":"$plan","installationType":"$inst_type","fleetMode":"disabled"}
+{"schemaVersion":1,"plan":"$plan","installationType":"$inst_type","fleetMode":"disabled","language":"$active_lang"}
 EOF
         fi
         mv -f "$tmp_file" "$env_file" 2>/dev/null || true
@@ -645,7 +1059,7 @@ EOF
 }
 setupmno_ensure_control_runtime "$TARGET_DIR"
 
-echo -e "${verde}✅ Setup MNO Open-Source preparado com sucesso!${reset}"
+echo -e "${verde}$(setupmno_bs_t ready_ok)${reset}"
 sleep 1
 
 # Limpeza de qualquer sessão tmux residual antes do handoff

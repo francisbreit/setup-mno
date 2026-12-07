@@ -25,6 +25,25 @@ fi
 SETUP_MNO_TMUX_SESSION="setup-mno"
 SETUP_MNO_TMUX_LIFECYCLE="3"
 
+setupmno_load_i18n() {
+    local lib=""
+    if [ -f "/root/SetupLowCodeMno/i18n.sh" ] && [ ! -L "/root/SetupLowCodeMno/i18n.sh" ]; then
+        lib="/root/SetupLowCodeMno/i18n.sh"
+    elif [ -f "./i18n.sh" ] && [ ! -L "./i18n.sh" ]; then
+        lib="./i18n.sh"
+    fi
+    if [ -n "$lib" ]; then
+        # shellcheck disable=SC1090
+        source "$lib"
+    fi
+}
+setupmno_t() {
+    local key="$1"
+    shift || true
+    printf '%s' "$key"
+}
+setupmno_load_i18n
+
 setupmno_is_wsl() {
     grep -qi microsoft /proc/sys/kernel/osrelease 2>/dev/null ||
         grep -qi microsoft /proc/version 2>/dev/null
@@ -90,8 +109,8 @@ setup_mno_return_to_installer() {
     fi
 
     if [ ! -e "$install_target" ]; then
-        whiptail --title "ERRO AO RETORNAR AO SETUP MNO" --msgbox \
-            "O instalador $install_target não foi encontrado.\n\nA sessão foi preservada, mas o menu não pode ser reaberto." \
+        whiptail --title "$(setupmno_t install.return_err_title)" --msgbox \
+            "$(setupmno_t install.return_not_found "$install_target")" \
             14 78 1>&2
         return 127
     fi
@@ -105,8 +124,8 @@ setup_mno_return_to_installer() {
     fi
     exec bash "$install_target"
 
-    whiptail --title "ERRO AO RETORNAR AO SETUP MNO" --msgbox \
-        "Não foi possível executar novamente o instalador $install_target." \
+    whiptail --title "$(setupmno_t install.return_err_title)" --msgbox \
+        "$(setupmno_t install.return_exec_fail "$install_target")" \
         12 76 1>&2
     return 127
 }
@@ -122,6 +141,11 @@ CONTATO_GITHUB="github.com/francisbreit"
 
 # --- SAIR ---
 do_exit() {
+    if declare -F setupmno_i18n_load >/dev/null 2>&1; then
+        unset SETUPMNO_LANG 2>/dev/null || true
+        _SETUPMNO_I18N_ACTIVE_LANG=""
+        setupmno_i18n_load
+    fi
     clear
     echo -e "\033[1;36m"
     echo "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
@@ -136,15 +160,15 @@ do_exit() {
     echo "▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓"
     echo -e "\033[0m"
     echo -e "\033[1;32m"
-    echo "  SETUP MNO FINALIZADO COM ÊXITO!"
-    echo "  P/ INICIAR: SEMPRE DIGITE 'setup-mno' NO TERMINAL"
+    setupmno_t install.exit_title; echo ""
+    setupmno_t install.exit_hint; echo ""
     echo ""
-    echo -e "   \033[1;35m🚀 COMANDO DE REATIVAÇÃO:\033[1;37m setup-mno"
-    echo -e "   \033[1;35m📡 CANAIS DE SUPORTE:"
+    echo -e "   \033[1;35m🚀 $(setupmno_t install.exit_cmd_label)\033[1;37m setup-mno"
+    echo -e "   \033[1;35m📡 $(setupmno_t install.exit_support_label)"
     echo -e "      \033[1;36m● WhatsApp: $CONTATO_WP"
     echo -e "      \033[1;36m● Email: $CONTATO_EMAIL"
     echo -e "      \033[1;36m● GitHub: $CONTATO_GITHUB"
-    echo -e "   \033[1;33m⚠️  SISTEMA PRONTO PARA OPERAÇÃO"
+    echo -e "   \033[1;33m⚠️  $(setupmno_t install.exit_ready)"
     echo -e "\033[0m"
     sleep 1
     exit 0
@@ -338,10 +362,10 @@ setupmno_validate_wsl_docker() {
 setupmno_validate_wsl_docker || exit $?
 
 phases=(
-    '1/4 - Checando Networks...'
-    '2/4 - Checando se possui Docker Swarm...'
-    '3/4 - Checando se possui Portainer...'
-    '4/4 - Checando se possui Traefik...'
+    "$(setupmno_t install.phase1)"
+    "$(setupmno_t install.phase2)"
+    "$(setupmno_t install.phase3)"
+    "$(setupmno_t install.phase4)"
 )
 
 export NEWT_COLORS='
@@ -402,14 +426,14 @@ setupmno_load_installation_type
 for i in $(seq 1 100); do
     sleep 0.05
     if [ $i -eq 100 ]; then
-        echo -e "XXX\n100\nConcluido!\nXXX"
+        echo -e "XXX\n100\n$(setupmno_t install.checking_done)\nXXX"
     elif [ $(($i % 25)) -eq 0 ]; then
         let "phase = $i / 25"
         echo -e "XXX\n$i\n${phases[phase]}\nXXX"
     else
         echo $i
     fi
-done | whiptail --title 'CHECANDO SERVIDOR' --gauge "${phases[0]}" 6 60 0
+done | whiptail --title "$(setupmno_t install.checking_title)" --gauge "${phases[0]}" 6 60 0
 clear
 
 # --- TRIAL ---
@@ -454,8 +478,8 @@ if [ ! -f "$TRIAL_FILE" ] || [ -L "$TRIAL_FILE" ] ||
     fi
     if [ ! -f "$TRIAL_FILE" ] || [ -L "$TRIAL_FILE" ] ||
        [ "$(stat -c '%s' "$TRIAL_FILE" 2>/dev/null || printf '0')" -gt 1024 ]; then
-        whiptail --title "ESTADO DE LICENÇA INVÁLIDO" --msgbox \
-            "O estado local do plano está ausente ou inseguro. Execute novamente o instalador oficial do Setup MNO para autenticar e reparar a instalação." 14 76
+        whiptail --title "$(setupmno_t install.license_invalid_title)" --msgbox \
+            "$(setupmno_t install.license_invalid_msg)" 14 76
         exit 41
     fi
 fi
@@ -478,8 +502,8 @@ DIAS_RESTANTES=$(( (DIFERENCA_SEGUNDOS / 86400) + 1 ))
 [ "$DIAS_RESTANTES" -lt 0 ] && DIAS_RESTANTES=0
 
 if ! write_trial_state; then
-    whiptail --title "ERRO AO SALVAR O PLANO" --msgbox \
-        "Não foi possível atualizar o estado local do plano com segurança. O menu não será aberto para evitar uma sessão inconsistente." 12 76
+    whiptail --title "$(setupmno_t install.plan_save_err_title)" --msgbox \
+        "$(setupmno_t install.plan_save_err_msg)" 12 76
     exit 41
 fi
 
@@ -537,10 +561,11 @@ setupmno_refresh_docker_state() {
 setupmno_refresh_docker_state
 
 setupmno_update_title() {
+    local lang_code="${SETUPMNO_LANG:-pt-BR}"
     if [ "$PLANO" == "trial pro" ]; then
-        TITULO="SETUP MNO v${VERSIONSETUP} - Plano: $PLANO 7 Dias - Restam: $DIAS_RESTANTES dias"
+        TITULO="$(setupmno_t install.title_trial "$VERSIONSETUP" "$PLANO" "$DIAS_RESTANTES" "$lang_code")"
     else
-        TITULO="SETUP MNO v${VERSIONSETUP} - Plano: $PLANO - Instalação: $INSTALL_TYPE"
+        TITULO="$(setupmno_t install.title_std "$VERSIONSETUP" "$PLANO" "$INSTALL_TYPE" "$lang_code")"
     fi
 }
 
@@ -573,8 +598,8 @@ run_app() {
     local domain_selection_status
     if [ "$script" = "setupmno_control" ]; then
         if control_center_installed; then
-            whiptail --title "SETUP MNO CONTROL CENTER" --msgbox \
-                "Já existe um Setup MNO Control Center neste servidor.\n\nSomente uma instalação é permitida por servidor." 12 72
+            whiptail --title "$(setupmno_t install.ctrl_exists_title)" --msgbox \
+                "$(setupmno_t install.ctrl_exists_msg)" 12 72
             return 0
         fi
         setupmno_ensure_control_runtime
@@ -616,8 +641,8 @@ run_app() {
 
 manage_cloudflare_domains() {
     if ! declare -F setupmno_domain_manage >/dev/null 2>&1; then
-        whiptail --title "GERENCIAR DOMÍNIOS CLOUDFLARE" --msgbox \
-            "O componente multidomínio não foi encontrado. Atualize ou reinstale o Setup MNO e tente novamente." 12 78
+        whiptail --title "$(setupmno_t install.domains_missing_title)" --msgbox \
+            "$(setupmno_t install.domains_missing_msg)" 12 78
         return 0
     fi
     setupmno_domain_manage || true
@@ -630,7 +655,7 @@ warn_heavy() {
     local app_name="$1"
     local ram_needed="$2"
     local response
-    response=$(whiptail --title "⚠️ ALERTA DE RECURSOS" --yesno "⚠️ ATENÇÃO: O $app_name consome aproximadamente $ram_needed de RAM.\n\nAntes de prosseguir, verifique se existem recursos suficientes disponíveis, caso contrário, você precisará fazer upgrade de servidor ou deletar outras aplicações.\n\nDeseja prosseguir com a instalação?" --fb 16 70 3>&1 1>&2 2>&3)
+    response=$(whiptail --title "$(setupmno_t install.heavy_title)" --yesno "$(setupmno_t install.heavy_msg "$app_name" "$ram_needed")" --fb 16 70 3>&1 1>&2 2>&3)
     if [[ $? -ne 0 ]]; then
         return 1
     fi
@@ -722,20 +747,20 @@ write_control_mfa_state() {
 }
 
 show_control_mfa_instructions() {
-    whiptail --title "COMO PREPARAR O MFA" --msgbox \
-        "O MFA opcional protege o Control Center por Cloudflare Access. No Zero Trust, habilite Access controls > Access settings > Allow multi-factor authentication (MFA) e permita TOTP, biometria ou chave de segurança. O token precisa de Access: Apps and Policies Write e Access: Organizations Read. Nenhuma credencial ou e-mail é salvo neste arquivo de preferência." \
+    whiptail --title "$(setupmno_t install.mfa_prep_title)" --msgbox \
+        "$(setupmno_t install.mfa_prep_msg)" \
         18 90
 }
 
 choose_control_mfa_preference() {
     local choice
     while true; do
-        choice=$(whiptail --title "SEGURANÇA DO CONTROL CENTER" --default-item "MFA" --menu \
-            "Esta instalação antiga ainda não registrou uma decisão. Escolha uma vez; a preferência será preservada nas próximas atualizações:" \
+        choice=$(whiptail --title "$(setupmno_t install.mfa_choose_title)" --default-item "MFA" --menu \
+            "$(setupmno_t install.mfa_choose_prompt)" \
             19 94 3 \
-            "MFA" "Ativar Cloudflare Access + segundo fator (RECOMENDADO)" \
-            "SEM_MFA" "Manter todos os acessos no modo original" \
-            "INSTRUCOES" "Ver instruções antes de escolher" \
+            "MFA" "$(setupmno_t install.mfa_opt_on)" \
+            "SEM_MFA" "$(setupmno_t install.mfa_opt_off)" \
+            "INSTRUCOES" "$(setupmno_t install.mfa_opt_help)" \
             3>&1 1>&2 2>&3) || return 130
         case "$choice" in
             MFA) write_control_mfa_state true false true legacy-upgrade; return $? ;;
@@ -772,13 +797,13 @@ ensure_control_mfa_decision() {
 
 configure_control_center_mfa() {
     if ! control_center_installed; then
-        whiptail --title "CONFIGURAR MFA CONTROL CENTER" --msgbox \
-            "Instale primeiro o Setup MNO Control Center. Sua preferência continuará registrada e será aplicada durante a instalação do painel." 13 82
+        whiptail --title "$(setupmno_t install.mfa_cfg_title)" --msgbox \
+            "$(setupmno_t install.mfa_cfg_need_ctrl)" 13 82
         return 0
     fi
     if [ ! -f /root/SetupLowCodeMno/setupmno_control.sh ] && [ ! -x /root/SetupLowCodeMno/setupmno_control ]; then
-        whiptail --title "CONFIGURAR MFA CONTROL CENTER" --msgbox \
-            "O script setupmno_control.sh não foi encontrado. Reinstale ou atualize o Setup MNO e tente novamente." \
+        whiptail --title "$(setupmno_t install.mfa_cfg_title)" --msgbox \
+            "$(setupmno_t install.mfa_cfg_missing)" \
             13 80
         return 0
     fi
@@ -835,19 +860,19 @@ reconcile_control_center_release() {
 }
 
 if ! ensure_control_mfa_decision; then
-    whiptail --title "PREFERÊNCIA DE MFA NÃO REGISTRADA" --msgbox \
-        "A escolha foi cancelada ou não pôde ser salva. Nenhuma configuração de acesso foi alterada. Execute setup-mno novamente para continuar." 14 84
+    whiptail --title "$(setupmno_t install.mfa_pending_title)" --msgbox \
+        "$(setupmno_t install.mfa_pending_msg)" 14 84
     exit 0
 fi
 
 if control_center_installed; then
     if ! reconcile_control_center_release; then
         whiptail --title "SETUP MNO CONTROL CENTER" --msgbox \
-            "A instalação existente foi preservada, mas o Control Center não pôde ser sincronizado agora.\n\nO menu principal continuará disponível para instalar e administrar as demais aplicações. Consulte o log informado antes de usar Catálogo, Blueprints ou Assistente." \
+            "$(setupmno_t install.ctrl_sync_fail)" \
             16 84
     elif ! ensure_control_center_runtime_access; then
         whiptail --title "SETUP MNO CONTROL CENTER" --msgbox \
-            "O Control Center foi preservado, mas o acesso somente leitura ao catálogo runtime não pôde ser confirmado.\n\nO menu principal continuará disponível. Reinstale o Setup MNO ou consulte o suporte antes de usar Catálogo, Blueprints ou Assistente." \
+            "$(setupmno_t install.ctrl_runtime_fail)" \
             16 82
     fi
     if control_mfa_state_valid &&
@@ -862,13 +887,13 @@ fi
 
 menu_mno_fleet_hub() {
     if [[ "$PLANO" = *free* ]]; then
-        whiptail --title "RECURSO EXCLUSIVO PRO" --msgbox \
-            "O recurso ⎇ MNO FLEET HUB (Vibe Ops) não está disponível no plano ${PLANO}.\n\nPara gerenciar múltiplos servidores e orquestrar sua frota com Zero Portas Abertas, faça o upgrade para o plano PRO.\n\nEntre em contato conosco:\n- WhatsApp: $CONTATO_WP\n\nPressione ENTER para voltar ao Menu Principal." 14 74
+        whiptail --title "$(setupmno_t install.fleet_pro_title)" --msgbox \
+            "$(setupmno_t install.fleet_pro_msg "$PLANO" "$CONTATO_WP")" 14 74
         return 0
     fi
     if [ "$INSTALL_TYPE" != "CLOUDFLARE_TUNNEL" ]; then
-        whiptail --title "MNO FLEET HUB — SEGURANÇA MÁXIMA" --msgbox \
-            "O MNO Fleet Hub exige a arquitetura Zero-Trust do Cloudflare Tunnel para proteger a comunicação da frota com Zero Portas Abertas no firewall.\n\nNo modo Tradicional, o Fleet Hub não está disponível para prevenir riscos de segurança.\n\nPara habilitar este recurso, reconfigure o Setup MNO escolhendo a Opção 2 (Cloudflare Tunnel)." 16 80
+        whiptail --title "$(setupmno_t install.fleet_tunnel_title)" --msgbox \
+            "$(setupmno_t install.fleet_tunnel_msg)" 16 80
         return 0
     fi
     local fleet_script="/root/SetupLowCodeMno/fleet-mode.sh"
@@ -877,26 +902,14 @@ menu_mno_fleet_hub() {
         bash "$fleet_script" menu || true
     else
         whiptail --title "MNO FLEET HUB" --msgbox \
-            "O componente MNO Fleet Hub não foi encontrado. Atualize ou reinstale o Setup MNO e tente novamente." 12 78
+            "$(setupmno_t install.fleet_missing)" 12 78
     fi
 }
 
 menu_setupmno_app_studio() {
     if [[ "$PLANO" = *free* ]]; then
-        whiptail --title "RECURSO EXCLUSIVO PRO" --msgbox \
-"O módulo 🚀 SETUP MNO APP STUDIO [BETA] é um recurso exclusivo dos planos PRO e PRO MASTER.
-
-Com ele você pode:
-• Fazer deploy a 1 clique de códigos gerados por IA (Cursor, Lovable, v0, Bolt)
-• Sincronizar e atualizar repositórios Git (GitHub/GitLab) com Zero-Downtime
-• Fazer deploy de imagens oficiais do Docker Hub
-• Conectar automaticamente ao PostgreSQL e Redis da VPS
-• Roteamento seguro via Cloudflare Tunnel ou Traefik com SSL automático
-
-Para desbloquear o App Studio e ter acesso à Academia MNO:
-👉 https://manualnegocioonline.com.br/pro
-
-Pressione ENTER para voltar ao Menu Principal." 18 76
+        whiptail --title "$(setupmno_t install.fleet_pro_title)" --msgbox \
+            "$(setupmno_t install.studio_pro_msg)" 18 76
         return 0
     fi
 
@@ -905,8 +918,16 @@ Pressione ENTER para voltar ao Menu Principal." 18 76
         bash "$appstudio_script"
     else
         whiptail --title "APP STUDIO" --msgbox \
-            "O componente Setup MNO App Studio não foi encontrado em $appstudio_script." 10 70
+            "$(setupmno_t install.studio_missing "$appstudio_script")" 10 70
     fi
+}
+
+change_setupmno_language() {
+    if declare -F setupmno_change_language_menu >/dev/null 2>&1; then
+        setupmno_change_language_menu
+        setupmno_update_title
+    fi
+    clear
 }
 
 # ===================== LOOP PRINCIPAL =====================
@@ -915,6 +936,7 @@ while true; do
 CONTROL_CENTER_MENU=()
 CONTROL_CENTER_FREE_MENU=()
 CONTROL_CENTER_MFA_MENU=("CONFIGURAR MFA CONTROL CENTER" "")
+LANGUAGE_MENU=("IDIOMA / LANGUAGE" "$(setupmno_t menu.lang_desc)")
 FLEET_HUB_MENU=("⎇ MNO FLEET HUB" "")
 APP_STUDIO_MENU=("🚀 SETUP MNO APP STUDIO [BETA]" "")
 if [[ "$PLANO" = *free* ]]; then
@@ -929,7 +951,7 @@ fi
 if [[ ! "$PLANO" = *free* ]]; then
 
 CHOICE=$(
-whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e pressione ENTER" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
     "ACTIVEPIECES" "" \
     "ADGUARDHOME" "" \
     "AFFINE" "" \
@@ -1089,15 +1111,16 @@ whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e p
     "WUZAP" "" \
     "WEKAN" "" \
     "${CONTROL_CENTER_MFA_MENU[@]}" \
-    "REINICIAR APPS/SERVIÇOS" "" \
-    "DELETAR APPS/STACKS" "" \
+    "REINICIAR APPS/SERVIÇOS" "$(setupmno_t menu.restart_desc)" \
+    "DELETAR APPS/STACKS" "$(setupmno_t menu.delete_desc)" \
     "GERENCIAR DOMÍNIOS CLOUDFLARE" "" \
-    "GERADOR DE REGISTROS DNS" "" \
-    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "" \
-    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "" \
+    "GERADOR DE REGISTROS DNS" "$(setupmno_t menu.dns_desc)" \
+    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "$(setupmno_t menu.essentials_desc)" \
+    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "$(setupmno_t menu.security_desc)" \
     "${FLEET_HUB_MENU[@]}" \
     "${APP_STUDIO_MENU[@]}" \
-    "SAIR" ""  3>&2 2>&1 1>&3
+    "${LANGUAGE_MENU[@]}" \
+    "SAIR" "$(setupmno_t menu.exit_desc)"  3>&2 2>&1 1>&3
 )
 
 [ -z "$CHOICE" ] && do_exit
@@ -1113,10 +1136,11 @@ case "$CHOICE" in
     "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR") run_app securitydiagnostic ;;
     "⎇ MNO FLEET HUB") menu_mno_fleet_hub ;;
     "🚀 SETUP MNO APP STUDIO [BETA]") menu_setupmno_app_studio ;;
+    "IDIOMA / LANGUAGE") change_setupmno_language ;;
     "SAIR") do_exit ;;
     *)
         if check_already_installed "$CHOICE"; then
-            whiptail --msgbox "Aviso: ${CHOICE} já está instalado. Não é permitido instalar mais de uma instância.\n\nDigite ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.already_installed "$CHOICE")" 12 70
             continue
         fi
         # Mapeamento nome -> script
@@ -1286,7 +1310,7 @@ fi
 
 if [ "$PLANO" == "free" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e pressione ENTER" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
     "CLICKHOUSE" ""   \
     "DATABASUS" ""   \
     "DIRECTUS" "" \
@@ -1448,15 +1472,16 @@ whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e p
     "WOOFED CRM" "PRO" \
     "WIKI.JS" "PRO" \
     "${CONTROL_CENTER_MFA_MENU[@]}" \
-    "REINICIAR APPS/SERVIÇOS" "" \
-    "DELETAR APPS/STACKS" "" \
+    "REINICIAR APPS/SERVIÇOS" "$(setupmno_t menu.restart_desc)" \
+    "DELETAR APPS/STACKS" "$(setupmno_t menu.delete_desc)" \
     "GERENCIAR DOMÍNIOS CLOUDFLARE" "" \
-    "GERADOR DE REGISTROS DNS" "" \
-    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "" \
-    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "" \
+    "GERADOR DE REGISTROS DNS" "$(setupmno_t menu.dns_desc)" \
+    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "$(setupmno_t menu.essentials_desc)" \
+    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "$(setupmno_t menu.security_desc)" \
     "${FLEET_HUB_MENU[@]}" \
     "${APP_STUDIO_MENU[@]}" \
-    "SAIR" ""  3>&2 2>&1 1>&3
+    "${LANGUAGE_MENU[@]}" \
+    "SAIR" "$(setupmno_t menu.exit_desc)"  3>&2 2>&1 1>&3
 )
 
 [ -z "$CHOICE" ] && do_exit
@@ -1472,14 +1497,15 @@ case "$CHOICE" in
     "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR") run_app securitydiagnostic ;;
     "⎇ MNO FLEET HUB") menu_mno_fleet_hub ;;
     "🚀 SETUP MNO APP STUDIO [BETA]") menu_setupmno_app_studio ;;
+    "IDIOMA / LANGUAGE") change_setupmno_language ;;
     "SAIR") do_exit ;;
     *)
         if check_already_installed "$CHOICE"; then
-            whiptail --msgbox "Aviso: ${CHOICE} já está instalado. Não é permitido instalar mais de uma instância.\n\nDigite ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.already_installed "$CHOICE")" 12 70
             continue
         fi
         if [ "$CHOICE" != "SETUP MNO CONTROL CENTER" ] && [[ ("$CHOICE" == "AFFINE") || ("$CHOICE" == "APPSMITH") || ("$CHOICE" == "AUTOGEN STUDIO") || ("$CHOICE" == "BASEROW") || ("$CHOICE" == "BYTEBASE") || ("$CHOICE" == "BOTPRESS") || ("$CHOICE" == "CAL.COM") || ("$CHOICE" == "DOCUMENSO") || ("$CHOICE" == "DOCUSEAL") || ("$CHOICE" == "DOZZLE") || ("$CHOICE" == "EVOAI + EVOLUTION 2.0 + MINIO*") || ("$CHOICE" == "IMMICH") || ("$CHOICE" == "HOME ASSISTANT") || ("$CHOICE" == "HOMEPAGE") || ("$CHOICE" == "HOPPSCOTCH") || ("$CHOICE" == "HUMHUB") || ("$CHOICE" == "KRAYIN CRM") || ("$CHOICE" == "LANGFUSE + MINIO + CLICKHOUSE*") || ("$CHOICE" == "LITELLM") || ("$CHOICE" == "LINKWARDEN") || ("$CHOICE" == "MAUTIC 4 WHATSAPP MKT") || ("$CHOICE" == "MAUTIC 6 WHATSAPP MKT") || ("$CHOICE" == "MAUTIC 7 WHATSAPP MKT") || ("$CHOICE" == "MATOMO") || ("$CHOICE" == "NEXTCLOUD") || ("$CHOICE" == "OPEN PROJECT") || ("$CHOICE" == "TWENTY CRM") || ("$CHOICE" == "TYPEBOT + MINIO*") || ("$CHOICE" == "OPENCLAW") || ("$CHOICE" == "DISCOURSE") || ("$CHOICE" == "GHOST") || ("$CHOICE" == "GLANCE") || ("$CHOICE" == "IT-TOOLS") || ("$CHOICE" == "COGNEE") || ("$CHOICE" == "MEMGRAPH") || ("$CHOICE" == "NEO4J") || ("$CHOICE" == "NETDADA") || ("$CHOICE" == "OPENFANG") || ("$CHOICE" == "OPENOBSERVE") || ("$CHOICE" == "PAPERCLIP") || ("$CHOICE" == "NAVIDROME") || ("$CHOICE" == "SEARXNG") || ("$CHOICE" == "SYNCTHING") || ("$CHOICE" == "OPENCLAW + QDRANT + NEO4J + COGNEE + SEARXNG*") || ("$CHOICE" == "HERMES AGENT") || ("$CHOICE" == "CHATWOOTORIG + EVOLUTIONN 2.0 + RABBITMQ + MINIO*") || ("$CHOICE" == "CHATWOOTORIG (DESBLOQUEADO) + EVOLUTIONN 2.0 + RABBITMQ + MINIO*") || ("$CHOICE" == "CHATWOOT AI CUSTOMER SERVICE*") || ("\$CHOICE" == "DIFY") || ("\$CHOICE" == "CHANGEDETECTION.IO") ]]; then
-            whiptail --msgbox "A ferramenta ${CHOICE} não está disponível no plano free.\n\nEntre em contato conosco:\n- WhatsApp: $CONTATO_WP e adquira o plano PRO.\n\nPressione ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.free_locked "$CHOICE" "free" "$CONTATO_WP")" 12 70
             continue
         fi
         case "$CHOICE" in
@@ -1646,7 +1672,7 @@ fi
 
 if [ "$PLANO" == "free1" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e pressione ENTER" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
     "DATABASUS" ""   \
     "EVOLUTION 2.0 API PADRÃO" ""  \
     "EVOLUTION CRM" ""  \
@@ -1800,15 +1826,16 @@ whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e p
     "WUZAP" "PRO" \
     "WEKAN" "PRO" \
     "${CONTROL_CENTER_MFA_MENU[@]}" \
-    "REINICIAR APPS/SERVIÇOS" "" \
-    "DELETAR APPS/STACKS" "" \
+    "REINICIAR APPS/SERVIÇOS" "$(setupmno_t menu.restart_desc)" \
+    "DELETAR APPS/STACKS" "$(setupmno_t menu.delete_desc)" \
     "GERENCIAR DOMÍNIOS CLOUDFLARE" "" \
-    "GERADOR DE REGISTROS DNS" "" \
-    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "" \
-    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "" \
+    "GERADOR DE REGISTROS DNS" "$(setupmno_t menu.dns_desc)" \
+    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "$(setupmno_t menu.essentials_desc)" \
+    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "$(setupmno_t menu.security_desc)" \
     "${FLEET_HUB_MENU[@]}" \
     "${APP_STUDIO_MENU[@]}" \
-    "SAIR" ""  3>&2 2>&1 1>&3
+    "${LANGUAGE_MENU[@]}" \
+    "SAIR" "$(setupmno_t menu.exit_desc)"  3>&2 2>&1 1>&3
 )
 
 [ -z "$CHOICE" ] && do_exit
@@ -1824,14 +1851,15 @@ case "$CHOICE" in
     "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR") run_app securitydiagnostic ;;
     "⎇ MNO FLEET HUB") menu_mno_fleet_hub ;;
     "🚀 SETUP MNO APP STUDIO [BETA]") menu_setupmno_app_studio ;;
+    "IDIOMA / LANGUAGE") change_setupmno_language ;;
     "SAIR") do_exit ;;
     *)
         if check_already_installed "$CHOICE"; then
-            whiptail --msgbox "Aviso: ${CHOICE} já está instalado. Não é permitido instalar mais de uma instância.\n\nDigite ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.already_installed "$CHOICE")" 12 70
             continue
         fi
         if [ "$CHOICE" != "SETUP MNO CONTROL CENTER" ] && [[ ("$CHOICE" != "DATABASUS") && ("$CHOICE" != "EVOLUTION 2.0 API PADRÃO") && ("$CHOICE" != "N8N V2 - FILA (QUEUE)") && ("$CHOICE" != "N8N V3 - FILA (QUEUE)") && ("$CHOICE" != "PGADMIN4") && ("$CHOICE" != "MINIO") && ("$CHOICE" != "REDIS") && ("$CHOICE" != "EVOLUTION CRM") && ("$CHOICE" != "EVOLUTION GO") && ("$CHOICE" != "EVO NEXUS") && ("$CHOICE" != "WAHA API") ]]; then
-            whiptail --msgbox "A ferramenta ${CHOICE} não está disponível no plano free1.\n\nEntre em contato conosco:\n- WhatsApp: $CONTATO_WP e adquira o plano PRO.\n\nPressione ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.free_locked "$CHOICE" "free1" "$CONTATO_WP")" 12 70
             continue
         fi
         case "$CHOICE" in
@@ -1998,7 +2026,7 @@ fi
 
 if [ "$PLANO" == "free2" ]; then
 CHOICE=$(
-whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e pressione ENTER" 20 70 10 \
+whiptail --title "$TITULO" --menu "$(setupmno_t menu.select_app)" 20 70 10 \
     "EVOLUTION 2.0 API PADRÃO" ""  \
     "EVOLUTION CRM" ""  \
     "EVOLUTION GO" ""  \
@@ -2152,15 +2180,16 @@ whiptail --title "$TITULO" --menu "Selecione um App: Use as setas do teclado e p
     "WUZAP" "PRO" \
     "WEKAN" "PRO" \
     "${CONTROL_CENTER_MFA_MENU[@]}" \
-    "REINICIAR APPS/SERVIÇOS" "" \
-    "DELETAR APPS/STACKS" "" \
+    "REINICIAR APPS/SERVIÇOS" "$(setupmno_t menu.restart_desc)" \
+    "DELETAR APPS/STACKS" "$(setupmno_t menu.delete_desc)" \
     "GERENCIAR DOMÍNIOS CLOUDFLARE" "" \
-    "GERADOR DE REGISTROS DNS" "" \
-    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "" \
-    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "" \
+    "GERADOR DE REGISTROS DNS" "$(setupmno_t menu.dns_desc)" \
+    "ESSENCIAIS EDITÁVEIS NO PORTAINER" "$(setupmno_t menu.essentials_desc)" \
+    "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "$(setupmno_t menu.security_desc)" \
     "${FLEET_HUB_MENU[@]}" \
     "${APP_STUDIO_MENU[@]}" \
-    "SAIR" ""  3>&2 2>&1 1>&3
+    "${LANGUAGE_MENU[@]}" \
+    "SAIR" "$(setupmno_t menu.exit_desc)"  3>&2 2>&1 1>&3
 )
 
 [ -z "$CHOICE" ] && do_exit
@@ -2176,14 +2205,15 @@ case "$CHOICE" in
     "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR") run_app securitydiagnostic ;;
     "⎇ MNO FLEET HUB") menu_mno_fleet_hub ;;
     "🚀 SETUP MNO APP STUDIO [BETA]") menu_setupmno_app_studio ;;
+    "IDIOMA / LANGUAGE") change_setupmno_language ;;
     "SAIR") do_exit ;;
     *)
         if check_already_installed "$CHOICE"; then
-            whiptail --msgbox "Aviso: ${CHOICE} já está instalado. Não é permitido instalar mais de uma instância.\n\nDigite ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.already_installed "$CHOICE")" 12 70
             continue
         fi
         if [ "$CHOICE" != "SETUP MNO CONTROL CENTER" ] && [[ ("$CHOICE" != "OPENCLAW") && ("$CHOICE" != "EVOLUTION 2.0 API PADRÃO") && ("$CHOICE" != "N8N V2 - FILA (QUEUE)") && ("$CHOICE" != "N8N V3 - FILA (QUEUE)") && ("$CHOICE" != "PGADMIN4") && ("$CHOICE" != "MINIO") && ("$CHOICE" != "REDIS") && ("$CHOICE" != "EVOLUTION CRM") && ("$CHOICE" != "EVOLUTION GO") && ("$CHOICE" != "EVO NEXUS") && ("$CHOICE" != "WAHA API") ]]; then
-            whiptail --msgbox "A ferramenta ${CHOICE} não está disponível no plano free2.\n\nEntre em contato conosco:\n- WhatsApp: $CONTATO_WP e adquira o plano PRO.\n\nPressione ENTER para voltar ao Menu Principal." 12 70
+            whiptail --msgbox "$(setupmno_t menu.free_locked "$CHOICE" "free2" "$CONTATO_WP")" 12 70
             continue
         fi
         case "$CHOICE" in

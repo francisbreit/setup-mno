@@ -38,6 +38,11 @@ reset="\e[0m"
 SETUPMNO_DOCKERSWARM_APT_LOG="/tmp/setupmno-dockerswarm-apt.log"
 setupmno_gauge_heartbeat_pid=""
 
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+
 setupmno_apt() {
     env \
         DEBIAN_FRONTEND=noninteractive \
@@ -54,15 +59,20 @@ setupmno_apt() {
 }
 
 setupmno_gauge_heartbeat_loop() {
-    local percent="$1" message="$2" started now elapsed frame=0
+    local percent="$1" message="$2" started now elapsed frame=0 elapsed_fmt
     local -a frames=('|' '/' '-' '\')
     printf -v started '%(%s)T' -1
     while :; do
         printf -v now '%(%s)T' -1
         elapsed=$((now - started))
-        printf 'XXX\n%s\n%s  [%s]  Processando há %02d:%02d\nXXX\n' \
-            "$percent" "$message" "${frames[$frame]}" \
-            "$((elapsed / 60))" "$((elapsed % 60))"
+        if [ "${SETUPMNO_LANG:-pt-BR}" != "pt-BR" ] && declare -F setupmno_t >/dev/null 2>&1; then
+            elapsed_fmt=$(setupmno_t ds.processing "$((elapsed / 60))" "$((elapsed % 60))")
+            printf 'XXX\n%s\n%s  [%s]  %s\nXXX\n' "$percent" "$message" "${frames[$frame]}" "$elapsed_fmt"
+        else
+            printf 'XXX\n%s\n%s  [%s]  Processando há %02d:%02d\nXXX\n' \
+                "$percent" "$message" "${frames[$frame]}" \
+                "$((elapsed / 60))" "$((elapsed % 60))"
+        fi
         frame=$(((frame + 1) % ${#frames[@]}))
         sleep 1
     done
@@ -85,6 +95,12 @@ setupmno_stop_gauge_heartbeat() {
 setupmno_run_apt_step() {
     local percent="$1" message="$2" status
     shift 2
+    case "$message" in
+        "ATUALIZANDO O ÍNDICE DE PACOTES...") message=$(setupmno_t ds.apt_step1) ;;
+        "INSTALANDO DEPENDÊNCIAS DO SETUP MNO...") message=$(setupmno_t ds.apt_step2) ;;
+        "VALIDANDO O REPOSITÓRIO DO DOCKER...") message=$(setupmno_t ds.apt_step3) ;;
+        "INSTALANDO DOCKER ENGINE 2/4...") message=$(setupmno_t ds.apt_step4) ;;
+    esac
     setupmno_start_gauge_heartbeat "$percent" "$message"
     setupmno_apt "$@" >>"$SETUPMNO_DOCKERSWARM_APT_LOG" 2>&1
     status=$?
@@ -183,20 +199,20 @@ write_control_mfa_state() {
 }
 
 show_control_mfa_instructions() {
-    whiptail --title "COMO PREPARAR O MFA" --msgbox \
-        "O MFA será usado pelo Setup MNO Control Center, não pelo login do Portainer. Nesta etapa registramos apenas sua escolha; o domínio e o e-mail do Control Center serão solicitados quando o painel for instalado.\n\n1. Abra dash.cloudflare.com e entre em Zero Trust.\n2. Acesse Access controls > Access settings.\n3. Habilite Allow multi-factor authentication (MFA).\n4. Permita Authenticator application (TOTP), biometria ou chave de segurança.\n5. O token do Setup precisará de Access: Apps and Policies Write e Access: Organizations Read.\n\nVocê poderá alterar esta escolha depois em CONFIGURAR MFA CONTROL CENTER." \
+    whiptail --title "$(setupmno_t ds.mfa_prep_title)" --msgbox \
+        "$(setupmno_t ds.mfa_prep_msg)" \
         23 92
 }
 
 choose_control_mfa_preference() {
     local choice
     while true; do
-        choice=$(whiptail --title "SEGURANÇA DO CONTROL CENTER" --default-item "MFA" --menu \
-            "Escolha uma única vez como deseja proteger o futuro Setup MNO Control Center. Esta decisão ficará registrada e não será perguntada novamente nas próximas atualizações:" \
+        choice=$(whiptail --title "$(setupmno_t ds.mfa_title)" --default-item "MFA" --menu \
+            "$(setupmno_t ds.mfa_prompt)" \
             19 94 3 \
-            "MFA" "Ativar Cloudflare Access + segundo fator (RECOMENDADO)" \
-            "SEM_MFA" "Manter Tunnel direto, login local e Terminal Remoto" \
-            "INSTRUCOES" "Ver o passo a passo antes de escolher" \
+            "MFA" "$(setupmno_t ds.mfa_opt_on)" \
+            "SEM_MFA" "$(setupmno_t ds.mfa_opt_off)" \
+            "INSTRUCOES" "$(setupmno_t ds.mfa_opt_help)" \
             3>&1 1>&2 2>&3) || return 130
         case "$choice" in
             MFA) CONTROL_MFA_DESIRED="true"; CONTROL_MFA_PENDING="true"; return 0 ;;
@@ -219,8 +235,8 @@ offer_control_center_installation() {
         return 0
     fi
 
-    if whiptail --title "SETUP MNO CONTROL CENTER (OPCIONAL)" --yesno \
-        "Deseja instalar agora o Setup MNO Control Center?\n\nEle adiciona uma interface web para acompanhar o servidor, consultar o catálogo, visualizar Blueprints, usar o Assistente MNO e abrir o Instalador Seguro.\n\nA instalação é opcional. Se escolher NÃO, o Setup MNO continuará funcionando normalmente e você poderá instalar o Control Center depois pelo menu principal." \
+    if whiptail --title "$(setupmno_t ds.ctrl_offer_title)" --yesno \
+        "$(setupmno_t ds.ctrl_offer_msg)" \
         20 82; then
         clear
         SETUPMNO_INSTALLATION_TYPE="$INSTALL_CHOICE" "$installer"
@@ -1307,15 +1323,15 @@ fi
 
 if [ "$IS_WSL" -eq 1 ]; then
     # Se for WSL2, força Cloudflare Tunnel e avisa o usuário
-    whiptail --title "AMBIENTE LOCAL DETECTADO" --msgbox "⚠️ AMBIENTE WINDOWS/MAC (WSL2) DETECTADO!\n\nPara garantir que suas automações funcionem perfeitamente na sua máquina local e consigam furar o bloqueio do seu roteador de internet, o modo TRADICIONAL foi desabilitado.\n\nA instalação prosseguirá obrigatoriamente usando CLOUDFLARE TUNNEL." 15 70
+    whiptail --title "$(setupmno_t ds.wsl_title)" --msgbox "$(setupmno_t ds.wsl_msg)" 15 70
     INSTALL_CHOICE="CLOUDFLARE_TUNNEL"
 else
     # Se for VPS na Nuvem, exibe o menu normal
     INSTALL_CHOICE=$(
-        whiptail --title "TIPO DE INSTALAÇÃO" --menu "Escolha o tipo de configuração do proxy reverso:" 15 70 3 \
-            "TRADICIONAL" "Apenas Traefik (Menos Seguro)" \
-            "CLOUDFLARE_TUNNEL" "Cloudflare Tunnel + Traefik (Mais Seguro)" \
-            "SAIR" "Abortar a instalação" 3>&2 2>&1 1>&3
+        whiptail --title "$(setupmno_t ds.mode_title)" --menu "$(setupmno_t ds.mode_prompt)" 15 70 3 \
+            "TRADICIONAL" "$(setupmno_t ds.mode_trad)" \
+            "CLOUDFLARE_TUNNEL" "$(setupmno_t ds.mode_cf)" \
+            "SAIR" "$(setupmno_t ds.mode_exit)" 3>&2 2>&1 1>&3
         )
 fi
 
@@ -2783,7 +2799,7 @@ fi
 #
 sleep 5
 echo -e "XXX\n76\nINSTALANDO REDIS, POSTGRES E PGBOUNCER 4/4 - CONCLUIDO \nXXX"
-#}|whiptail --title "SETUP MNO - FERRAMENTAS ESSENCIAIS" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+#}|whiptail --title "$(setupmno_t ds.gauge_title)" --gauge "$(setupmno_t ds.gauge_wait)" 6 60 0
 
 
 
@@ -2894,7 +2910,7 @@ else
     $SHELL
 
 fi
-}|whiptail --title "SETUP MNO - FERRAMENTAS ESSENCIAIS" --gauge "Aguarde a instalação dos ítens necessários" 6 60 0
+}|whiptail --title "$(setupmno_t ds.gauge_title)" --gauge "$(setupmno_t ds.gauge_wait)" 6 60 0
 INSTALL_GAUGE_STATUS=$?
 set +o pipefail
 if [ "$INSTALL_GAUGE_STATUS" -ne 0 ]; then

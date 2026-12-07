@@ -1,4 +1,10 @@
 #!/usr/bin/bash
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+exit_word=$(setupmno_t common.exit)
+
 while true; do
 
 clear
@@ -7,30 +13,27 @@ clear
 echo ""
 echo ""
 echo -e "\e[93m======================================================================\e[0m"
-echo -e "\e[93m=              \e[33mDELETAR APPS: REMOÇÃO DE STACKS DO DOCKER.            =\e[0m"
-echo -e "\e[93m=              \e[33mSempre verifique se você possui backups.              =\e[0m"
+echo -e "\e[93m=              \e[33m$(setupmno_t uninstall.header_title)            =\e[0m"
+echo -e "\e[93m=              \e[33m$(setupmno_t uninstall.header_sub)              =\e[0m"
 echo -e "\e[93m=====≈================================================================\e[0m" 
-echo "Atenção! Você poderá desinstalar aplicativos instalados por este instalador"                                
-echo "Para deletar  um APP, digite o NUMERO da opção desejada e tecle enter:"
+setupmno_t uninstall.info1; echo ""
+setupmno_t uninstall.info2; echo ""
 echo ""
 
-PS3="Escolha qual o número do stack acima que deseja deletar: "
+PS3="$(setupmno_t uninstall.ps3)"
 names=$(docker stack ls --format "{{.Name}}") 
-words=( $items )
-    select name in ${names} sair; do
-if [ "$name" != "sair" ]; then
-echo "Atenção: Tenha certeza que você tenha na pasta raiz o arquivo de backup $name.yaml"
-  read -p "Você tem certeza que quer deletar o stack $name? (y/n): " confirma2
+    select name in ${names} "${exit_word}"; do
+if [ "$name" != "${exit_word}" ]; then
+setupmno_t uninstall.warn "$name"; echo ""
+  read -p "$(setupmno_t uninstall.confirm "$name")" confirma2
 else
-  #cd && cd SetupLowCodeMno && ./install
-  #exit 0
   cd /
   cd
   exit 0
 
 
 fi
-if [ "$confirma2" == "y" ]; then
+if [ "$confirma2" == "y" ] || [ "$confirma2" == "Y" ] || [ "$confirma2" == "s" ] || [ "$confirma2" == "S" ]; then
 
 docker stack remove always $name.yaml $name &&  
 break
@@ -39,7 +42,7 @@ else
     break
 fi
 
-    [[ $name == sair ]] && break
+    [[ $name == "${exit_word}" ]] && break
     done
 done
 

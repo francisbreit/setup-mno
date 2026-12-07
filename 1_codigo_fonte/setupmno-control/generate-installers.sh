@@ -119,6 +119,7 @@ bash "$project_dir/wsl-docker-preflight_test.sh"
 bash "$project_dir/debian13-apt-recovery_test.sh"
 bash "$project_dir/apt-noninteractive_test.sh"
 bash "$project_dir/bootstrap-handoff_test.sh"
+bash "$project_dir/i18n_test.sh"
 bash -n "$project_dir/bootstrap-publication-gate.sh"
 bash "$project_dir/catalog-html-count_test.sh"
 bash "$project_dir/sre-read-only_test.sh"
@@ -250,7 +251,7 @@ for architecture in x86 arm; do
             "$start_script" >&2
         exit 1
     }
-    [ "$(grep -Fc '"DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" ""' "$install_script")" -eq 4 ]
+    [ "$(grep -Fc '"DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" "$(setupmno_t menu.security_desc)"' "$install_script")" -eq 4 ]
     [ "$(grep -Fc '"DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR") run_app securitydiagnostic ;;' "$install_script")" -eq 4 ]
     ! grep -Fq 'show_server_security_diagnostic()' "$install_script"
     grep -Fq -- '-o securitydiagnostic -f securitydiagnostic.sh' "$start_script"
@@ -264,7 +265,8 @@ for architecture in x86 arm; do
     ! grep -Fq 'ATUALIZAR CONTROL CENTER' "$install_script"
     grep -Fq 'control_center_installed()' "$foundation_script"
     grep -Fq 'offer_control_center_installation()' "$foundation_script"
-    grep -Fq 'A instalação é opcional.' "$foundation_script"
+    grep -Fq 'ds.ctrl_offer_msg' "$foundation_script" &&
+    grep -Fq 'A instalação é opcional.' "$source_root/$architecture/SetupLowCodeMno/i18n/pt-BR.lang"
     [ "$(grep -Fc '"${CONTROL_CENTER_MENU[@]}"' "$install_script")" -eq 1 ]
     [ "$(grep -Fc '"${CONTROL_CENTER_FREE_MENU[@]}"' "$install_script")" -eq 3 ]
     [ "$(grep -Fc '"${CONTROL_CENTER_MFA_MENU[@]}"' "$install_script")" -eq 4 ]
@@ -1248,6 +1250,7 @@ count_pro_menu() {
                 name != "GERADOR DE REGISTROS DNS" &&
                 name != "ESSENCIAIS EDITÁVEIS NO PORTAINER" &&
                 name != "DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR" &&
+                name != "${LANGUAGE_MENU[@]}" &&
                 name != "SAIR" &&
                 name !~ /^─+$/) count++
         }

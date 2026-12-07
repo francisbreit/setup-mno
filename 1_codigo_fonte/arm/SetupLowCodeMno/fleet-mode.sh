@@ -4,6 +4,11 @@
 set -euo pipefail
 umask 077
 
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+
 CONTROL_DIR="${SETUPMNO_CONTROL_DIR:-/root/SetupLowCodeMno/.control}"
 ENV_FILE="$CONTROL_DIR/environment.json"
 
@@ -193,29 +198,30 @@ show_menu() {
     current_mode=$(get_status)
     current_role=$(get_role)
 
-    local status_desc="DESATIVADO (Modo Simples Standalone)"
+    local status_desc
+    status_desc=$(setupmno_t fleet.status_disabled)
     case "$current_mode" in
         master)
             if [ "$current_role" = "standby" ]; then
-                status_desc="ATIVADO (Torre Master · Cockpit Standby / Passiva)"
+                status_desc=$(setupmno_t fleet.status_master_standby)
             else
-                status_desc="ATIVADO (Torre Master · Primária Ativa 24/7)"
+                status_desc=$(setupmno_t fleet.status_master_active)
             fi
             ;;
-        worker) status_desc="ATIVADO (Nó Operário Subordinado)" ;;
+        worker) status_desc=$(setupmno_t fleet.status_worker) ;;
     esac
 
     local fleet_choice
-    fleet_choice=$(whiptail --title "MNO FLEET HUB — GESTÃO DE SERVIDORES" --menu \
-        "Estado Atual: $status_desc\n\nSelecione uma opção:" 22 78 8 \
-        "1" "Manter Modo Simples Standalone (Desativado - 0 MB overhead)" \
-        "2" "Ativar como Torre Master (Torre de Controle no WSL2 ou VPS)" \
-        "3" "Conectar à Frota como Nó Operário (Subordinado à Torre Master)" \
-        "4" "Ver Informações de Pareamento (ID e Token do Nó)" \
-        "5" "Clone, Transferência e Backup de Aplicações da Frota" \
-        "6" "Sincronizar Inventário de outra Torre Master (Master-to-Master)" \
-        "7" "Alternar Papel da Torre Master (Ativa 24/7 ⇄ Cockpit Standby)" \
-        "8" "Voltar ao Menu Principal" \
+    fleet_choice=$(whiptail --title "$(setupmno_t fleet.menu_title)" --menu \
+        "$(setupmno_t fleet.menu_prompt "$status_desc")" 22 78 8 \
+        "1" "$(setupmno_t fleet.opt1)" \
+        "2" "$(setupmno_t fleet.opt2)" \
+        "3" "$(setupmno_t fleet.opt3)" \
+        "4" "$(setupmno_t fleet.opt4)" \
+        "5" "$(setupmno_t fleet.opt5)" \
+        "6" "$(setupmno_t fleet.opt6)" \
+        "7" "$(setupmno_t fleet.opt7)" \
+        "8" "$(setupmno_t fleet.opt8)" \
         3>&1 1>&2 2>&3) || return 0
 
     case "$fleet_choice" in

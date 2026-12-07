@@ -1,5 +1,10 @@
 #!/usr/bin/bash
 
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+
 # --- DIAGNÓSTICO DE SEGURANÇA DO SERVIDOR (P0 / SOMENTE LEITURA) ---
 security_diagnostic_config_value() {
     local key="$1"
@@ -255,21 +260,16 @@ show_server_security_diagnostic() {
     recommendations+="[PROVEDORA] Security Groups, NSG/Security Lists e firewalls externos não podem ser confirmados apenas de dentro do servidor.\n"
     [ "$score" -ge 0 ] || score=0
     if [ "$score" -ge 90 ]; then
-        rating="BOA"
+        rating=$(setupmno_t secdiag.rating_good)
     elif [ "$score" -ge 75 ]; then
-        rating="ATENÇÃO"
+        rating=$(setupmno_t secdiag.rating_warn)
     elif [ "$score" -ge 50 ]; then
-        rating="RISCO ALTO"
+        rating=$(setupmno_t secdiag.rating_high)
     else
-        rating="RISCO CRÍTICO"
+        rating=$(setupmno_t secdiag.rating_crit)
     fi
 
-    page_summary="DIAGNÓSTICO LOCAL DE SEGURANÇA SSH — SOMENTE LEITURA\n"
-    page_summary+="Nenhum arquivo, serviço, porta, firewall ou credencial foi alterado.\n\n"
-    page_summary+="RESUMO\nÍndice local SSH: ${score}/100 — ${rating}\n"
-    page_summary+="Achados: ${critical_count} crítico(s), ${high_count} alto(s), ${medium_count} médio(s), ${info_count} informativo(s)\n\n"
-    page_summary+="AMBIENTE\nSistema: ${os_pretty}\nKernel: ${kernel_version}\nAmbiente: ${environment}\n"
-    page_summary+="Virtualização: ${virtualization}\nProvedor: ${provider_hint}"
+    page_summary=$(setupmno_t secdiag.summary_hdr "$score" "$rating" "$critical_count" "$high_count" "$medium_count" "$info_count" "$os_pretty" "$kernel_version" "$environment" "$virtualization" "$provider_hint")
 
     page_ssh="OPENSSH — CONFIGURAÇÃO EFETIVA\n\n"
     page_ssh+="Versão: ${ssh_version}\nValidação: ${syntax_status}\nssh.service: ${ssh_service}\nssh.socket: ${ssh_socket}\nPortas: ${ports}\n"
@@ -293,17 +293,17 @@ show_server_security_diagnostic() {
     fi
 
     if command -v whiptail >/dev/null 2>&1; then
-        whiptail --title "DIAGNÓSTICO DE SEGURANÇA — 1/4" --ok-button "CONTINUAR" \
+        whiptail --title "$(setupmno_t secdiag.title_fmt 1)" --ok-button "$(setupmno_t secdiag.btn_continue)" \
             --msgbox "$(printf '%b' "$page_summary")" 20 78 1>&2 || { clear; return 0; }
-        whiptail --title "DIAGNÓSTICO DE SEGURANÇA — 2/4" --ok-button "CONTINUAR" \
+        whiptail --title "$(setupmno_t secdiag.title_fmt 2)" --ok-button "$(setupmno_t secdiag.btn_continue)" \
             --msgbox "$(printf '%b' "$page_ssh")" 22 78 1>&2 || { clear; return 0; }
-        whiptail --title "DIAGNÓSTICO DE SEGURANÇA — 3/4" --ok-button "CONTINUAR" \
+        whiptail --title "$(setupmno_t secdiag.title_fmt 3)" --ok-button "$(setupmno_t secdiag.btn_continue)" \
             --msgbox "$(printf '%b' "$page_access")" 18 78 1>&2 || { clear; return 0; }
-        whiptail --title "DIAGNÓSTICO DE SEGURANÇA — 4/4" --ok-button "VOLTAR AO MENU" \
+        whiptail --title "$(setupmno_t secdiag.title_fmt 4)" --ok-button "$(setupmno_t secdiag.btn_back)" \
             --msgbox "$(printf '%b' "$page_recommendations")" 22 78 1>&2
     else
         printf '%b\n' "$report"
-        printf '\nPressione ENTER para voltar ao menu.'
+        printf '\n%s' "$(setupmno_t common.press_enter_menu)"
         read -r _
     fi
     clear

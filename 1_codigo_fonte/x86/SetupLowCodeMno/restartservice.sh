@@ -1,4 +1,10 @@
 #!/usr/bin/bash
+setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
+for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
+    [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
+done
+exit_word=$(setupmno_t common.exit)
+
 while true; do
 
 clear
@@ -7,29 +13,26 @@ clear
 echo ""
 echo ""
 echo -e "\e[93m======================================================================\e[0m"
-echo -e "\e[93m=              \e[33mReiniciar Serviços: RESTART          =\e[0m"
-echo -e "\e[93m=              \e[33mUso avançado.                        =\e[0m"
+echo -e "\e[93m=              \e[33m$(setupmno_t restart.header_title)          =\e[0m"
+echo -e "\e[93m=              \e[33m$(setupmno_t restart.header_sub)                        =\e[0m"
 echo -e "\e[93m=====≈================================================================\e[0m" 
-echo "Atenção! Você poderá reiniciar todos os serviços ativos"                                
-echo "Para reiniciar um APP, digite o NUMERO da opção desejada e tecle enter:"
+setupmno_t restart.info1; echo ""
+setupmno_t restart.info2; echo ""
 echo ""
 
-PS3="Escolha qual o número do serviço acima que deseja reiniciar: "
+PS3="$(setupmno_t restart.ps3)"
 names=$(docker service ls --format "{{.Name}}") 
-words=( $items )
-    select name in ${names} sair; do
-if [ "$name" != "sair" ]; then
-echo "Atenção: O seu serviço de nome $name será reiniciado e voltará ao normal após alguns instantes"
-  read -p "Você tem certeza que quer reinciar o serviço $name? (y/n): " confirma2
+    select name in ${names} "${exit_word}"; do
+if [ "$name" != "${exit_word}" ]; then
+setupmno_t restart.warn "$name"; echo ""
+  read -p "$(setupmno_t restart.confirm "$name")" confirma2
 else
-  # cd && cd SetupLowCodeMno && ./install
-  #exit 0
   cd /
   cd
   exit 0
 
 fi
-if [ "$confirma2" == "y" ]; then
+if [ "$confirma2" == "y" ] || [ "$confirma2" == "Y" ] || [ "$confirma2" == "s" ] || [ "$confirma2" == "S" ]; then
 
 docker service update --force $name &&  
 break
@@ -39,7 +42,7 @@ else
     break
 fi
 
-    [[ $name == sair ]] && exit 0
+    [[ $name == "${exit_word}" ]] && exit 0
     done
 done
 
