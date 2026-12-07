@@ -54,7 +54,7 @@ docker_log="$test_dir/docker.log"
 : >"$log_file"
 : >"$docker_log"
 
-for function_name in progress heartbeat_loop stop_heartbeat run_with_heartbeat \
+for function_name in cu_detect_lang cu_translate_msg progress heartbeat_loop stop_heartbeat run_with_heartbeat \
     service_has_env_key service_env_value service_has_mount_target docker_socket_gid \
     service_has_group schedule_terminal_update update_agent \
     agent_version_is_current configure_service_wait_policy record_service_diagnostics \
@@ -90,6 +90,18 @@ grep -Fq '[\]' "$heartbeat_output"
 grep -Fq 'Processando há 00:00' "$heartbeat_output"
 grep -Fq 'comando monitorado concluído' "$log_file"
 [ -z "$heartbeat_pid" ]
+
+trap - EXIT
+SETUPMNO_LANG=en run_with_heartbeat 45 "CONSTRUINDO A IMAGEM DO TERMINAL PROTEGIDO..." heartbeat_success >"$heartbeat_output"
+trap cleanup_test_dir EXIT
+grep -Fq 'BUILDING SECURE TERMINAL IMAGE...' "$heartbeat_output"
+grep -Fq 'Processing for 00:00' "$heartbeat_output"
+
+trap - EXIT
+SETUPMNO_LANG=es run_with_heartbeat 45 "CONSTRUINDO A IMAGEM DO TERMINAL PROTEGIDO..." heartbeat_success >"$heartbeat_output"
+trap cleanup_test_dir EXIT
+grep -Fq 'CONSTRUYENDO LA IMAGEN DEL TERMINAL SEGURO...' "$heartbeat_output"
+grep -Fq 'Procesando hace 00:00' "$heartbeat_output"
 
 heartbeat_failure() {
     printf 'falha monitorada\n'
@@ -197,6 +209,8 @@ if agent_version_is_current "mnoctrltest-agent_mnoctrltest-agent"; then
 fi
 update_agent "mnoctrltest-agent_mnoctrltest-agent" "mnoctrltest-app:4.16.2"
 grep -Fq -- '--env-add APP_VERSION=4.16.2' "$docker_log"
+grep -Fq -- '--mount-add type=bind,src=/root/.ssh,dst=/root/.ssh' "$docker_log"
+grep -Fq -- '--mount-add type=bind,src=/root/.setupmno_config,dst=/root/.setupmno_config' "$docker_log"
 ! grep -Fq -- '--env-rm APP_VERSION' "$docker_log"
 
 : >"$docker_log"

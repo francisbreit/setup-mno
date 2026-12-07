@@ -822,7 +822,15 @@ func runAgent() error {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 	})
 	mux.HandleFunc("GET /language", authorize(func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"language": readServerLanguage(setupStateDir)})
+		lang, updatedAt := readServerLanguageWithTime(setupStateDir)
+		var updatedMs int64
+		if !updatedAt.IsZero() {
+			updatedMs = updatedAt.UnixMilli()
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"language":  lang,
+			"updatedAt": updatedMs,
+		})
 	}))
 	mux.HandleFunc("POST /language", authorize(func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
@@ -2614,18 +2622,19 @@ func sendSSE(w http.ResponseWriter, event string, value any) {
 	}
 }
 
-func (a *webApp) currentLanguage(ctx context.Context) string {
+func (a *webApp) currentLanguageState(ctx context.Context) (string, int64) {
 	var state setupStateResponse
 	if a.httpClient != nil && a.agentURL != "" {
 		var langPayload struct {
-			Language string `json:"language"`
+			Language  string `json:"language"`
+			UpdatedAt int64  `json:"updatedAt"`
 		}
 		if err := a.agentRequest(ctx, "/language", &langPayload); err == nil {
 			if code, ok := parseSupportedLanguageCode(langPayload.Language); ok {
 				a.languageMu.Lock()
 				a.serverLanguage = code
 				a.languageMu.Unlock()
-				return code
+				return code, langPayload.UpdatedAt
 			}
 		}
 		if err := a.agentRequest(ctx, "/setup-state", &state); err == nil {
@@ -2633,7 +2642,7 @@ func (a *webApp) currentLanguage(ctx context.Context) string {
 				a.languageMu.Lock()
 				a.serverLanguage = code
 				a.languageMu.Unlock()
-				return code
+				return code, 0
 			}
 		}
 	}
@@ -2641,9 +2650,42 @@ func (a *webApp) currentLanguage(ctx context.Context) string {
 	cached := a.serverLanguage
 	a.languageMu.RUnlock()
 	if code, ok := parseSupportedLanguageCode(cached); ok {
-		return code
+		return code, 0
 	}
-	return "pt-BR"
+	return "pt-BR", 0
+}
+
+func (a *webApp) currentLanguage(ctx context.Context) string {
+	lang, _ := a.currentLanguageState(ctx)
+	return lang
+}
+
+func (a *webApp) syncLanguageToAgent(ctx context.Context, lang string) bool {
+	if a.httpClient == nil || a.agentURL == "" {
+		return false
+	}
+	payload, _ := json.Marshal(map[string]string{"language": lang})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.agentURL+"/language", bytes.NewReader(payload))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-SetupMNO-Agent-Token", a.agentToken)
+	resp, err := a.httpClient.Do(req)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	var agentResult struct {
+		SyncedToHost bool `json:"syncedToHost"`
+	}
+	if json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&agentResult) == nil {
+		return agentResult.SyncedToHost
+	}
+	return false
 }
 
 func (a *webApp) requestLanguage(r *http.Request) string {
@@ -2668,8 +2710,10 @@ func (a *webApp) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *webApp) handleGetLanguage(w http.ResponseWriter, r *http.Request) {
+	lang, updatedAt := a.currentLanguageState(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"language": a.currentLanguage(r.Context()),
+		"language":  lang,
+		"updatedAt": updatedAt,
 	})
 }
 
@@ -2694,26 +2738,7 @@ func (a *webApp) handleSetLanguage(w http.ResponseWriter, r *http.Request) {
 	a.serverLanguage = lang
 	a.languageMu.Unlock()
 
-	synced := false
-	if a.httpClient != nil && a.agentURL != "" {
-		payload, _ := json.Marshal(map[string]string{"language": lang})
-		req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, a.agentURL+"/language", bytes.NewReader(payload))
-		if err == nil {
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("X-SetupMNO-Agent-Token", a.agentToken)
-			if resp, err := a.httpClient.Do(req); err == nil {
-				if resp.StatusCode == http.StatusOK {
-					var agentResult struct {
-						SyncedToHost bool `json:"syncedToHost"`
-					}
-					if json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&agentResult) == nil {
-						synced = agentResult.SyncedToHost
-					}
-				}
-				_ = resp.Body.Close()
-			}
-		}
-	}
+	synced := a.syncLanguageToAgent(r.Context(), lang)
 	a.addAudit("language_changed", "Idioma do painel alterado para "+lang, clientAddress(r))
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
@@ -2738,6 +2763,7 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Language string `json:"language"`
 	}
 	if err := decodeJSON(w, r, &input, 4096); err != nil {
 		return
@@ -2786,17 +2812,25 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteStrictMode,
 	})
 	a.addAudit("login_success", "Sessão administrativa iniciada", address)
+	if loginLang, ok := parseSupportedLanguageCode(input.Language); ok {
+		a.languageMu.Lock()
+		a.serverLanguage = loginLang
+		a.languageMu.Unlock()
+		_ = a.syncLanguageToAgent(r.Context(), loginLang)
+	}
+	activeLang, updatedAt := a.currentLanguageState(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated":  true,
-		"user":           a.adminUser,
-		"csrfToken":      csrf,
-		"version":        a.version,
-		"controlVersion": a.version,
-		"language":       a.currentLanguage(r.Context()),
-		"assistantMode":  a.assistantMode,
-		"assistantModel": a.assistantModel,
-		"accessEmail":    accessEmail,
-		"idleExpiresAt":  now.Add(panelIdleTimeout).UTC(),
+		"authenticated":     true,
+		"user":              a.adminUser,
+		"csrfToken":         csrf,
+		"version":           a.version,
+		"controlVersion":    a.version,
+		"language":          activeLang,
+		"languageUpdatedAt": updatedAt,
+		"assistantMode":     a.assistantMode,
+		"assistantModel":    a.assistantModel,
+		"accessEmail":       accessEmail,
+		"idleExpiresAt":     now.Add(panelIdleTimeout).UTC(),
 	})
 }
 
@@ -2885,18 +2919,20 @@ func (a *webApp) handleTerminalReauth(w http.ResponseWriter, r *http.Request) {
 
 func (a *webApp) handleSession(w http.ResponseWriter, r *http.Request) {
 	s := sessionFromContext(r.Context())
+	activeLang, updatedAt := a.currentLanguageState(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"authenticated":  true,
-		"user":           s.User,
-		"csrfToken":      s.CSRF,
-		"expiresAt":      s.Expires.UTC(),
-		"version":        a.version,
-		"controlVersion": a.version,
-		"language":       a.currentLanguage(r.Context()),
-		"assistantMode":  a.assistantMode,
-		"assistantModel": a.assistantModel,
-		"accessEmail":    s.AccessEmail,
-		"idleExpiresAt":  s.IdleUntil.UTC(),
+		"authenticated":     true,
+		"user":              s.User,
+		"csrfToken":         s.CSRF,
+		"expiresAt":         s.Expires.UTC(),
+		"version":           a.version,
+		"controlVersion":    a.version,
+		"language":          activeLang,
+		"languageUpdatedAt": updatedAt,
+		"assistantMode":     a.assistantMode,
+		"assistantModel":    a.assistantModel,
+		"accessEmail":       s.AccessEmail,
+		"idleExpiresAt":     s.IdleUntil.UTC(),
 	})
 }
 
@@ -4741,7 +4777,7 @@ func readLanguageFileCandidate(path string) (string, time.Time) {
 	return "", time.Time{}
 }
 
-func readServerLanguage(directory string) string {
+func readServerLanguageWithTime(directory string) (string, time.Time) {
 	bestLang := "pt-BR"
 	var bestTime time.Time
 
@@ -4773,7 +4809,12 @@ func readServerLanguage(directory string) string {
 	if memLang, memMod := getInMemoryLanguage(); memLang != "" {
 		consider(memLang, memMod)
 	}
-	return normalizeLanguageCode(bestLang)
+	return normalizeLanguageCode(bestLang), bestTime
+}
+
+func readServerLanguage(directory string) string {
+	lang, _ := readServerLanguageWithTime(directory)
+	return lang
 }
 
 func writeRegularFileAtomicNoSymlink(path string, content []byte, perm os.FileMode) error {

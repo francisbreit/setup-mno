@@ -1674,7 +1674,7 @@ func TestLanguageEndpointsAndPersistence(t *testing.T) {
 	now := time.Now()
 	token := strings.Repeat("c", 32)
 	app := &webApp{
-		version:        "4.44.7",
+		version:        "4.44.8",
 		serverLanguage: "pt-BR",
 		sessions: map[string]*session{
 			token: {
@@ -1690,7 +1690,7 @@ func TestLanguageEndpointsAndPersistence(t *testing.T) {
 	// Public GET /api/language and GET /health
 	recGet := httptest.NewRecorder()
 	app.handleGetLanguage(recGet, httptest.NewRequest(http.MethodGet, "/api/language", nil))
-	if recGet.Code != http.StatusOK || !strings.Contains(recGet.Body.String(), `"language":"pt-BR"`) {
+	if recGet.Code != http.StatusOK || !strings.Contains(recGet.Body.String(), `"language":"pt-BR"`) || !strings.Contains(recGet.Body.String(), `"updatedAt":`) {
 		t.Fatalf("GET /api/language inesperado: %d %s", recGet.Code, recGet.Body.String())
 	}
 	recHealth := httptest.NewRecorder()

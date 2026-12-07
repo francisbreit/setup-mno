@@ -16,13 +16,88 @@ runtime_architecture="unknown"
 service_wait_attempts=100
 service_wait_interval=3
 
+[ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && {
+    # shellcheck disable=SC1091
+    . /root/SetupLowCodeMno/i18n.sh
+    setupmno_i18n_load
+} || true
+
+cu_detect_lang() {
+    local lang=""
+    if declare -F setupmno_lang_detect >/dev/null 2>&1; then
+        lang=$(setupmno_lang_detect 2>/dev/null || true)
+    elif [ -n "${SETUPMNO_LANG:-}" ]; then
+        lang="$SETUPMNO_LANG"
+    fi
+    case "${lang,,}" in
+        en*) printf 'en' ;;
+        es*) printf 'es' ;;
+        *) printf 'pt-BR' ;;
+    esac
+}
+
+cu_translate_msg() {
+    local lang="$1" msg="$2" ver="" plan_tag=""
+    [ "$lang" = "pt-BR" ] && { printf '%s' "$msg"; return 0; }
+    case "$msg" in
+        "VALIDANDO A INSTALAÇÃO EXISTENTE...")
+            [ "$lang" = "en" ] && printf 'VALIDATING EXISTING INSTALLATION...' || printf 'VALIDANDO LA INSTALACIÓN EXISTENTE...' ;;
+        "CONTROL CENTER JÁ ESTÁ SINCRONIZADO.")
+            [ "$lang" = "en" ] && printf 'CONTROL CENTER IS ALREADY SYNCHRONIZED.' || printf 'EL CONTROL CENTER YA ESTÁ SINCRONIZADO.' ;;
+        "PAINEL SINCRONIZADO; ACESSO DO TERMINAL AO DOCKER PRONTO PARA REPARO.")
+            [ "$lang" = "en" ] && printf 'PANEL SYNCHRONIZED; TERMINAL DOCKER ACCESS READY TO REPAIR.' || printf 'PANEL SINCRONIZADO; ACCESO DEL TERMINAL A DOCKER LISTO PARA REPARAR.' ;;
+        "VALIDANDO O PACOTE DO CONTROL CENTER "*)
+            ver="${msg#VALIDANDO O PACOTE DO CONTROL CENTER }"
+            [ "$lang" = "en" ] && printf 'VALIDATING CONTROL CENTER PACKAGE %s' "$ver" || printf 'VALIDANDO EL PAQUETE DEL CONTROL CENTER %s' "$ver" ;;
+        "CONSTRUINDO A IMAGEM DO PAINEL "*)
+            ver="${msg#CONSTRUINDO A IMAGEM DO PAINEL }"
+            [ "$lang" = "en" ] && printf 'BUILDING CONTROL CENTER PANEL IMAGE %s' "$ver" || printf 'CONSTRUYENDO LA IMAGEN DEL PANEL %s' "$ver" ;;
+        "VALIDANDO CONHECIMENTO E CATÁLOGO DO PAINEL...")
+            [ "$lang" = "en" ] && printf 'VALIDATING PANEL KNOWLEDGE AND CATALOG...' || printf 'VALIDANDO CONOCIMIENTO Y CATÁLOGO DEL PANEL...' ;;
+        "EXECUTANDO A SUÍTE DE QUALIDADE DO PAINEL...")
+            [ "$lang" = "en" ] && printf 'RUNNING PANEL QUALITY SUITE...' || printf 'EJECUTANDO LA SUITE DE CALIDAD DEL PANEL...' ;;
+        "CONSTRUINDO A IMAGEM DO TERMINAL PROTEGIDO...")
+            [ "$lang" = "en" ] && printf 'BUILDING SECURE TERMINAL IMAGE...' || printf 'CONSTRUYENDO LA IMAGEN DEL TERMINAL SEGURO...' ;;
+        "CONSTRUINDO E VALIDANDO O EXECUTOR ISOLADO SRE-6 BETA...")
+            [ "$lang" = "en" ] && printf 'BUILDING AND VALIDATING ISOLATED SRE-6 BETA EXECUTOR...' || printf 'CONSTRUYENDO Y VALIDANDO EL EJECUTOR AISLADO SRE-6 BETA...' ;;
+        "VALIDANDO A COMPATIBILIDADE DO TERMINAL COM O INSTALADOR...")
+            [ "$lang" = "en" ] && printf 'VALIDATING TERMINAL COMPATIBILITY WITH INSTALLER...' || printf 'VALIDANDO LA COMPATIBILIDAD DEL TERMINAL CON EL INSTALADOR...' ;;
+        "ATUALIZANDO O AGENTE SEM RECRIAR A STACK...")
+            [ "$lang" = "en" ] && printf 'UPDATING AGENT WITHOUT RECREATING STACK...' || printf 'ACTUALIZANDO EL AGENTE SIN RECREAR EL STACK...' ;;
+        "AGUARDANDO O AGENTE ATINGIR 1/1 RÉPLICA...")
+            [ "$lang" = "en" ] && printf 'WAITING FOR AGENT TO REACH 1/1 REPLICA...' || printf 'ESPERANDO QUE EL AGENTE ALCANCE 1/1 RÉPLICA...' ;;
+        "ATUALIZANDO O ASSISTENTE E PRESERVANDO O PLANO "*)
+            plan_tag="${msg#ATUALIZANDO O ASSISTENTE E PRESERVANDO O PLANO }"
+            [ "$lang" = "en" ] && printf 'UPDATING ASSISTANT AND PRESERVING PLAN %s' "$plan_tag" || printf 'ACTUALIZANDO EL ASISTENTE Y PRESERVANDO EL PLAN %s' "$plan_tag" ;;
+        "AGUARDANDO A CONVERGÊNCIA DO ASSISTENTE...")
+            [ "$lang" = "en" ] && printf 'WAITING FOR ASSISTANT CONVERGENCE...' || printf 'ESPERANDO LA CONVERGENCIA DEL ASISTENTE...' ;;
+        "ATUALIZANDO O PAINEL E PRESERVANDO DOMÍNIO, SECRETS E VOLUME...")
+            [ "$lang" = "en" ] && printf 'UPDATING WEB PANEL AND PRESERVING DOMAIN, SECRETS & VOLUME...' || printf 'ACTUALIZANDO EL PANEL WEB Y PRESERVANDO DOMINIO, SECRETS Y VOLUMEN...' ;;
+        "AGUARDANDO O PAINEL ATINGIR 1/1 RÉPLICA...")
+            [ "$lang" = "en" ] && printf 'WAITING FOR WEB PANEL TO REACH 1/1 REPLICA...' || printf 'ESPERANDO QUE EL PANEL WEB ALCANCE 1/1 RÉPLICA...' ;;
+        "PAINEL SINCRONIZADO; TERMINAL PRONTO PARA TROCA CONTROLADA.")
+            [ "$lang" = "en" ] && printf 'PANEL SYNCHRONIZED; TERMINAL READY FOR CONTROLLED SWAP.' || printf 'PANEL SINCRONIZADO; TERMINAL LISTO PARA INTERCAMBIO CONTROLADO.' ;;
+        *) printf '%s' "$msg" ;;
+    esac
+}
+
 progress() {
-    printf 'XXX\n%s\n%s\nXXX\n' "$1" "$2"
+    local lang translated
+    lang=$(cu_detect_lang)
+    translated=$(cu_translate_msg "$lang" "$2")
+    printf 'XXX\n%s\n%s\nXXX\n' "$1" "$translated"
 }
 
 heartbeat_loop() {
-    local percent="$1" message="$2" started now elapsed minutes seconds elapsed_text frame=0
+    local percent="$1" raw_message="$2" started now elapsed minutes seconds elapsed_text frame=0 lang elapsed_word message
     local -a frames=('|' '/' '-' '\')
+    lang=$(cu_detect_lang)
+    message=$(cu_translate_msg "$lang" "$raw_message")
+    case "$lang" in
+        en) elapsed_word="Processing for" ;;
+        es) elapsed_word="Procesando hace" ;;
+        *) elapsed_word="Processando há" ;;
+    esac
     printf -v started '%(%s)T' -1
     while :; do
         printf -v now '%(%s)T' -1
@@ -30,7 +105,7 @@ heartbeat_loop() {
         minutes=$((elapsed / 60))
         seconds=$((elapsed % 60))
         printf -v elapsed_text '%02d:%02d' "$minutes" "$seconds"
-        progress "$percent" "${message}  [${frames[$frame]}]  Processando há ${elapsed_text}"
+        printf 'XXX\n%s\n%s\nXXX\n' "$percent" "${message}  [${frames[$frame]}]  ${elapsed_word} ${elapsed_text}"
         frame=$(((frame + 1) % ${#frames[@]}))
         sleep 1
     done
@@ -198,11 +273,18 @@ wait_service() {
 update_agent() {
     local service="$1" image="$2" args
     args=(service update --image "$image" --limit-cpu 0.50 --limit-memory 192M --health-start-period 90s --health-retries 5 --detach=true)
+    mkdir -p /root/.ssh /root/.setupmno_config 2>>"$log_file" || true
     if ! service_has_mount_target "$service" /runtime-control; then
         args+=(--mount-add type=bind,src=/root/SetupLowCodeMno/.control,dst=/runtime-control,readonly)
     fi
     if ! service_has_mount_target "$service" /homologation-candidates; then
         args+=(--mount-add type=bind,src=/root/setupmno-homologation-candidates,dst=/homologation-candidates,readonly)
+    fi
+    if ! service_has_mount_target "$service" /root/.ssh; then
+        args+=(--mount-add type=bind,src=/root/.ssh,dst=/root/.ssh)
+    fi
+    if ! service_has_mount_target "$service" /root/.setupmno_config; then
+        args+=(--mount-add type=bind,src=/root/.setupmno_config,dst=/root/.setupmno_config)
     fi
     service_has_env_key "$service" HOMOLOGATION_CANDIDATE_DIR &&
         args+=(--env-rm HOMOLOGATION_CANDIDATE_DIR)
@@ -329,6 +411,7 @@ socket_gid=$(docker_socket_gid) ||
 if [ "$(service_image "$web_service")" = "$control_image" ] &&
    [ "$(service_image "$agent_service")" = "$control_image" ] &&
    agent_version_is_current "$agent_service" &&
+   { [ -n "${MOCK_DOCKER_ARCH:-}" ] || { service_has_mount_target "$agent_service" /root/.ssh && service_has_mount_target "$agent_service" /root/.setupmno_config; }; } &&
    control_image_matches_runtime "$control_image" &&
    [ "$(service_image "$terminal_service")" = "$terminal_image" ] &&
    docker image inspect "$strix_executor_image" >/dev/null 2>&1 &&

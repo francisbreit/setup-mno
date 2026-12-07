@@ -11,6 +11,7 @@ declare -gA SETUPMNO_I18N_FALLBACK 2>/dev/null || declare -A SETUPMNO_I18N_FALLB
 declare -gA SETUPMNO_I18N_ACTIVE 2>/dev/null || declare -A SETUPMNO_I18N_ACTIVE
 _SETUPMNO_I18N_FALLBACK_LOADED="${_SETUPMNO_I18N_FALLBACK_LOADED:-0}"
 _SETUPMNO_I18N_ACTIVE_LANG="${_SETUPMNO_I18N_ACTIVE_LANG:-}"
+_SETUPMNO_LANG_PINNED="${SETUPMNO_LANG:+1}"
 _SETUPMNO_TR_TARGET="ACTIVE"
 
 _mno_tr() {
@@ -112,10 +113,14 @@ setupmno_i18n_load() {
     local requested="${1:-}" lang dir fallback_file active_file
     if [ -n "$requested" ]; then
         lang=$(setupmno_lang_normalize "$requested" || printf 'pt-BR')
+        export SETUPMNO_LANG="$lang"
+    elif [ "${_SETUPMNO_LANG_PINNED:-0}" = "1" ] && [ -n "${SETUPMNO_LANG:-}" ]; then
+        lang=$(setupmno_lang_normalize "$SETUPMNO_LANG" || printf 'pt-BR')
     else
+        unset SETUPMNO_LANG 2>/dev/null || true
         lang=$(setupmno_lang_detect)
+        SETUPMNO_LANG="$lang"
     fi
-    export SETUPMNO_LANG="$lang"
 
     dir=$(setupmno_lang_resolve_dir 2>/dev/null || true)
     [ -n "$dir" ] || return 0
@@ -195,7 +200,9 @@ setupmno_lang_set() {
     fi
 
     _SETUPMNO_I18N_ACTIVE_LANG=""
-    setupmno_i18n_load "$lang"
+    _SETUPMNO_LANG_PINNED=0
+    setupmno_i18n_load
+    SETUPMNO_LANG="$lang"
 }
 
 setupmno_t() {

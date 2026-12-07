@@ -2,8 +2,9 @@
   "use strict";
 
   const STORAGE_KEY = "setupmno_language";
+  const STORAGE_TS_KEY = "setupmno_language_ts";
   const SUPPORTED = Object.freeze(["pt-BR", "en", "es"]);
-  const VERSION_QUERY = "?v=4.44.7";
+  const VERSION_QUERY = "?v=4.44.8";
   const catalogs = Object.create(null);
   const setupOverlays = Object.create(null);
   const inflight = Object.create(null);
@@ -29,10 +30,20 @@
     }
   }
 
+  function storedTimestamp() {
+    try {
+      const raw = Number(global.localStorage?.getItem(STORAGE_TS_KEY) || "0");
+      return Number.isFinite(raw) && raw > 0 ? raw : 0;
+    } catch {
+      return 0;
+    }
+  }
+
   function persistLocal(lang) {
     const normalized = normalize(lang) || "pt-BR";
     try {
       global.localStorage?.setItem(STORAGE_KEY, normalized);
+      global.localStorage?.setItem(STORAGE_TS_KEY, String(Date.now()));
     } catch {
       // Ignore storage quota or private browsing errors cleanly.
     }
@@ -196,6 +207,7 @@
     SUPPORTED,
     normalize,
     stored,
+    storedTimestamp,
     persistLocal,
     current,
     t,

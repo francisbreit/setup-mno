@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 set -euo pipefail
 umask 077
-CONTROL_VERSION="4.44.7"
+CONTROL_VERSION="4.44.8"
 CLOUDFLARE_CONNECT_TIMEOUT=10
 CLOUDFLARE_MAX_TIME=30
 
@@ -1647,7 +1647,7 @@ error_file="/tmp/${nome_app}-error.log"
         exit "$code"
     }
 
-    echo -e "XXX\n4\nVALIDANDO AMBIENTE... \nXXX"
+    echo -e "XXX\n4\n$(ct ctrl.p_env)\nXXX"
     for required_command in docker curl jq tar openssl python3; do
         command -v "$required_command" >/dev/null 2>&1 ||
             fail_install 10 "DEPENDÊNCIA NÃO ENCONTRADA" "Comando '$required_command' ausente."
@@ -1677,7 +1677,7 @@ error_file="/tmp/${nome_app}-error.log"
         [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$TUNNEL_ID" ] || fail_install 17 "DADOS DO TUNNEL INVÁLIDOS" "Dados do Tunnel ausentes."
     fi
 
-    echo -e "XXX\n10\nEXTRAINDO O CONTROL CENTER... \nXXX"
+    echo -e "XXX\n10\n$(ct ctrl.p_extract)\nXXX"
     mkdir -p "$work_dir/source"
     extract_control_bundle 2>>"$install_log" | tar -xzf - -C "$work_dir/source" >>"$install_log" 2>&1 ||
         fail_install 20 "BUNDLE DO PAINEL INVÁLIDO" "Falha ao extrair bundle."
@@ -1701,7 +1701,10 @@ error_file="/tmp/${nome_app}-error.log"
         main.go access.go knowledge.go retrieval.go routing.go prompts.go sre_snapshot.go consultative_plan.go runbook_registry.go assistant_output_gate.go blueprint_recommendation.go evals.go provider_evals.go feedback.go audit.go homologation.go catalog.json \
         strix-lab/upstream-lock.json strix-lab/authorization.schema.json strix-lab/sanitized-report.schema.json strix-lab/validate.py strix-lab/wizard.sh strix-lab/test.sh \
         strix-lab/build-executor.sh strix-lab/executor.Dockerfile strix-lab/executor.py \
-        web/index.html web/app.js web/assistant-route.js web/styles.css web/terminal-bridge.js; do
+        web/index.html web/app.js web/assistant-route.js web/i18n.js \
+        web/i18n/pt-BR.json web/i18n/en.json web/i18n/es.json \
+        web/i18n/catalog.en.json web/i18n/catalog.es.json \
+        web/styles.css web/terminal-bridge.js; do
         [ -s "$work_dir/source/$source_file" ] ||
             fail_install 21 "FONTE INCOMPLETO" "O arquivo interno '$source_file' não foi encontrado no bundle."
         [ ! -L "$work_dir/source/$source_file" ] ||
@@ -1815,7 +1818,7 @@ error_file="/tmp/${nome_app}-error.log"
     fi
     stop_install_heartbeat
 
-    echo -e "XXX\n46\nVALIDANDO COMPATIBILIDADE DO INSTALADOR... \nXXX"
+    echo -e "XXX\n46\n$(ct ctrl.p_compat)\nXXX"
     if ! docker run --rm --entrypoint /usr/bin/bash -v /root:/root:ro \
         "$terminal_image" -c \
         't=/root/SetupLowCodeMno/install; [ -e "$t" ] || t="${t}.sh"; if head -c4 "$t" 2>/dev/null | grep -q ELF; then ldd "$t"; else bash -n "$t"; fi' >>"$install_log" 2>&1; then
@@ -1864,7 +1867,7 @@ error_file="/tmp/${nome_app}-error.log"
         echo "Access confirmado para o domínio do Control Center com MFA em todo login." >>"$install_log"
     fi
 
-    echo -e "XXX\n51\nCRIANDO SEGREDOS DO PAINEL... \nXXX"
+    echo -e "XXX\n51\n$(ct ctrl.p_secrets)\nXXX"
     printf '%s' "$senha_control" | docker secret create "$admin_secret" - >>"$install_log" 2>&1 ||
         fail_install 40 "ERRO AO CRIAR SENHA" "Falha ao criar secret da senha administrativa."
     unset senha_control
@@ -1876,7 +1879,7 @@ error_file="/tmp/${nome_app}-error.log"
     fi
     unset llm_api_key
 
-    echo -e "XXX\n58\nGERANDO STACKS ISOLADAS... \nXXX"
+    echo -e "XXX\n58\n$(ct ctrl.p_stacks)\nXXX"
     install -d -m 700 /root/setupmno-homologation-candidates || fail_install 43 "CENTRAL INDISPONÍVEL" "Diretório privado indisponível."
     cd
     cat >"${terminal_stack}.yaml" <<EOL
@@ -1961,6 +1964,7 @@ secrets:
 EOL
 
     mkdir -p -m 700 /root/.ssh 2>/dev/null || true
+    mkdir -p -m 755 /root/.setupmno_config 2>/dev/null || true
     touch /root/.ssh/authorized_keys 2>/dev/null && chmod 600 /root/.ssh/authorized_keys 2>/dev/null || true
     for _k in /root/.ssh/id_ed25519.pub /root/.ssh/id_rsa.pub; do
         [ -s "$_k" ] && install -m 0644 "$_k" /root/SetupLowCodeMno/.control/master_ssh.pub 2>/dev/null && break
@@ -1991,6 +1995,7 @@ services:
       - /root/SetupLowCodeMno/.control:/runtime-control:ro
       - /root/setupmno-homologation-candidates:/homologation-candidates:ro
       - /root/.ssh:/root/.ssh:rw
+      - /root/.setupmno_config:/root/.setupmno_config:rw
     secrets:
       - $agent_secret
     healthcheck:
@@ -2432,14 +2437,14 @@ EOL
     if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ] &&
        [ "$access_mfa_enabled" = "false" ] &&
        [ "$sem_mfa_access_decision" = "REMOVE" ]; then
-        echo -e "XXX\n99\nREVALIDANDO E REMOVENDO ACCESS ANTERIOR... \nXXX"
+        echo -e "XXX\n99\n$(ct ctrl.p_reval)\nXXX"
         if ! remove_confirmed_sem_mfa_access_app "$work_dir" "$install_log"; then
             fail_install 97 "REMOÇÃO ACCESS BLOQUEADA" \
                 "A aplicação Access exata mudou ou não pôde ser removida com segurança. Tunnel, DNS e wildcards não foram apagados. Execute novamente para revisar o conflito."
         fi
     fi
 
-    echo -e "XXX\n100\nCONTROL CENTER INSTALADO COM SUCESSO\nXXX"
+    echo -e "XXX\n100\n$(ct ctrl.p_done)\nXXX"
 } 2>>"$install_log" | whiptail --title "SETUP MNO CONTROL CENTER" --gauge \
     "$(ct ctrl.gauge_prep)" 8 78 0
 install_status=${PIPESTATUS[0]}
@@ -2469,16 +2474,16 @@ fi
 manual_dns_note=""
 access_next_step=""
 if [ "$INSTALL_TYPE" = "TRADICIONAL" ] && [ "$criar_dns" = "1" ]; then
-    manual_dns_note="\n\nDNS manual: aponte $url_control para o servidor antes de acessar."
+    manual_dns_note=$(printf '\n\n%s' "$(ct ctrl.next_manual_dns "$url_control")")
 fi
 if [ "$INSTALL_TYPE" = "CLOUDFLARE_TUNNEL" ]; then
     if [ "$access_mfa_enabled" = "true" ]; then
         show_cloudflare_mfa_alias_instructions "$access_original_email" "$access_email"
-        access_next_step="\n\nPRIMEIRO ACESSO: abra https://${access_team_name}.cloudflareaccess.com/AddMfaDevice, use o alias informado, cadastre o QR Code e acesse https://$url_control."
+        access_next_step=$(printf '\n\n%s' "$(ct ctrl.next_mfa "https://${access_team_name}.cloudflareaccess.com/AddMfaDevice" "https://$url_control")")
     elif [ "$sem_mfa_access_decision" = "KEEP" ]; then
-        access_next_step="\n\nPROTEÇÃO ACCESS PRESERVADA:\nA aplicação existente foi mantida. A autenticação anterior continua ativa."
+        access_next_step=$(printf '\n\n%s' "$(ct ctrl.next_keep)")
     else
-        access_next_step="\n\nMODO ORIGINAL:\nAcesse https://$url_control com login local. Ative MFA a qualquer momento pelo menu."
+        access_next_step=$(printf '\n\n%s' "$(ct ctrl.next_orig "https://$url_control")")
     fi
 fi
 

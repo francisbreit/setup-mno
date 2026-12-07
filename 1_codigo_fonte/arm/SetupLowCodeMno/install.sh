@@ -915,6 +915,11 @@ change_setupmno_language() {
 
 # ===================== LOOP PRINCIPAL =====================
 while true; do
+if declare -F setupmno_i18n_load >/dev/null 2>&1; then
+    _SETUPMNO_I18N_ACTIVE_LANG=""
+    setupmno_i18n_load
+    setupmno_update_title
+fi
 
 CONTROL_CENTER_MENU=()
 CONTROL_CENTER_FREE_MENU=()

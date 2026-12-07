@@ -20,7 +20,9 @@ INSTALL_TYPE_FILE="/root/.cloudflared_config/installation_type"
 TARGET_DIR="/root/SetupLowCodeMno"
 SETUP_MNO_TMUX_SESSION_PREFIX="setup-mno"
 SETUPMNO_LANG_FILE="${SETUPMNO_LANG_FILE:-/root/.setupmno_config/language}"
+SETUPMNO_CONTROL_LANG_FILE="${SETUPMNO_CONTROL_LANG_FILE:-/root/.ssh/setupmno_language.json}"
 SETUPMNO_LANG="${SETUPMNO_LANG:-}"
+_SETUPMNO_BS_LANG_PINNED="${SETUPMNO_LANG:+1}"
 
 # ------------------------------------------------------------------------------
 # 0. MOTOR MULTILÍNGUE DE BOOTSTRAP (PT-BR / EN / ES)
@@ -58,24 +60,39 @@ setupmno_bs_init_language() {
     local saved="" normalized="" choice=""
     if [ -n "$SETUPMNO_LANG" ] && normalized=$(setupmno_bs_normalize_lang "$SETUPMNO_LANG"); then
         SETUPMNO_LANG="$normalized"
-        export SETUPMNO_LANG
         if [ ! -e "$SETUPMNO_LANG_FILE" ] && [ ! -L "$SETUPMNO_LANG_FILE" ]; then
             setupmno_bs_save_lang "$SETUPMNO_LANG" 2>/dev/null || true
         fi
         return 0
     fi
 
+    local best_lang="" best_mtime=0 fsize=0 cand="" cand_mtime=0
     if [ -f "$SETUPMNO_LANG_FILE" ] && [ ! -L "$SETUPMNO_LANG_FILE" ]; then
-        local fsize
         fsize=$(stat -c '%s' "$SETUPMNO_LANG_FILE" 2>/dev/null || printf '999')
         if [ "$fsize" -gt 0 ] && [ "$fsize" -le 64 ]; then
             saved=$(head -n 1 "$SETUPMNO_LANG_FILE" 2>/dev/null || true)
             if normalized=$(setupmno_bs_normalize_lang "$saved"); then
-                SETUPMNO_LANG="$normalized"
-                export SETUPMNO_LANG
-                return 0
+                best_lang="$normalized"
+                best_mtime=$(stat -c '%Y' "$SETUPMNO_LANG_FILE" 2>/dev/null || printf '1')
             fi
         fi
+    fi
+    if [ -f "$SETUPMNO_CONTROL_LANG_FILE" ] && [ ! -L "$SETUPMNO_CONTROL_LANG_FILE" ] && command -v jq >/dev/null 2>&1; then
+        fsize=$(stat -c '%s' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || printf '999')
+        if [ "$fsize" -gt 0 ] && [ "$fsize" -le 1024 ]; then
+            cand=$(jq -r '.language // empty' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || true)
+            if [ -n "$cand" ] && normalized=$(setupmno_bs_normalize_lang "$cand"); then
+                cand_mtime=$(stat -c '%Y' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || printf '1')
+                if [ -z "$best_lang" ] || [ "$cand_mtime" -ge "$best_mtime" ]; then
+                    best_lang="$normalized"
+                    best_mtime="$cand_mtime"
+                fi
+            fi
+        fi
+    fi
+    if [ -n "$best_lang" ]; then
+        SETUPMNO_LANG="$best_lang"
+        return 0
     fi
 
     if [ "${SETUPMNO_NONINTERACTIVE_BOOTSTRAP:-0}" != "1" ] && { [ -t 0 ] || [ -e /dev/tty ]; }; then
@@ -1069,4 +1086,5 @@ fi
 
 # Handoff direto para o instalador oficial
 cd "$TARGET_DIR"
+[ "${_SETUPMNO_BS_LANG_PINNED:-0}" = "1" ] || unset SETUPMNO_LANG 2>/dev/null || true
 exec bash "$TARGET_DIR/install.sh"

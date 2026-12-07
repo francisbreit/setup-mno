@@ -1,6 +1,7 @@
 const state = {
   csrf: "",
   user: "",
+  pendingLoginLanguage: "",
   controlVersion: "",
   setupVersion: "",
   setupState: null,
@@ -118,16 +119,23 @@ async function initializeLanguage() {
   const i18n = globalThis.SetupMNOI18n;
   if (!i18n) return;
   let target = i18n.stored();
-  if (!target && typeof fetch === "function") {
+  const localTs = typeof i18n.storedTimestamp === "function" ? i18n.storedTimestamp() : 0;
+  let shouldPersist = Boolean(target);
+  if (typeof fetch === "function") {
     try {
       const res = await fetch("/api/language", { credentials: "same-origin", cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        target = i18n.normalize(data?.language);
+        const serverLang = i18n.normalize(data?.language);
+        const serverTs = Number(data?.updatedAt || 0);
+        if (serverLang && (!target || (serverTs > 0 && serverTs > localTs))) {
+          target = serverLang;
+          shouldPersist = false;
+        }
       }
     } catch {}
   }
-  await i18n.setLanguage(target || "pt-BR", { persist: Boolean(target) });
+  await i18n.setLanguage(target || "pt-BR", { persist: shouldPersist });
   refreshNumberFormatter();
 }
 
@@ -208,7 +216,10 @@ function bindEvents() {
   $("refresh-button").addEventListener("click", refreshAll);
   $("theme-toggle").addEventListener("click", toggleTheme);
   $("language-select")?.addEventListener("change", event => changeLanguage(event.target.value, { syncServer: true }));
-  $("login-language-select")?.addEventListener("change", event => changeLanguage(event.target.value, { syncServer: false }));
+  $("login-language-select")?.addEventListener("change", event => {
+    state.pendingLoginLanguage = event.target.value;
+    void changeLanguage(event.target.value, { syncServer: false });
+  });
   bindHelpCenter();
   $("navigation").addEventListener("click", event => {
     const button = event.target.closest("[data-view]");
@@ -572,13 +583,18 @@ async function login(event) {
   button.disabled = true;
   button.querySelector("span").textContent = i18nT("login.authenticating", "Autenticando...");
   try {
+    const loginPayload = {
+      username: $("login-user").value.trim(),
+      password: $("login-password").value
+    };
+    if (state.pendingLoginLanguage) {
+      loginPayload.language = state.pendingLoginLanguage;
+    }
     const session = await api("/api/login", {
       method: "POST",
-      body: JSON.stringify({
-        username: $("login-user").value.trim(),
-        password: $("login-password").value
-      })
+      body: JSON.stringify(loginPayload)
     });
+    state.pendingLoginLanguage = "";
     $("login-password").value = "";
     setAuthenticated(session);
   } catch (error) {
@@ -606,8 +622,14 @@ function setAuthenticated(session) {
   state.csrf = session.csrfToken;
   state.user = session.user;
   state.controlVersion = session.controlVersion || session.version;
-  if (session.language && globalThis.SetupMNOI18n && !globalThis.SetupMNOI18n.stored()) {
-    void changeLanguage(session.language, { syncServer: false });
+  if (session.language && globalThis.SetupMNOI18n) {
+    const i18n = globalThis.SetupMNOI18n;
+    const localLang = i18n.stored();
+    const localTs = typeof i18n.storedTimestamp === "function" ? i18n.storedTimestamp() : 0;
+    const serverTs = Number(session.languageUpdatedAt || 0);
+    if (!localLang || (serverTs > 0 && serverTs > localTs)) {
+      void changeLanguage(session.language, { syncServer: false });
+    }
   }
   state.setupVersion = "";
   state.setupState = null;

@@ -641,7 +641,9 @@ assert.equal(terminalElement("fleet-clone-btn").classList.contains("btn-pro-lock
 const i18nJs = fs.readFileSync(path.join(__dirname, "web/i18n.js"), "utf8");
 assert.match(html, /id="login-language-select"/);
 assert.match(html, /id="language-select"/);
-assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.7" defer><\/script>/);
+assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.8" defer><\/script>/);
+assert.match(app, /pendingLoginLanguage/);
+assert.match(app, /storedTimestamp/);
 assert.match(app, /function initializeLanguage/);
 assert.match(app, /function changeLanguage/);
 assert.match(app, /\/api\/settings\/language/);
@@ -702,6 +704,7 @@ vm.runInContext(i18nJs, i18nContext, { filename: "web/i18n.js" });
   assert.equal(enN8n3.desc, catalogOverlays.en.items["N8N V3 - FILA (QUEUE)"].desc);
   await i18nContext.SetupMNOI18n.setLanguage("es");
   assert.equal(i18nContext.SetupMNOI18n.current(), "es");
+  assert.ok(i18nContext.SetupMNOI18n.storedTimestamp() > 0);
   assert.equal(i18nContext.SetupMNOI18n.t("nav.settings"), i18nCatalogs.es["nav.settings"]);
   const esN8n3 = i18nContext.SetupMNOI18n.catalogEntry({
     name: "N8N V3 - FILA (QUEUE)",
