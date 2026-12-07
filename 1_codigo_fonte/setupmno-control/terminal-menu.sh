@@ -149,29 +149,54 @@ case "$intent" in
         ;;
 esac
 
+resolve_terminal_lang() {
+    if [ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ]; then
+        # shellcheck disable=SC1091
+        source /root/SetupLowCodeMno/i18n.sh 2>/dev/null || true
+        if declare -f setupmno_lang_detect >/dev/null 2>&1; then
+            setupmno_lang_detect
+            return 0
+        fi
+    fi
+    printf 'pt-BR\n'
+}
+
+tm_tr() {
+    local lang="$1" pt="$2" en="$3" es="$4"
+    case "$lang" in
+        en) printf '%s' "$en" ;;
+        es) printf '%s' "$es" ;;
+        *) printf '%s' "$pt" ;;
+    esac
+}
+
 while true; do
+    terminal_lang=$(resolve_terminal_lang)
     menu_height=$(dialog_height 17)
     menu_width=$(dialog_width 84)
     menu_rows=$((menu_height - 8))
     [ "$menu_rows" -ge 1 ] || menu_rows=1
     [ "$menu_rows" -le 6 ] || menu_rows=6
     menu_entries=(
-        "INSTALLER" "Abrir o Instalador Setup MNO"
-        "SETTINGS" "Configurar conta e provedor do Control Center"
-        "SRE" "Analisar segurança do servidor e aplicações · BETA"
+        "INSTALLER" "$(tm_tr "$terminal_lang" "Abrir o Instalador Setup MNO" "Open Setup MNO Installer" "Abrir el Instalador Setup MNO")"
+        "SETTINGS" "$(tm_tr "$terminal_lang" "Configurar conta e provedor do Control Center" "Configure Control Center account and AI provider" "Configurar cuenta y proveedor del Control Center")"
+        "SRE" "$(tm_tr "$terminal_lang" "Analisar segurança do servidor e aplicações · BETA" "Analyze server and application security · BETA" "Analizar seguridad del servidor y aplicaciones · BETA")"
     )
     if [ "$CONTROL_PLAN" = "pro" ] || [ "$CONTROL_PLAN" = "pro-master" ]; then
-        menu_entries+=("FLEET" "Migrar, clonar ou backup na frota · PRO")
+        menu_entries+=("FLEET" "$(tm_tr "$terminal_lang" "Migrar, clonar ou backup na frota · PRO" "Migrate, clone, or backup across fleet · PRO" "Migrar, clonar o respaldar en la flota · PRO")")
     fi
     if [ "$CONTROL_PLAN" = "pro-master" ]; then
-        menu_entries+=("HOMOLOGATION" "Abrir a Central do Mantenedor · PRO MASTER")
+        menu_entries+=("HOMOLOGATION" "$(tm_tr "$terminal_lang" "Abrir a Central do Mantenedor · PRO MASTER" "Open Maintainer Console · PRO MASTER" "Abrir la Central del Mantenedor · PRO MASTER")")
     fi
     if [ "$CONTROL_PLAN" = "pro" ] || [ "$CONTROL_PLAN" = "pro-master" ]; then
-        menu_entries+=("STRIX" "Analisar pacote de código com Strix · BETA")
+        menu_entries+=("STRIX" "$(tm_tr "$terminal_lang" "Analisar pacote de código com Strix · BETA" "Analyze source bundle with Strix · BETA" "Analizar paquete de código con Strix · BETA")")
     fi
-    menu_entries+=("EXIT" "Encerrar esta sessão do terminal")
-    choice=$(whiptail --title "SETUP MNO — TERMINAL SEGURO" --menu \
-        "Escolha a operação. Configurações administrativas exigem nova confirmação da senha atual e nunca são executadas pelo painel web." \
+    menu_entries+=("EXIT" "$(tm_tr "$terminal_lang" "Encerrar esta sessão do terminal" "End this terminal session" "Finalizar esta sesión de terminal")")
+    choice=$(whiptail --title "$(tm_tr "$terminal_lang" "SETUP MNO — TERMINAL SEGURO" "SETUP MNO — SECURE TERMINAL" "SETUP MNO — TERMINAL SEGURO")" --menu \
+        "$(tm_tr "$terminal_lang" \
+            "Escolha a operação. Configurações administrativas exigem nova confirmação da senha atual e nunca são executadas pelo painel web." \
+            "Choose an operation. Administrative changes require re-entering your current password and are never executed by the web panel." \
+            "Elige una operación. La configuración administrativa requiere confirmar la contraseña actual y nunca se ejecuta desde el panel web.")" \
         "$menu_height" "$menu_width" "$menu_rows" \
         "${menu_entries[@]}" \
         3>&1 1>&2 2>&3)

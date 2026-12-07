@@ -109,6 +109,9 @@ type webApp struct {
 	sentinelMu     sync.Mutex
 	sentinelConfig *SentinelConfig
 	sentinelState  *sentinelRuntimeState
+
+	languageMu     sync.RWMutex
+	serverLanguage string
 }
 
 type blueprintMediaSummary struct {
@@ -270,6 +273,7 @@ type setupStateResponse struct {
 	Warning                     string           `json:"warning,omitempty"`
 	Plan                        string           `json:"plan,omitempty"`
 	InstallationType            string           `json:"installationType,omitempty"`
+	Language                    string           `json:"language,omitempty"`
 	LLMAllowed                  bool             `json:"llmAllowed"`
 	Capabilities                planCapabilities `json:"capabilities"`
 	HomologationRunnerAvailable bool             `json:"homologationRunnerAvailable"`
@@ -341,6 +345,7 @@ type runtimeEnvironment struct {
 	SchemaVersion    int       `json:"schemaVersion"`
 	Plan             string    `json:"plan"`
 	InstallationType string    `json:"installationType"`
+	Language         string    `json:"language,omitempty"`
 	FleetMode        FleetMode `json:"fleetMode,omitempty"`
 	FleetNodeID      string    `json:"fleetNodeId,omitempty"`
 	FleetMasterURL   string    `json:"fleetMasterUrl,omitempty"`
@@ -441,6 +446,7 @@ type assistantRequest struct {
 	History        []assistantMessage `json:"history,omitempty"`
 	Basic          bool               `json:"basic,omitempty"`
 	FallbackReason string             `json:"fallbackReason,omitempty"`
+	Language       string             `json:"language,omitempty"`
 }
 
 type assistantApp struct {
@@ -680,9 +686,11 @@ func runWeb() error {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", app.handleHealth)
+	mux.HandleFunc("GET /api/language", app.handleGetLanguage)
 	mux.HandleFunc("POST /api/login", app.handleLogin)
 	mux.Handle("POST /api/terminal/reauth", app.requireAuth(app.requireCSRF(http.HandlerFunc(app.handleTerminalReauth))))
 	mux.Handle("GET /api/session", app.requireAuth(http.HandlerFunc(app.handleSession)))
+	mux.Handle("POST /api/settings/language", app.requireAuth(app.requireCSRF(http.HandlerFunc(app.handleSetLanguage))))
 	mux.Handle("POST /api/session/activity", app.requireAuth(app.requireCSRF(http.HandlerFunc(app.handleSessionActivity))))
 	mux.Handle("POST /api/logout", app.requireAuth(app.requireCSRF(http.HandlerFunc(app.handleLogout))))
 	mux.Handle("GET /api/overview", app.requireAuth(http.HandlerFunc(app.handleOverview)))
@@ -813,6 +821,32 @@ func runAgent() error {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 	})
+	mux.HandleFunc("GET /language", authorize(func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]any{"language": readServerLanguage(setupStateDir)})
+	}))
+	mux.HandleFunc("POST /language", authorize(func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			Language string `json:"language"`
+		}
+		if err := decodeJSON(w, r, &input, 1024); err != nil {
+			return
+		}
+		lang, ok := parseSupportedLanguageCode(input.Language)
+		if !ok {
+			writeError(w, http.StatusBadRequest, "idioma inválido (use pt-BR, en ou es)")
+			return
+		}
+		synced, err := persistLanguagePreference(setupStateDir, lang)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, fmt.Sprintf("falha ao salvar idioma: %v", err))
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok":           true,
+			"language":     lang,
+			"syncedToHost": synced,
+		})
+	}))
 	mux.HandleFunc("GET /overview", authorize(func(w http.ResponseWriter, _ *http.Request) {
 		data, err := collectOverview(dockerClient)
 		if err != nil {
@@ -919,6 +953,7 @@ func runAgent() error {
 		state := stateFromSnapshot(snapshot, "runtime")
 		state.Plan = environment.Plan
 		state.InstallationType = environment.InstallationType
+		state.Language = readServerLanguage(setupStateDir)
 		state.Capabilities = capabilitiesForEnvironment(environment)
 		state.LLMAllowed = state.Capabilities.ProAccess
 		state.HomologationRunnerAvailable = state.HomologationRunnerAvailable && state.Capabilities.HomologationExecute
@@ -1466,6 +1501,12 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &input, maxBodyBytes); err != nil {
 		return
 	}
+	lang := normalizeLanguageCode(input.Language)
+	if input.Language == "" {
+		if headerLang, ok := parseSupportedLanguageCode(r.Header.Get("X-SetupMNO-Lang")); ok {
+			lang = headerLang
+		}
+	}
 	if err := validateAssistantRequest(&input); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1569,19 +1610,19 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 			"deployable":   false,
 		})
 		sendSSE(w, "delta", map[string]any{
-			"delta": blueprintSimulationNotice + "\n\n",
+			"delta": blueprintSimulationNoticeForLanguage(lang) + "\n\n",
 		})
 	}
 	if promptContext != nil && promptContext.Quality != nil &&
 		promptContext.Quality.DeterministicAnswer {
-		answer := buildDeterministicQualityAnswer(*promptContext.Quality)
+		answer := buildDeterministicQualityAnswerForLanguage(*promptContext.Quality, lang)
 		sendSSE(w, "delta", map[string]any{"delta": answer})
-		if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+		if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 			OperationalContextAvailable: contextData.OperationalContextAvailable,
 			CanonicalSourceCount:        len(promptContext.Sources),
 			DeterministicAnswer:         true,
-		}) {
-			sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+		}, lang) {
+			sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 			return
 		}
 		sendSSE(w, "done", map[string]any{
@@ -1589,13 +1630,13 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	if answer, ok := buildDeterministicEcosystemAnswer(input.Question, contextData); ok {
+	if answer, ok := buildDeterministicEcosystemAnswerForLanguage(input.Question, contextData, lang); ok {
 		sendSSE(w, "delta", map[string]any{"delta": answer})
-		if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+		if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 			OperationalContextAvailable: contextData.OperationalContextAvailable,
 			DeterministicAnswer:         true,
-		}) {
-			sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+		}, lang) {
+			sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 			return
 		}
 		sendSSE(w, "done", map[string]any{
@@ -1603,11 +1644,12 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	input.Language = lang
 	answer, err := s.streamProvider(r.Context(), input, contextData, route, promptContext)
 	if err != nil {
 		w.Header().Set(assistantOutputGateTrailer, "provider-error")
 		sendSSE(w, "error", map[string]any{
-			"error":  "O provedor de IA não concluiu a resposta.",
+			"error":  trLang(lang, "O provedor de IA não concluiu a resposta.", "The AI provider did not complete the response.", "El proveedor de IA no completó la respuesta."),
 			"reason": "provider",
 		})
 		log.Printf("Assistente MNO: falha controlada no provedor %s: %v", s.provider, err)
@@ -1618,7 +1660,7 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 		audit := validateGroundingCitations(answer, len(promptContext.Sources))
 		grounding = &audit
 	}
-	gate := validateAssistantProviderOutput(answer, input.Question, s.provider, contextData)
+	gate := validateAssistantProviderOutputForLanguage(answer, input.Question, s.provider, contextData, lang)
 	if gate.Status == "accepted" && grounding != nil && !grounding.Grounded {
 		gate = rejectedAssistantOutput("grounding-not-validated")
 	}
@@ -1628,14 +1670,14 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 	sendSSE(w, "output_gate", gate)
 	if gate.Status != "accepted" {
 		w.Header().Set(assistantOutputGateTrailer, "rejected:"+gate.Reason)
-		fallback := buildAssistantOutputFallback(input.Question, contextData, route)
+		fallback := buildAssistantOutputFallbackForLanguage(input.Question, contextData, route, lang)
 		sendSSE(w, "delta", map[string]any{"delta": fallback})
-		if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+		if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 			OperationalContextAvailable: contextData.OperationalContextAvailable,
 			DeterministicAnswer:         true,
 			BasicMode:                   true,
-		}) {
-			sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+		}, lang) {
+			sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 			return
 		}
 		log.Printf(
@@ -1648,7 +1690,7 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set(assistantOutputGateTrailer, "accepted")
 	sendSSE(w, "delta", map[string]any{"delta": answer})
 	if contextData.SRESnapshot != nil {
-		disclosure := deterministicAuditDisclosure(contextData.SRESnapshot.Deterministic)
+		disclosure := deterministicAuditDisclosureForLanguage(contextData.SRESnapshot.Deterministic, lang)
 		if disclosure != "" {
 			sendSSE(w, "delta", map[string]any{"delta": "\n\n" + disclosure})
 		}
@@ -1657,12 +1699,12 @@ func (s *assistantService) handleChat(w http.ResponseWriter, r *http.Request) {
 	if promptContext != nil {
 		sourceCount = len(promptContext.Sources)
 	}
-	if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+	if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 		OperationalContextAvailable: contextData.OperationalContextAvailable,
 		CanonicalSourceCount:        sourceCount,
 		Grounding:                   grounding,
-	}) {
-		sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+	}, lang) {
+		sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 		return
 	}
 	sendSSE(w, "done", map[string]any{"ok": true})
@@ -1702,11 +1744,102 @@ func ecosystemInventoryQuestion(question string) string {
 }
 
 func buildDeterministicEcosystemAnswer(question string, contextData assistantContext) (string, bool) {
+	return buildDeterministicEcosystemAnswerForLanguage(question, contextData, "pt-BR")
+}
+
+func buildDeterministicEcosystemAnswerForLanguage(question string, contextData assistantContext, lang string) (string, bool) {
 	subject := ecosystemInventoryQuestion(question)
 	if subject == "" {
 		return "", false
 	}
+	normLang := normalizeLanguageCode(lang)
 	var answer strings.Builder
+	if normLang == "en" {
+		answer.WriteString("**Conclusion**\n\n")
+		switch subject {
+		case "blueprints":
+			fmt.Fprintf(&answer, "Setup MNO currently has **%d Blueprints**: **%d Beta guides** and **%d homologated**. ",
+				contextData.BlueprintEntries, contextData.BlueprintBetaEntries, contextData.BlueprintHomologatedEntries)
+			answer.WriteString("They are goal-oriented solution blueprints and must not be confused with catalog setups.\n\n")
+			answer.WriteString("**Important distinction**\n\n")
+			fmt.Fprintf(&answer, "The **%d setups** are installable entries; they do not represent %d Blueprints. A Blueprint may combine multiple setups, configurations, integrations, validations, materials, and rollback in a guided sequence.\n\n",
+				contextData.CanonicalSetupEntries, contextData.CanonicalSetupEntries)
+			answer.WriteString("Open the **Blueprints** section to view current guides and their step-by-step instructions.")
+		case "setups":
+			fmt.Fprintf(&answer, "The canonical catalog contains **%d installable setups**. A setup is an installer entry and may represent a single application, a utility, a database, or a multi-component combo.\n\n",
+				contextData.CanonicalSetupEntries)
+			if len(contextData.SetupTypeEntries) > 0 {
+				answer.WriteString("**Registered catalog types**\n\n")
+				for _, kind := range []string{"Individual", "Combo", "Utilitário", "Banco de Dados"} {
+					if count := contextData.SetupTypeEntries[kind]; count > 0 {
+						fmt.Fprintf(&answer, "- **%s:** %d\n", kind, count)
+					}
+				}
+				answer.WriteByte('\n')
+			}
+			fmt.Fprintf(&answer, "Blueprints are a separate inventory: there are **%d**, and each can orchestrate multiple setups to deliver a purpose-built system.", contextData.BlueprintEntries)
+		case "installed-applications":
+			fmt.Fprintf(&answer, "The sanitized snapshot records **%d installed applications or stacks** on this server. That number describes the running environment rather than the catalog of %d available setups.\n\n",
+				contextData.InstalledApplicationCount, contextData.CanonicalSetupEntries)
+			answer.WriteString("One installed application may run multiple Docker services; therefore applications, services, and containers are also distinct counts.")
+		case "applications":
+			answer.WriteString("Setup MNO does not yet publish a canonical count of **unique applications**. The catalog lists setups, and the same application can appear in different variants or combos; summing catalog entries would give an inaccurate total.\n\n")
+			fmt.Fprintf(&answer, "What can be stated accurately today is: **%d installable setups** and **%d Blueprints**. Future normalization of the application registry will allow counting unique products without duplicating variants and combo components.",
+				contextData.CanonicalSetupEntries, contextData.BlueprintEntries)
+		case "taxonomy":
+			answer.WriteString("In Setup MNO, **application**, **setup**, and **Blueprint** are distinct, complementary concepts.\n\n")
+			answer.WriteString("- **Application or tool:** software product delivering a capability such as automation, CRM, database, or observability.\n")
+			answer.WriteString("- **Setup:** installable unit in the catalog. It can install one application, a specific variant, a utility, or a combo of apps and dependencies.\n")
+			answer.WriteString("- **Blueprint:** goal-oriented recipe combining setups, installation order, settings, integrations, validations, materials, and rollback.\n")
+			answer.WriteString("- **Microsystem:** functional solution resulting from applying a Blueprint or guided architecture to solve a real operational need.\n\n")
+			fmt.Fprintf(&answer, "The current inventory contains **%d setups** and **%d Blueprints**. They should never be summed or treated as identical.",
+				contextData.CanonicalSetupEntries, contextData.BlueprintEntries)
+		}
+		return answer.String(), true
+	}
+	if normLang == "es" {
+		answer.WriteString("**Conclusión**\n\n")
+		switch subject {
+		case "blueprints":
+			fmt.Fprintf(&answer, "Setup MNO cuenta actualmente con **%d Blueprints**: **%d guías Beta** y **%d homologados**. ",
+				contextData.BlueprintEntries, contextData.BlueprintBetaEntries, contextData.BlueprintHomologatedEntries)
+			answer.WriteString("Son planos o recetas digitales orientadas a un objetivo y no deben confundirse con los setups del catálogo.\n\n")
+			answer.WriteString("**Diferencia importante**\n\n")
+			fmt.Fprintf(&answer, "Los **%d setups** son entradas instalables; no representan %d Blueprints. Un Blueprint puede combinar varios setups, configuraciones, integraciones, validaciones, materiales y rollback en una secuencia guiada.\n\n",
+				contextData.CanonicalSetupEntries, contextData.CanonicalSetupEntries)
+			answer.WriteString("Puedes abrir el área **Blueprints** para ver las guías actuales y el paso a paso de cada una.")
+		case "setups":
+			fmt.Fprintf(&answer, "El catálogo canónico tiene **%d setups instalables**. Un setup es una entrada del instalador y puede representar una aplicación individual, una utilidad, una base de datos o un combo con varios componentes.\n\n",
+				contextData.CanonicalSetupEntries)
+			if len(contextData.SetupTypeEntries) > 0 {
+				answer.WriteString("**Tipos registrados en el catálogo**\n\n")
+				for _, kind := range []string{"Individual", "Combo", "Utilitário", "Banco de Dados"} {
+					if count := contextData.SetupTypeEntries[kind]; count > 0 {
+						fmt.Fprintf(&answer, "- **%s:** %d\n", kind, count)
+					}
+				}
+				answer.WriteByte('\n')
+			}
+			fmt.Fprintf(&answer, "Los Blueprints son otro inventario: existen **%d**, y cada uno puede orquestar varios setups para entregar un sistema con una finalidad definida.", contextData.BlueprintEntries)
+		case "installed-applications":
+			fmt.Fprintf(&answer, "El snapshot sanitizado registra **%d aplicaciones o stacks instaladas** en este servidor. Ese número describe el entorno en ejecución y no el catálogo de %d setups disponibles.\n\n",
+				contextData.InstalledApplicationCount, contextData.CanonicalSetupEntries)
+			answer.WriteString("Una aplicación instalada puede tener varios servicios Docker; por eso aplicaciones, servicios y contenedores también son conteos distintos.")
+		case "applications":
+			answer.WriteString("Setup MNO aún no publica un conteo canónico de **aplicaciones únicas**. El catálogo registra setups, y una misma aplicación puede aparecer en variantes o combos diferentes; sumar las entradas produciría un número incorrecto.\n\n")
+			fmt.Fprintf(&answer, "Lo que puede afirmarse con exactitud hoy es: **%d setups instalables** y **%d Blueprints**. La futura normalización del registro de aplicaciones permitirá contar productos únicos sin duplicar variantes ni componentes de combos.",
+				contextData.CanonicalSetupEntries, contextData.BlueprintEntries)
+		case "taxonomy":
+			answer.WriteString("En Setup MNO, **aplicación**, **setup** y **Blueprint** son conceptos distintos y complementarios.\n\n")
+			answer.WriteString("- **Aplicación o herramienta:** producto de software que entrega una capacidad, como automatización, CRM, base de datos u observabilidad.\n")
+			answer.WriteString("- **Setup:** unidad instalable del catálogo. Puede instalar una aplicación, una variante específica, una utilidad o un combo de aplicaciones y dependencias.\n")
+			answer.WriteString("- **Blueprint:** plano o receta digital orientada a un resultado. Combina setups, orden de instalación, configuraciones, integraciones, validaciones, materiales y rollback.\n")
+			answer.WriteString("- **Microsistema:** solución funcional resultante de aplicar un Blueprint o arquitectura guiada para resolver una necesidad concreta.\n\n")
+			fmt.Fprintf(&answer, "El inventario actual contiene **%d setups** y **%d Blueprints**. Nunca deben sumarse ni tratarse como lo mismo.",
+				contextData.CanonicalSetupEntries, contextData.BlueprintEntries)
+		}
+		return answer.String(), true
+	}
 	answer.WriteString("**Conclusão**\n\n")
 	switch subject {
 	case "blueprints":
@@ -1752,12 +1885,110 @@ func buildDeterministicEcosystemAnswer(question string, contextData assistantCon
 
 const blueprintSimulationNotice = "⚠️ **Simulação de homologação:** esta análise usa um Blueprint fictício e não implantável para testar o mesmo fluxo RAG da produção. Ela não autoriza deploy."
 
+func blueprintSimulationNoticeForLanguage(lang string) string {
+	switch normalizeLanguageCode(lang) {
+	case "en":
+		return "⚠️ **Homologation simulation:** this analysis uses a fictitious, non-deployable Blueprint to exercise the production RAG flow. It does not authorize deployment."
+	case "es":
+		return "⚠️ **Simulación de homologación:** este análisis usa un Blueprint ficticio y no desplegable para probar el mismo flujo RAG de producción. No autoriza despliegue."
+	default:
+		return blueprintSimulationNotice
+	}
+}
+
 func buildDeterministicQualityAnswer(quality retrievalQualityContext) string {
+	return buildDeterministicQualityAnswerForLanguage(quality, "pt-BR")
+}
+
+func buildDeterministicQualityAnswerForLanguage(quality retrievalQualityContext, lang string) string {
 	names := strings.Join(quality.CatalogNames, ", ")
 	if names == "" {
 		names = strings.Join(quality.SetupIDs, ", ")
 	}
+	normLang := normalizeLanguageCode(lang)
 	var answer strings.Builder
+	if normLang == "en" {
+		answer.WriteString("**Conclusion**\n\n")
+		answer.WriteString("The Setup MNO installer for **")
+		answer.WriteString(names)
+		answer.WriteString("** is **maintainer-homologated**")
+		if len(quality.TestedArchitectures) > 0 {
+			answer.WriteString(" for **")
+			answer.WriteString(strings.Join(quality.TestedArchitectures, " and "))
+			answer.WriteString("**")
+		}
+		answer.WriteString(". This installer assurance is independent of documentation detail.\n\n")
+		if quality.DefinitiveAnswerBlocked {
+			answer.WriteString("I cannot safely confirm **the specific detail asked**, because the knowledge base records missing or conflicting information. This does not invalidate the installer.\n\n")
+			answer.WriteString("**Point requiring confirmation**\n\n")
+			for _, issue := range quality.BlockingIssueLabels {
+				answer.WriteString("• ")
+				answer.WriteString(issue)
+				answer.WriteByte('\n')
+			}
+		} else {
+			answer.WriteString("Available content maturity level is **")
+			answer.WriteString(quality.MaturityLabel)
+			answer.WriteString("**. ")
+			answer.WriteString(quality.ClaimPolicy)
+			answer.WriteString("\n")
+		}
+		answer.WriteString("\n**Layer status**\n\n")
+		answer.WriteString("• Installation: **" + quality.InstallationLabel + "**\n")
+		answer.WriteString("• Knowledge: **" + quality.MaturityLabel + "**\n")
+		answer.WriteString("• Integrations: **" + quality.IntegrationLabel + "**\n")
+		if len(quality.IssueLabels) > 0 {
+			answer.WriteString("• Documentation points under review: " + strings.Join(quality.IssueLabels, "; ") + "\n")
+		}
+		answer.WriteString("\n**Next step**\n\n")
+		if quality.DefinitiveAnswerBlocked {
+			answer.WriteString("You can use the Secure Installer for the homologated deploy. To decide capacity, architecture, or configuration around the conflicting detail, check the catalog entry or confirm with support.")
+		} else {
+			answer.WriteString("To install, open the Secure Installer. To combine this tool with others, describe your goal for an advisory architecture suggestion.")
+		}
+		return answer.String()
+	}
+	if normLang == "es" {
+		answer.WriteString("**Conclusión**\n\n")
+		answer.WriteString("La instalación de **")
+		answer.WriteString(names)
+		answer.WriteString("** mediante Setup MNO está **homologada por el mantenedor**")
+		if len(quality.TestedArchitectures) > 0 {
+			answer.WriteString(" para **")
+			answer.WriteString(strings.Join(quality.TestedArchitectures, " y "))
+			answer.WriteString("**")
+		}
+		answer.WriteString(". Esta garantía del instalador es independiente del nivel de detalle de la documentación.\n\n")
+		if quality.DefinitiveAnswerBlocked {
+			answer.WriteString("No puedo confirmar con seguridad **el detalle específico de la pregunta**, porque la base de conocimiento registra información faltante o divergente. Esto no invalida el instalador.\n\n")
+			answer.WriteString("**Punto que requiere confirmación**\n\n")
+			for _, issue := range quality.BlockingIssueLabels {
+				answer.WriteString("• ")
+				answer.WriteString(issue)
+				answer.WriteByte('\n')
+			}
+		} else {
+			answer.WriteString("El contenido disponible está en el nivel **")
+			answer.WriteString(quality.MaturityLabel)
+			answer.WriteString("**. ")
+			answer.WriteString(quality.ClaimPolicy)
+			answer.WriteString("\n")
+		}
+		answer.WriteString("\n**Estado de las tres capas**\n\n")
+		answer.WriteString("• Instalación: **" + quality.InstallationLabel + "**\n")
+		answer.WriteString("• Conocimiento: **" + quality.MaturityLabel + "**\n")
+		answer.WriteString("• Integraciones: **" + quality.IntegrationLabel + "**\n")
+		if len(quality.IssueLabels) > 0 {
+			answer.WriteString("• Puntos documentales en revisión: " + strings.Join(quality.IssueLabels, "; ") + "\n")
+		}
+		answer.WriteString("\n**Próximo paso**\n\n")
+		if quality.DefinitiveAnswerBlocked {
+			answer.WriteString("Puedes usar el Instalador Seguro para el despliegue homologado. Para decidir capacidad, arquitectura o configuración sobre el detalle divergente, consulta la ficha del catálogo o pide confirmación específica.")
+		} else {
+			answer.WriteString("Si deseas instalar, abre el Instalador Seguro. Si quieres combinar esta herramienta con otras, describe tu objetivo para recibir una sugerencia consultiva.")
+		}
+		return answer.String()
+	}
 	answer.WriteString("**Conclusão**\n\n")
 	answer.WriteString("A instalação de **")
 	answer.WriteString(names)
@@ -2137,7 +2368,7 @@ func (s *assistantService) streamProviderLimited(
 	if maxOutputTokens < 100 || maxOutputTokens > 1400 {
 		return "", errors.New("limite de saída do provedor inválido")
 	}
-	instructions, err := buildAssistantInstructions(contextData, route)
+	instructions, err := buildAssistantInstructionsForLanguage(contextData, route, input.Language)
 	if err != nil {
 		return "", err
 	}
@@ -2383,22 +2614,124 @@ func sendSSE(w http.ResponseWriter, event string, value any) {
 	}
 }
 
-func (a *webApp) handleHealth(w http.ResponseWriter, _ *http.Request) {
+func (a *webApp) currentLanguage(ctx context.Context) string {
+	var state setupStateResponse
+	if a.httpClient != nil && a.agentURL != "" {
+		var langPayload struct {
+			Language string `json:"language"`
+		}
+		if err := a.agentRequest(ctx, "/language", &langPayload); err == nil {
+			if code, ok := parseSupportedLanguageCode(langPayload.Language); ok {
+				a.languageMu.Lock()
+				a.serverLanguage = code
+				a.languageMu.Unlock()
+				return code
+			}
+		}
+		if err := a.agentRequest(ctx, "/setup-state", &state); err == nil {
+			if code, ok := parseSupportedLanguageCode(state.Language); ok {
+				a.languageMu.Lock()
+				a.serverLanguage = code
+				a.languageMu.Unlock()
+				return code
+			}
+		}
+	}
+	a.languageMu.RLock()
+	cached := a.serverLanguage
+	a.languageMu.RUnlock()
+	if code, ok := parseSupportedLanguageCode(cached); ok {
+		return code
+	}
+	return "pt-BR"
+}
+
+func (a *webApp) requestLanguage(r *http.Request) string {
+	if r != nil {
+		if code, ok := parseSupportedLanguageCode(r.Header.Get("X-SetupMNO-Lang")); ok {
+			return code
+		}
+		if code, ok := parseSupportedLanguageCode(r.Header.Get("Accept-Language")); ok {
+			return code
+		}
+		return a.currentLanguage(r.Context())
+	}
+	return "pt-BR"
+}
+
+func (a *webApp) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
-		"status":  "ok",
-		"version": a.version,
+		"status":   "ok",
+		"version":  a.version,
+		"language": a.currentLanguage(r.Context()),
+	})
+}
+
+func (a *webApp) handleGetLanguage(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{
+		"language": a.currentLanguage(r.Context()),
+	})
+}
+
+func (a *webApp) handleSetLanguage(w http.ResponseWriter, r *http.Request) {
+	reqLang := a.requestLanguage(r)
+	var input struct {
+		Language string `json:"language"`
+	}
+	if err := decodeJSON(w, r, &input, 1024); err != nil {
+		return
+	}
+	lang, ok := parseSupportedLanguageCode(input.Language)
+	if !ok {
+		writeError(w, http.StatusBadRequest, trLang(reqLang,
+			"idioma inválido (use pt-BR, en ou es)",
+			"invalid language (use pt-BR, en, or es)",
+			"idioma inválido (usa pt-BR, en o es)",
+		))
+		return
+	}
+	a.languageMu.Lock()
+	a.serverLanguage = lang
+	a.languageMu.Unlock()
+
+	synced := false
+	if a.httpClient != nil && a.agentURL != "" {
+		payload, _ := json.Marshal(map[string]string{"language": lang})
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, a.agentURL+"/language", bytes.NewReader(payload))
+		if err == nil {
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-SetupMNO-Agent-Token", a.agentToken)
+			if resp, err := a.httpClient.Do(req); err == nil {
+				if resp.StatusCode == http.StatusOK {
+					var agentResult struct {
+						SyncedToHost bool `json:"syncedToHost"`
+					}
+					if json.NewDecoder(io.LimitReader(resp.Body, 4<<10)).Decode(&agentResult) == nil {
+						synced = agentResult.SyncedToHost
+					}
+				}
+				_ = resp.Body.Close()
+			}
+		}
+	}
+	a.addAudit("language_changed", "Idioma do painel alterado para "+lang, clientAddress(r))
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"language":     lang,
+		"syncedToHost": synced,
 	})
 }
 
 func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
+	lang := a.requestLanguage(r)
 	if !a.sameOrigin(r) {
-		writeError(w, http.StatusForbidden, "origem inválida")
+		writeError(w, http.StatusForbidden, trLang(lang, "origem inválida", "invalid origin", "origen inválido"))
 		return
 	}
 	address := clientAddress(r)
 	if wait := a.loginBlocked(address); wait > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "muitas tentativas; aguarde antes de tentar novamente")
+		writeError(w, http.StatusTooManyRequests, trLang(lang, "muitas tentativas; aguarde antes de tentar novamente", "too many attempts; wait before trying again", "demasiados intentos; espera antes de volver a intentarlo"))
 		return
 	}
 
@@ -2417,7 +2750,7 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 		a.recordLoginFailure(address)
 		a.addAudit("login_failed", "Tentativa de autenticação recusada", address)
 		time.Sleep(350 * time.Millisecond)
-		writeError(w, http.StatusUnauthorized, "usuário ou senha inválidos")
+		writeError(w, http.StatusUnauthorized, trLang(lang, "usuário ou senha inválidos", "invalid username or password", "usuario o contraseña inválidos"))
 		return
 	}
 	a.clearLoginFailures(address)
@@ -2459,6 +2792,7 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 		"csrfToken":      csrf,
 		"version":        a.version,
 		"controlVersion": a.version,
+		"language":       a.currentLanguage(r.Context()),
 		"assistantMode":  a.assistantMode,
 		"assistantModel": a.assistantModel,
 		"accessEmail":    accessEmail,
@@ -2470,15 +2804,16 @@ func (a *webApp) handleLogin(w http.ResponseWriter, r *http.Request) {
 // Terminal Seguro. The password is checked locally against the same Docker
 // Secret used at login and is never passed to the terminal service.
 func (a *webApp) handleTerminalReauth(w http.ResponseWriter, r *http.Request) {
+	lang := a.requestLanguage(r)
 	if !a.terminalAccessAllowed(r.Context()) {
 		a.addAudit("terminal_blocked_installation_type", "Terminal Seguro bloqueado: requer Cloudflare Tunnel", clientAddress(r))
-		writeError(w, http.StatusForbidden, "recurso disponível apenas quando é usado Cloudflare Tunnel")
+		writeError(w, http.StatusForbidden, trLang(lang, "recurso disponível apenas quando é usado Cloudflare Tunnel", "feature available only with Cloudflare Tunnel", "recurso disponible solo cuando se usa Cloudflare Tunnel"))
 		return
 	}
 	address := clientAddress(r)
 	if wait := a.loginBlocked(address); wait > 0 {
 		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(wait.Seconds()))))
-		writeError(w, http.StatusTooManyRequests, "muitas tentativas; aguarde antes de tentar novamente")
+		writeError(w, http.StatusTooManyRequests, trLang(lang, "muitas tentativas; aguarde antes de tentar novamente", "too many attempts; wait before trying again", "demasiados intentos; espera antes de volver a intentarlo"))
 		return
 	}
 
@@ -2495,19 +2830,19 @@ func (a *webApp) handleTerminalReauth(w http.ResponseWriter, r *http.Request) {
 	}
 	if !terminalIntentAllowed([]string{input.Intent}) {
 		input.Password = ""
-		writeError(w, http.StatusBadRequest, "intenção do Terminal Seguro inválida")
+		writeError(w, http.StatusBadRequest, trLang(lang, "intenção do Terminal Seguro inválida", "invalid Secure Terminal intent", "intención del Terminal Seguro inválida"))
 		return
 	}
 	if input.Intent == "homologation" && !a.maintainerAccessAllowed(r.Context()) {
 		input.Password = ""
 		a.addAudit("maintainer_terminal_blocked_plan", "Recurso do mantenedor recusado: requer plano PRO MASTER", address)
-		writeError(w, http.StatusForbidden, "recurso exclusivo do plano PRO MASTER")
+		writeError(w, http.StatusForbidden, trLang(lang, "recurso exclusivo do plano PRO MASTER", "exclusive to the PRO MASTER plan", "recurso exclusivo del plan PRO MASTER"))
 		return
 	}
 	if input.Intent == "strix" && !a.strixAccessAllowed(r.Context()) {
 		input.Password = ""
 		a.addAudit("strix_terminal_blocked_plan", "Diagnóstico Strix recusado: requer plano PRO ou PRO MASTER", address)
-		writeError(w, http.StatusForbidden, "recurso disponível nos planos PRO e PRO MASTER")
+		writeError(w, http.StatusForbidden, trLang(lang, "recurso disponível nos planos PRO e PRO MASTER", "available on PRO and PRO MASTER plans", "recurso disponible en los planes PRO y PRO MASTER"))
 		return
 	}
 	candidate := pbkdf2SHA256([]byte(input.Password), a.passwordSalt, 310000, 32)
@@ -2518,7 +2853,7 @@ func (a *webApp) handleTerminalReauth(w http.ResponseWriter, r *http.Request) {
 		a.recordLoginFailure(address)
 		a.addAudit("terminal_reauth_failed", "Confirmação do Terminal Seguro recusada", address)
 		time.Sleep(350 * time.Millisecond)
-		writeError(w, http.StatusUnauthorized, "senha administrativa inválida")
+		writeError(w, http.StatusUnauthorized, trLang(lang, "senha administrativa inválida", "invalid administrative password", "contraseña administrativa inválida"))
 		return
 	}
 
@@ -2557,6 +2892,7 @@ func (a *webApp) handleSession(w http.ResponseWriter, r *http.Request) {
 		"expiresAt":      s.Expires.UTC(),
 		"version":        a.version,
 		"controlVersion": a.version,
+		"language":       a.currentLanguage(r.Context()),
 		"assistantMode":  a.assistantMode,
 		"assistantModel": a.assistantModel,
 		"accessEmail":    s.AccessEmail,
@@ -2622,14 +2958,16 @@ func (a *webApp) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *webApp) handleOverview(w http.ResponseWriter, r *http.Request) {
+	lang := a.requestLanguage(r)
 	var result overview
 	if err := a.agentRequest(r.Context(), "/overview", &result); err != nil {
-		writeError(w, http.StatusBadGateway, "agente de monitoramento indisponível")
+		writeError(w, http.StatusBadGateway, trLang(lang, "agente de monitoramento indisponível", "monitoring agent unavailable", "agente de monitoreo no disponible"))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"overview": result,
 		"version":  a.version,
+		"language": a.currentLanguage(r.Context()),
 	})
 }
 
@@ -2979,42 +3317,48 @@ func (a *webApp) handleAssistant(w http.ResponseWriter, r *http.Request) {
 	if err := decodeJSON(w, r, &input, maxBodyBytes); err != nil {
 		return
 	}
+	lang := normalizeLanguageCode(input.Language)
+	if input.Language == "" {
+		lang = a.requestLanguage(r)
+	}
+	input.Language = lang
 	if err := validateAssistantRequest(&input); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if isKnowledgeStatusQuestion(input.Question) {
-		a.streamKnowledgeStatus(w, r, input.Question)
+		a.streamKnowledgeStatusForLanguage(w, r, input.Question, lang)
 		return
 	}
 	if isFullCatalogRequest(input.Question) {
-		a.streamFullCatalog(w, r, input.Question)
+		a.streamFullCatalogForLanguage(w, r, input.Question, lang)
 		return
 	}
 	if a.isFleetAssistantQuestion(input.Question) {
-		a.streamFleetAssistant(w, r, input.Question, input.Basic, input.FallbackReason)
+		a.streamFleetAssistantForLanguage(w, r, input.Question, input.Basic, input.FallbackReason, lang)
 		return
 	}
 	if input.Basic || a.assistantURL == "" || !assistantModeUsesLLM(a.assistantMode) || !a.runtimeAllowsLLM(r.Context()) {
-		a.streamBasicAssistant(w, r, input.Question, input.Basic, input.FallbackReason)
+		a.streamBasicAssistantForLanguage(w, r, input.Question, input.Basic, input.FallbackReason, lang)
 		return
 	}
 
 	payload, err := json.Marshal(input)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "não foi possível preparar a solicitação")
+		writeError(w, http.StatusInternalServerError, trLang(lang, "não foi possível preparar a solicitação", "could not prepare request", "no se pudo preparar la solicitud"))
 		return
 	}
 	request, err := http.NewRequestWithContext(
 		r.Context(), http.MethodPost, a.assistantURL+"/chat", bytes.NewReader(payload),
 	)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "não foi possível preparar a solicitação")
+		writeError(w, http.StatusInternalServerError, trLang(lang, "não foi possível preparar a solicitação", "could not prepare request", "no se pudo preparar la solicitud"))
 		return
 	}
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Accept", "text/event-stream")
 	request.Header.Set("X-SetupMNO-Agent-Token", a.agentToken)
+	request.Header.Set("X-SetupMNO-Lang", lang)
 	response, err := a.assistantClient.Do(request)
 	if err != nil || response.StatusCode != http.StatusOK {
 		fallbackReason := "connector"
@@ -3030,7 +3374,7 @@ func (a *webApp) handleAssistant(w http.ResponseWriter, r *http.Request) {
 		} else {
 			log.Printf("Control Center: Assistente interno indisponível; contingência connector ativada: %v", err)
 		}
-		a.streamBasicAssistant(w, r, input.Question, true, fallbackReason)
+		a.streamBasicAssistantForLanguage(w, r, input.Question, true, fallbackReason, lang)
 		return
 	}
 	defer response.Body.Close()
@@ -3106,6 +3450,10 @@ func assistantModeUsesLLM(mode string) bool {
 }
 
 func knowledgeStatusMarkdown(catalog catalogResponse, state knowledgePackageState) (string, error) {
+	return knowledgeStatusMarkdownForLanguage(catalog, state, "pt-BR")
+}
+
+func knowledgeStatusMarkdownForLanguage(catalog catalogResponse, state knowledgePackageState, lang string) (string, error) {
 	manifest := state.Manifest
 	if catalog.Stale || state.Stale ||
 		!validSemanticVersion(catalog.SetupVersion) ||
@@ -3129,7 +3477,70 @@ func knowledgeStatusMarkdown(catalog catalogResponse, state knowledgePackageStat
 	}
 	missing := catalog.CatalogEntries - manifest.SetupEntries
 	coverage := float64(manifest.SetupEntries) * 100 / float64(catalog.CatalogEntries)
+	normLang := normalizeLanguageCode(lang)
 	var answer strings.Builder
+	if normLang == "en" {
+		answer.WriteString("## Conclusion\n\n")
+		fmt.Fprintf(&answer, "The canonical knowledge base of **Setup MNO v%s** documents **%d of %d catalog setups (%.2f%%)**.",
+			manifest.SetupVersion, manifest.SetupEntries, catalog.CatalogEntries, coverage)
+		if missing == 0 {
+			answer.WriteString(" Dedicated structural coverage of the catalog is **complete**.\n\n")
+		} else {
+			fmt.Fprintf(&answer, " **%d setups** remain without dedicated documentation.\n\n", missing)
+		}
+		answer.WriteString("## Validated inventory\n\n")
+		fmt.Fprintf(&answer, "- **%d canonical documents** in total: %d setups, %d infrastructure, and %d Blueprints.\n",
+			manifest.DocumentEntries, manifest.SetupEntries, manifest.InfrastructureEntries, manifest.BlueprintKnowledgeEntries)
+		fmt.Fprintf(&answer, "- Knowledge **v%s** · evaluation dataset **v%s** with **%d cases**.\n\n",
+			manifest.KnowledgeVersion, manifest.EvalDatasetVersion, manifest.EvalCaseEntries)
+		answer.WriteString("## Homologated installation\n\n")
+		fmt.Fprintf(&answer, "- **%d maintainer-homologated installers**, with per-architecture coverage tracked in the catalog.\n\n",
+			manifest.QualitySummary.InstallationStatuses["maintainer-homologated"])
+		answer.WriteString("## Knowledge maturity\n\n")
+		fmt.Fprintf(&answer, "- **%d structural**, **%d source-reviewed**, **%d script-reviewed**, **%d operational-reviewed**, and **%d homologated**.\n",
+			manifest.QualitySummary.MaturityLevels["structural"], manifest.QualitySummary.MaturityLevels["source-reviewed"],
+			manifest.QualitySummary.MaturityLevels["script-reviewed"], manifest.QualitySummary.MaturityLevels["operational-reviewed"],
+			manifest.QualitySummary.MaturityLevels["homologated"])
+		fmt.Fprintf(&answer, "- **%d declared official sources** and **%d tracked documentation issues**.\n\n",
+			manifest.QualitySummary.OfficialSourceEntries, manifest.QualitySummary.UnresolvedIssueCount)
+		answer.WriteString("## Integration maturity\n\n")
+		fmt.Fprintf(&answer, "- **%d not yet mapped**, %d suggested, %d documented, and %d validated.\n\n",
+			manifest.QualitySummary.IntegrationMaturityLevels["not-mapped"], manifest.QualitySummary.IntegrationMaturityLevels["suggested"],
+			manifest.QualitySummary.IntegrationMaturityLevels["documented"], manifest.QualitySummary.IntegrationMaturityLevels["validated"])
+		answer.WriteString("Source: versioned internal manifest and runtime catalog validated locally. No count was inferred from RAG results.")
+		return answer.String(), nil
+	}
+	if normLang == "es" {
+		answer.WriteString("## Conclusión\n\n")
+		fmt.Fprintf(&answer, "La base canónica de **Setup MNO v%s** documenta **%d de %d setups del catálogo (%.2f%%)**.",
+			manifest.SetupVersion, manifest.SetupEntries, catalog.CatalogEntries, coverage)
+		if missing == 0 {
+			answer.WriteString(" La cobertura estructural dedicada del catálogo está **completa**.\n\n")
+		} else {
+			fmt.Fprintf(&answer, " Quedan **%d setups** sin documentación dedicada.\n\n", missing)
+		}
+		answer.WriteString("## Inventario validado\n\n")
+		fmt.Fprintf(&answer, "- **%d documentos canónicos** en total: %d de setups, %d de infraestructura y %d de Blueprints.\n",
+			manifest.DocumentEntries, manifest.SetupEntries, manifest.InfrastructureEntries, manifest.BlueprintKnowledgeEntries)
+		fmt.Fprintf(&answer, "- Conocimiento **v%s** · dataset de evaluaciones **v%s** con **%d casos**.\n\n",
+			manifest.KnowledgeVersion, manifest.EvalDatasetVersion, manifest.EvalCaseEntries)
+		answer.WriteString("## Instalación homologada\n\n")
+		fmt.Fprintf(&answer, "- **%d instaladores homologados por el mantenedor**, con cobertura por arquitectura registrada en el catálogo.\n\n",
+			manifest.QualitySummary.InstallationStatuses["maintainer-homologated"])
+		answer.WriteString("## Madurez del conocimiento\n\n")
+		fmt.Fprintf(&answer, "- **%d básico**, **%d con fuentes enriquecidas**, **%d revisado técnicamente**, **%d con guía operativa** y **%d completo**.\n",
+			manifest.QualitySummary.MaturityLevels["structural"], manifest.QualitySummary.MaturityLevels["source-reviewed"],
+			manifest.QualitySummary.MaturityLevels["script-reviewed"], manifest.QualitySummary.MaturityLevels["operational-reviewed"],
+			manifest.QualitySummary.MaturityLevels["homologated"])
+		fmt.Fprintf(&answer, "- **%d fuentes oficiales declaradas** y **%d pendientes documentales**.\n\n",
+			manifest.QualitySummary.OfficialSourceEntries, manifest.QualitySummary.UnresolvedIssueCount)
+		answer.WriteString("## Madurez de integraciones\n\n")
+		fmt.Fprintf(&answer, "- **%d aún en mapeo**, %d con combinaciones sugeridas, %d documentadas y %d validadas.\n\n",
+			manifest.QualitySummary.IntegrationMaturityLevels["not-mapped"], manifest.QualitySummary.IntegrationMaturityLevels["suggested"],
+			manifest.QualitySummary.IntegrationMaturityLevels["documented"], manifest.QualitySummary.IntegrationMaturityLevels["validated"])
+		answer.WriteString("Fuente: manifiesto interno versionado y catálogo runtime validados localmente. Ningún conteo fue inferido desde RAG.")
+		return answer.String(), nil
+	}
 	answer.WriteString("## Conclusão\n\n")
 	fmt.Fprintf(
 		&answer,
@@ -3189,19 +3600,23 @@ func knowledgeStatusMarkdown(catalog catalogResponse, state knowledgePackageStat
 }
 
 func (a *webApp) streamKnowledgeStatus(w http.ResponseWriter, r *http.Request, question string) {
+	a.streamKnowledgeStatusForLanguage(w, r, question, a.requestLanguage(r))
+}
+
+func (a *webApp) streamKnowledgeStatusForLanguage(w http.ResponseWriter, r *http.Request, question, lang string) {
 	var catalog catalogResponse
 	if err := a.agentRequest(r.Context(), "/catalog", &catalog); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "catálogo runtime indisponível")
+		writeError(w, http.StatusServiceUnavailable, trLang(lang, "catálogo runtime indisponível", "runtime catalog unavailable", "catálogo runtime no disponible"))
 		return
 	}
 	state, err := loadRuntimeKnowledgePackage()
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "base canônica indisponível")
+		writeError(w, http.StatusServiceUnavailable, trLang(lang, "base canônica indisponível", "canonical base unavailable", "base canónica no disponible"))
 		return
 	}
-	answer, err := knowledgeStatusMarkdown(catalog, state)
+	answer, err := knowledgeStatusMarkdownForLanguage(catalog, state, lang)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "inventário canônico inconsistente")
+		writeError(w, http.StatusServiceUnavailable, trLang(lang, "inventário canônico inconsistente", "inconsistent canonical inventory", "inventario canónico inconsistente"))
 		return
 	}
 	route := routeAssistant(
@@ -3227,11 +3642,11 @@ func (a *webApp) streamKnowledgeStatus(w http.ResponseWriter, r *http.Request, q
 	})
 	sendSSE(w, "route", route)
 	sendSSE(w, "delta", map[string]any{"delta": answer})
-	if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+	if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 		CanonicalSourceCount: 1,
 		DeterministicAnswer:  true,
-	}) {
-		sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+	}, lang) {
+		sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 		return
 	}
 	sendSSE(w, "done", map[string]any{"ok": true})
@@ -3264,6 +3679,10 @@ func isFullCatalogRequest(question string) bool {
 }
 
 func fullCatalogMarkdown(catalog catalogResponse) (string, error) {
+	return fullCatalogMarkdownForLanguage(catalog, "pt-BR")
+}
+
+func fullCatalogMarkdownForLanguage(catalog catalogResponse, lang string) (string, error) {
 	if !validSemanticVersion(catalog.SetupVersion) ||
 		catalog.CatalogVersion != catalog.SetupVersion ||
 		catalog.CatalogEntries < 1 ||
@@ -3290,25 +3709,43 @@ func fullCatalogMarkdown(catalog catalogResponse) (string, error) {
 	}
 	sortStrings(names)
 
+	normLang := normalizeLanguageCode(lang)
 	var answer strings.Builder
-	fmt.Fprintf(&answer, "**Setup MNO v%s — catálogo completo**\n\n", catalog.SetupVersion)
-	fmt.Fprintf(&answer, "**%d de %d setups validados:**\n\n", len(names), catalog.CatalogEntries)
+	switch normLang {
+	case "en":
+		fmt.Fprintf(&answer, "**Setup MNO v%s — full catalog**\n\n", catalog.SetupVersion)
+		fmt.Fprintf(&answer, "**%d of %d validated setups:**\n\n", len(names), catalog.CatalogEntries)
+	case "es":
+		fmt.Fprintf(&answer, "**Setup MNO v%s — catálogo completo**\n\n", catalog.SetupVersion)
+		fmt.Fprintf(&answer, "**%d de %d setups validados:**\n\n", len(names), catalog.CatalogEntries)
+	default:
+		fmt.Fprintf(&answer, "**Setup MNO v%s — catálogo completo**\n\n", catalog.SetupVersion)
+		fmt.Fprintf(&answer, "**%d de %d setups validados:**\n\n", len(names), catalog.CatalogEntries)
+	}
 	for index, name := range names {
 		fmt.Fprintf(&answer, "%d. %s\n", index+1, name)
 	}
-	answer.WriteString("\nPara descrições, requisitos de RAM, arquitetura e filtros, abra **Catálogo de setups** no menu lateral.")
+	answer.WriteString(trLang(normLang,
+		"\nPara descrições, requisitos de RAM, arquitetura e filtros, abra **Catálogo de setups** no menu lateral.",
+		"\nFor descriptions, RAM requirements, architecture, and filters, open **Setup Catalog** in the left menu.",
+		"\nPara descripciones, requisitos de RAM, arquitectura y filtros, abre **Catálogo de setups** en el menú lateral.",
+	))
 	return answer.String(), nil
 }
 
 func (a *webApp) streamFullCatalog(w http.ResponseWriter, r *http.Request, question string) {
+	a.streamFullCatalogForLanguage(w, r, question, a.requestLanguage(r))
+}
+
+func (a *webApp) streamFullCatalogForLanguage(w http.ResponseWriter, r *http.Request, question, lang string) {
 	var catalog catalogResponse
 	if err := a.agentRequest(r.Context(), "/catalog", &catalog); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "catálogo runtime indisponível")
+		writeError(w, http.StatusServiceUnavailable, trLang(lang, "catálogo runtime indisponível", "runtime catalog unavailable", "catálogo runtime no disponible"))
 		return
 	}
-	answer, err := fullCatalogMarkdown(catalog)
+	answer, err := fullCatalogMarkdownForLanguage(catalog, lang)
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "catálogo runtime inconsistente")
+		writeError(w, http.StatusServiceUnavailable, trLang(lang, "catálogo runtime inconsistente", "inconsistent runtime catalog", "catálogo runtime inconsistente"))
 		return
 	}
 
@@ -3330,11 +3767,11 @@ func (a *webApp) streamFullCatalog(w http.ResponseWriter, r *http.Request, quest
 	)
 	sendSSE(w, "route", route)
 	sendSSE(w, "delta", map[string]any{"delta": answer})
-	if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+	if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 		CanonicalSourceCount: 1,
 		DeterministicAnswer:  true,
-	}) {
-		sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+	}, lang) {
+		sendSSE(w, "error", map[string]any{"error": trLang(lang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 		return
 	}
 	sendSSE(w, "done", map[string]any{"ok": true})
@@ -3377,6 +3814,18 @@ func (a *webApp) streamFleetAssistant(
 	fallback bool,
 	fallbackReason string,
 ) {
+	a.streamFleetAssistantForLanguage(w, r, question, fallback, fallbackReason, a.requestLanguage(r))
+}
+
+func (a *webApp) streamFleetAssistantForLanguage(
+	w http.ResponseWriter,
+	r *http.Request,
+	question string,
+	fallback bool,
+	fallbackReason string,
+	lang string,
+) {
+	normLang := normalizeLanguageCode(lang)
 	ctx := r.Context()
 	var matchedNode *FleetNode
 	var allNodes []FleetNode
@@ -3668,11 +4117,11 @@ func (a *webApp) streamFleetAssistant(
 	})
 	sendSSE(w, "route", route)
 	sendSSE(w, "delta", map[string]any{"delta": strings.Join(responseLines, "\n\n")})
-	if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+	if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 		OperationalContextAvailable: true,
 		DeterministicAnswer:         true,
-	}) {
-		sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+	}, normLang) {
+		sendSSE(w, "error", map[string]any{"error": trLang(normLang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 		return
 	}
 	sendSSE(w, "done", map[string]any{"ok": true})
@@ -3686,14 +4135,26 @@ func (a *webApp) streamBasicAssistant(
 	fallback bool,
 	fallbackReason string,
 ) {
+	a.streamBasicAssistantForLanguage(w, r, question, fallback, fallbackReason, a.requestLanguage(r))
+}
+
+func (a *webApp) streamBasicAssistantForLanguage(
+	w http.ResponseWriter,
+	r *http.Request,
+	question string,
+	fallback bool,
+	fallbackReason string,
+	lang string,
+) {
+	normLang := normalizeLanguageCode(lang)
 	if a.isFleetAssistantQuestion(question) {
-		a.streamFleetAssistant(w, r, question, fallback, fallbackReason)
+		a.streamFleetAssistantForLanguage(w, r, question, fallback, fallbackReason, normLang)
 		return
 	}
 	var snapshot sreDiagnosticSnapshot
 	if err := a.agentRequest(r.Context(), "/sre/snapshot", &snapshot); err != nil ||
 		validateSREDiagnosticSnapshot(snapshot) != nil {
-		writeError(w, http.StatusBadGateway, "não foi possível consultar o servidor")
+		writeError(w, http.StatusBadGateway, trLang(normLang, "não foi possível consultar o servidor", "could not query the server", "no se pudo consultar el servidor"))
 		return
 	}
 	route := routeAssistant(
@@ -3701,7 +4162,7 @@ func (a *webApp) streamBasicAssistant(
 		retrievalQueryResolution{Query: question},
 		snapshot.Versions.Architecture,
 	)
-	suggestions := localInsightsForSRESnapshot(snapshot, question, route)
+	suggestions := localInsightsForSRESnapshotForLanguage(snapshot, question, route, normLang)
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -3718,11 +4179,11 @@ func (a *webApp) streamBasicAssistant(
 	})
 	sendSSE(w, "route", route)
 	sendSSE(w, "delta", map[string]any{"delta": strings.Join(suggestions, "\n\n")})
-	if !sendConsultativePlanSSE(w, route, consultativePlanEvidence{
+	if !sendConsultativePlanSSEForLanguage(w, route, consultativePlanEvidence{
 		OperationalContextAvailable: true,
 		BasicMode:                   true,
-	}) {
-		sendSSE(w, "error", map[string]any{"error": "O plano consultivo obrigatório não pôde ser validado.", "reason": "policy"})
+	}, normLang) {
+		sendSSE(w, "error", map[string]any{"error": trLang(normLang, "O plano consultivo obrigatório não pôde ser validado.", "The required advisory plan could not be validated.", "No se pudo validar el plan consultivo obligatorio."), "reason": "policy"})
 		return
 	}
 	sendSSE(w, "done", map[string]any{"ok": true})
@@ -4215,6 +4676,11 @@ func readRuntimeEnvironment(directory string) (runtimeEnvironment, error) {
 	default:
 		return runtimeEnvironment{}, errors.New("papel da torre fleet runtime inválido (esperado: 'active' ou 'standby')")
 	}
+	if code, ok := parseSupportedLanguageCode(environment.Language); ok {
+		environment.Language = code
+	} else {
+		environment.Language = ""
+	}
 
 	// Sobrepor com override persistido ou em memória (para ambientes onde /runtime-control é montado :ro)
 	if memRole := getInMemoryFleetRole(); memRole == "active" || memRole == "standby" {
@@ -4225,6 +4691,164 @@ func readRuntimeEnvironment(directory string) (runtimeEnvironment, error) {
 	}
 
 	return environment, nil
+}
+
+var (
+	inMemoryLanguageLock      sync.RWMutex
+	inMemoryLanguage          string
+	inMemoryLanguageUpdatedAt time.Time
+)
+
+func setInMemoryLanguage(lang string) {
+	if code, ok := parseSupportedLanguageCode(lang); ok {
+		inMemoryLanguageLock.Lock()
+		inMemoryLanguage = code
+		inMemoryLanguageUpdatedAt = time.Now().UTC()
+		inMemoryLanguageLock.Unlock()
+	}
+}
+
+func getInMemoryLanguage() (string, time.Time) {
+	inMemoryLanguageLock.RLock()
+	defer inMemoryLanguageLock.RUnlock()
+	return inMemoryLanguage, inMemoryLanguageUpdatedAt
+}
+
+func readLanguageFileCandidate(path string) (string, time.Time) {
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > 1024 {
+		return "", time.Time{}
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", time.Time{}
+	}
+	trimmed := strings.TrimSpace(string(data))
+	if strings.HasPrefix(trimmed, "{") {
+		var parsed struct {
+			Language string `json:"language"`
+		}
+		if json.Unmarshal([]byte(trimmed), &parsed) == nil {
+			if code, ok := parseSupportedLanguageCode(parsed.Language); ok {
+				return code, info.ModTime()
+			}
+		}
+		return "", time.Time{}
+	}
+	if code, ok := parseSupportedLanguageCode(trimmed); ok {
+		return code, info.ModTime()
+	}
+	return "", time.Time{}
+}
+
+func readServerLanguage(directory string) string {
+	bestLang := "pt-BR"
+	var bestTime time.Time
+
+	consider := func(lang string, mod time.Time) {
+		if lang == "" {
+			return
+		}
+		if bestTime.IsZero() || mod.After(bestTime) {
+			bestLang = lang
+			bestTime = mod
+		}
+	}
+
+	if env, err := readRuntimeEnvironment(directory); err == nil && env.Language != "" {
+		envTime := time.Unix(1, 0)
+		if info, statErr := os.Lstat(filepath.Join(directory, "environment.json")); statErr == nil {
+			envTime = info.ModTime()
+		}
+		consider(env.Language, envTime)
+	}
+	for _, candidate := range []string{
+		"/root/.setupmno_config/language",
+		"/root/.ssh/setupmno_language.json",
+	} {
+		if lang, mod := readLanguageFileCandidate(candidate); lang != "" {
+			consider(lang, mod)
+		}
+	}
+	if memLang, memMod := getInMemoryLanguage(); memLang != "" {
+		consider(memLang, memMod)
+	}
+	return normalizeLanguageCode(bestLang)
+}
+
+func writeRegularFileAtomicNoSymlink(path string, content []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	dirInfo, err := os.Lstat(dir)
+	if err != nil || !dirInfo.IsDir() || dirInfo.Mode()&os.ModeSymlink != 0 {
+		return errors.New("diretório alvo inválido ou link simbólico")
+	}
+	if existing, err := os.Lstat(path); err == nil && existing.Mode()&os.ModeSymlink != 0 {
+		return errors.New("arquivo alvo não pode ser link simbólico")
+	}
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp.*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	if err := tmp.Chmod(perm); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if _, err := tmp.Write(content); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
+	return nil
+}
+
+func persistLanguagePreference(directory, requested string) (bool, error) {
+	lang, ok := parseSupportedLanguageCode(requested)
+	if !ok {
+		return false, errors.New("idioma inválido")
+	}
+	setInMemoryLanguage(lang)
+	synced := false
+
+	envPath := filepath.Join(directory, "environment.json")
+	if info, err := os.Lstat(envPath); err == nil && info.Mode()&os.ModeSymlink == 0 && info.Mode().IsRegular() {
+		if data, readErr := os.ReadFile(envPath); readErr == nil {
+			var raw map[string]any
+			if json.Unmarshal(data, &raw) == nil {
+				raw["language"] = lang
+				if updatedBytes, marshalErr := json.MarshalIndent(raw, "", "  "); marshalErr == nil {
+					if writeRegularFileAtomicNoSymlink(envPath, append(updatedBytes, '\n'), 0o644) == nil {
+						synced = true
+					}
+				}
+			}
+		}
+	}
+
+	if writeRegularFileAtomicNoSymlink("/root/.setupmno_config/language", []byte(lang+"\n"), 0o644) == nil {
+		synced = true
+	}
+
+	sshPayload, err := json.MarshalIndent(map[string]any{
+		"language":  lang,
+		"updatedAt": time.Now().UTC().Format(time.RFC3339),
+	}, "", "  ")
+	if err == nil {
+		if writeRegularFileAtomicNoSymlink("/root/.ssh/setupmno_language.json", append(sshPayload, '\n'), 0o644) == nil {
+			synced = true
+		}
+	}
+
+	return synced, nil
 }
 
 var (
@@ -5145,19 +5769,42 @@ func localInsightsForSRESnapshot(
 	question string,
 	route assistantRoute,
 ) []string {
+	return localInsightsForSRESnapshotForLanguage(snapshot, question, route, "pt-BR")
+}
+
+func localInsightsForSRESnapshotForLanguage(
+	snapshot sreDiagnosticSnapshot,
+	question string,
+	route assistantRoute,
+	lang string,
+) []string {
+	normLang := normalizeLanguageCode(lang)
 	if route.Intent == "scope_redirect" {
 		return []string{
-			"Sou especializado em Setup MNO e infraestrutura; não respondo a assuntos gerais fora desse escopo.",
-			"Pergunte sobre setups, servidor, Docker, Swarm, capacidade, segurança, integrações ou Blueprints MNO.",
+			trLang(normLang,
+				"Sou especializado em Setup MNO e infraestrutura; não respondo a assuntos gerais fora desse escopo.",
+				"I specialize in Setup MNO and infrastructure; I do not answer general topics outside that scope.",
+				"Me especializo en Setup MNO e infraestructura; no respondo temas generales fuera de ese alcance.",
+			),
+			trLang(normLang,
+				"Pergunte sobre setups, servidor, Docker, Swarm, capacidade, segurança, integrações ou Blueprints MNO.",
+				"Ask about setups, server health, Docker, Swarm, capacity, security, integrations, or MNO Blueprints.",
+				"Pregunta sobre setups, servidor, Docker, Swarm, capacidad, seguridad, integraciones o Blueprints MNO.",
+			),
 		}
 	}
 	result := []string{
-		"**Nenhuma alteração foi realizada — Especialista SRE BETA em modo somente leitura.**",
-		"Diagnóstico seguro concluído para: “" + strings.TrimSpace(question) + "”.",
-		"**Fatos observados**",
+		trLang(normLang,
+			"**Nenhuma alteração foi realizada — Especialista SRE BETA em modo somente leitura.**",
+			"**No changes were made — SRE Specialist BETA in read-only mode.**",
+			"**No se realizó ningún cambio — Especialista SRE BETA en modo solo lectura.**",
+		),
+		trLang(normLang, "Diagnóstico seguro concluído para: “", "Safe diagnostic completed for: “", "Diagnóstico seguro completado para: “") + strings.TrimSpace(question) + "”.",
+		trLang(normLang, "**Fatos observados**", "**Observed facts**", "**Hechos observados**"),
 	}
+	evidenceWord := trLang(normLang, "Evidência", "Evidence", "Evidencia")
 	for _, finding := range snapshot.Findings {
-		result = append(result, "- "+finding.Observation+" Evidência: `"+finding.Evidence+"`.")
+		result = append(result, "- "+finding.Observation+" "+evidenceWord+": `"+finding.Evidence+"`.")
 	}
 	inspected := 0
 	errorsFound := 0
@@ -5171,30 +5818,59 @@ func localInsightsForSRESnapshot(
 		warningsFound += service.LogSignals.WarningSignals
 	}
 	result = append(result,
-		fmt.Sprintf("- Eventos permitidos consultados: %d; serviços degradados com sinais de log avaliados: %d.", len(snapshot.Events), inspected),
-		"**Hipóteses e limites**",
+		fmt.Sprintf(trLang(normLang,
+			"- Eventos permitidos consultados: %d; serviços degradados com sinais de log avaliados: %d.",
+			"- Allowed events queried: %d; degraded services with evaluated log signals: %d.",
+			"- Eventos permitidos consultados: %d; servicios degradados con señales de log evaluadas: %d.",
+		), len(snapshot.Events), inspected),
+		trLang(normLang, "**Hipóteses e limites**", "**Hypotheses and limits**", "**Hipótesis y límites**"),
 	)
 	if snapshot.Swarm.DegradedServices > 0 && (errorsFound > 0 || warningsFound > 0) {
-		result = append(result, fmt.Sprintf(
+		result = append(result, fmt.Sprintf(trLang(normLang,
 			"- Há %d sinal(is) de erro e %d aviso(s) nos logs reduzidos a contagens. Isso ajuda a priorizar a investigação, mas não confirma a causa.",
-			errorsFound, warningsFound,
-		))
+			"- Found %d error signal(s) and %d warning(s) in log counts. This helps prioritize investigation, but does not confirm root cause.",
+			"- Hay %d señal(es) de error y %d advertencia(s) en los conteos de logs. Esto ayuda a priorizar la investigación, pero no confirma la causa.",
+		), errorsFound, warningsFound))
 	} else if snapshot.Swarm.DegradedServices > 0 {
-		result = append(result, "- Existem réplicas degradadas, mas o snapshot não possui evidência suficiente para afirmar a causa.")
+		result = append(result, trLang(normLang,
+			"- Existem réplicas degradadas, mas o snapshot não possui evidência suficiente para afirmar a causa.",
+			"- There are degraded replicas, but the snapshot lacks sufficient evidence to confirm root cause.",
+			"- Existen réplicas degradadas, pero el snapshot no tiene evidencia suficiente para afirmar la causa.",
+		))
 	} else {
-		result = append(result, "- Nenhuma hipótese de falha foi criada porque os serviços observados estão convergidos.")
+		result = append(result, trLang(normLang,
+			"- Nenhuma hipótese de falha foi criada porque os serviços observados estão convergidos.",
+			"- No failure hypothesis was raised because observed services are converged.",
+			"- No se creó ninguna hipótesis de fallo porque los servicios observados están convergidos.",
+		))
 	}
 	result = append(result,
-		"- Esta é uma fotografia pontual, não um histórico de monitoramento.",
-		"- Hostname, IP, domínio, e-mail, imagens, secrets, variáveis, comandos e conteúdo bruto dos logs não foram incluídos.",
-		"Ações, reinícios e instalações continuam fora deste diagnóstico e exigem o Instalador Seguro e confirmação humana.",
+		trLang(normLang,
+			"- Esta é uma fotografia pontual, não um histórico de monitoramento.",
+			"- This is a point-in-time snapshot, not a continuous monitoring history.",
+			"- Esta es una fotografía puntual, no un historial de monitoreo.",
+		),
+		trLang(normLang,
+			"- Hostname, IP, domínio, e-mail, imagens, secrets, variáveis, comandos e conteúdo bruto dos logs não foram incluídos.",
+			"- Hostname, IP, domain, email, images, secrets, variables, commands, and raw log lines were excluded.",
+			"- Hostname, IP, dominio, correo, imágenes, secrets, variables, comandos y contenido bruto de logs no fueron incluidos.",
+		),
+		trLang(normLang,
+			"Ações, reinícios e instalações continuam fora deste diagnóstico e exigem o Instalador Seguro e confirmação humana.",
+			"Actions, restarts, and installations stay outside this diagnostic and require the Secure Installer with human confirmation.",
+			"Acciones, reinicios e instalaciones permanecen fuera de este diagnóstico y requieren el Instalador Seguro con confirmación humana.",
+		),
 	)
-	result = append(result, deterministicAuditLines(snapshot.Deterministic)...)
+	result = append(result, deterministicAuditLinesForLanguage(snapshot.Deterministic, normLang)...)
 	return result
 }
 
 func deterministicAuditDisclosure(state sreDeterministicState) string {
-	lines := deterministicAuditLines(state)
+	return deterministicAuditDisclosureForLanguage(state, "pt-BR")
+}
+
+func deterministicAuditDisclosureForLanguage(state sreDeterministicState, lang string) string {
+	lines := deterministicAuditLinesForLanguage(state, lang)
 	if len(lines) == 0 {
 		return ""
 	}
@@ -5202,21 +5878,54 @@ func deterministicAuditDisclosure(state sreDeterministicState) string {
 }
 
 func deterministicAuditLines(state sreDeterministicState) []string {
-	result := []string{"**Diagnóstico de segurança do servidor e das aplicações · BETA**"}
+	return deterministicAuditLinesForLanguage(state, "pt-BR")
+}
+
+func deterministicAuditLinesForLanguage(state sreDeterministicState, lang string) []string {
+	normLang := normalizeLanguageCode(lang)
+	result := []string{trLang(normLang,
+		"**Diagnóstico de segurança do servidor e das aplicações · BETA**",
+		"**Server and application security diagnostic · BETA**",
+		"**Diagnóstico de seguridad del servidor y aplicaciones · BETA**",
+	)}
 	switch state.Status {
 	case "not-run":
 		return append(result,
-			"- A verificação aprofundada ainda não foi executada.",
-			"- Próximo passo seguro: selecione **Analisar segurança agora**. O processo é somente leitura e não aplica correções.",
+			trLang(normLang,
+				"- A verificação aprofundada ainda não foi executada.",
+				"- The deep security scan has not been executed yet.",
+				"- La verificación profunda aún no se ha ejecutado.",
+			),
+			trLang(normLang,
+				"- Próximo passo seguro: selecione **Analisar segurança agora**. O processo é somente leitura e não aplica correções.",
+				"- Safe next step: select **Analyze security now**. The scan is read-only and applies no fixes.",
+				"- Próximo paso seguro: selecciona **Analizar seguridad ahora**. El proceso es solo lectura y no aplica cambios.",
+			),
 		)
 	case "invalid":
-		return append(result, "- O resultado local foi recusado por falha de integridade ou formato. Nenhuma conclusão de segurança foi aceita.")
+		return append(result, trLang(normLang,
+			"- O resultado local foi recusado por falha de integridade ou formato. Nenhuma conclusão de segurança foi aceita.",
+			"- The local result was rejected due to an integrity or format check failure. No security conclusion was accepted.",
+			"- El resultado local fue rechazado por fallo de integridad o formato. No se aceptó ninguna conclusión.",
+		))
 	case "expired":
-		result = append(result, "- O resultado venceu. As contagens abaixo são históricas; execute novamente antes de tomar uma decisão.")
+		result = append(result, trLang(normLang,
+			"- O resultado venceu. As contagens abaixo são históricas; execute novamente antes de tomar uma decisão.",
+			"- The scan has expired. Counts below are historical; re-run before making decisions.",
+			"- El resultado expiró. Los conteos siguientes son históricos; ejecuta nuevamente antes de decidir.",
+		))
 	case "available":
-		result = append(result, "- Resultado atual, válido por até 24 horas após a execução.")
+		result = append(result, trLang(normLang,
+			"- Resultado atual, válido por até 24 horas após a execução.",
+			"- Current result, valid for up to 24 hours after execution.",
+			"- Resultado actual, válido hasta por 24 horas después de la ejecución.",
+		))
 	default:
-		return append(result, "- Estado desconhecido recusado. Nenhuma conclusão de segurança foi aceita.")
+		return append(result, trLang(normLang,
+			"- Estado desconhecido recusado. Nenhuma conclusão de segurança foi aceita.",
+			"- Unknown state rejected. No security conclusion was accepted.",
+			"- Estado desconocido rechazado. No se aceptó ninguna conclusión.",
+		))
 	}
 	if state.Result == nil {
 		return result
@@ -5231,25 +5940,94 @@ func deterministicAuditLines(state sreDeterministicState) []string {
 	}
 	switch state.Result.OverallStatus {
 	case "no-critical-signals":
-		result = append(result, "- **Resumo simples:** não foram encontrados sinais críticos dentro da cobertura disponível.")
+		result = append(result, trLang(normLang,
+			"- **Resumo simples:** não foram encontrados sinais críticos dentro da cobertura disponível.",
+			"- **Plain summary:** no critical signals were found within covered scope.",
+			"- **Resumen simple:** no se encontraron señales críticas dentro de la cobertura disponible.",
+		))
 	case "attention":
-		result = append(result, fmt.Sprintf("- **Resumo simples:** foram encontrados sinais que precisam de revisão (%d crítico(s) e %d alto(s)).", critical, high))
+		result = append(result, fmt.Sprintf(trLang(normLang,
+			"- **Resumo simples:** foram encontrados sinais que precisam de revisão (%d crítico(s) e %d alto(s)).",
+			"- **Plain summary:** signals requiring review were found (%d critical and %d high).",
+			"- **Resumen simple:** se encontraron señales que requieren revisión (%d crítico(s) y %d alto(s)).",
+		), critical, high))
 	case "incomplete":
-		result = append(result, fmt.Sprintf("- **Resumo simples:** o diagnóstico ficou incompleto; %d de %d verificação(ões) tiveram cobertura parcial ou falharam.", incomplete, len(state.Result.Engines)))
+		result = append(result, fmt.Sprintf(trLang(normLang,
+			"- **Resumo simples:** o diagnóstico ficou incompleto; %d de %d verificação(ões) tiveram cobertura parcial ou falharam.",
+			"- **Plain summary:** diagnostic was incomplete; %d of %d check(s) had partial coverage or failed.",
+			"- **Resumen simple:** el diagnóstico quedó incompleto; %d de %d verificación(es) tuvieron cobertura parcial o fallaron.",
+		), incomplete, len(state.Result.Engines)))
 	default:
-		result = append(result, "- **Resumo simples:** o estado não pôde ser classificado com segurança.")
+		result = append(result, trLang(normLang,
+			"- **Resumo simples:** o estado não pôde ser classificado com segurança.",
+			"- **Plain summary:** status could not be safely classified.",
+			"- **Resumen simple:** el estado no pudo clasificarse con seguridad.",
+		))
 	}
-	result = append(result, fmt.Sprintf("- Cobertura completa: **%s**.", portugueseBoolean(state.Result.Complete)))
+	result = append(result, fmt.Sprintf(trLang(normLang,
+		"- Cobertura completa: **%s**.",
+		"- Full coverage: **%s**.",
+		"- Cobertura completa: **%s**.",
+	), localizedBoolean(state.Result.Complete, normLang)))
 	for _, engine := range state.Result.Engines {
-		result = append(result, fmt.Sprintf("- %s %s: **%s**.", sreEngineDisplayName(engine.ID), engine.Version, sreEngineStatusLabel(engine.Status)))
+		result = append(result, fmt.Sprintf("- %s %s: **%s**.", sreEngineDisplayNameForLanguage(engine.ID, normLang), engine.Version, sreEngineStatusLabelForLanguage(engine.Status, normLang)))
 	}
+	evWord := trLang(normLang, "Evidência", "Evidence", "Evidencia")
+	limWord := trLang(normLang, "Limite", "Limitation", "Límite")
 	for _, fact := range state.Result.ObservedFacts {
-		result = append(result, "- "+fact.Observation+" Evidência: `"+fact.Evidence+"`.")
+		result = append(result, "- "+fact.Observation+" "+evWord+": `"+fact.Evidence+"`.")
 	}
 	for _, limitation := range state.Result.Limitations {
-		result = append(result, "- Limite: "+limitation)
+		result = append(result, "- "+limWord+": "+limitation)
 	}
 	return result
+}
+
+func localizedBoolean(value bool, lang string) string {
+	switch normalizeLanguageCode(lang) {
+	case "en":
+		if value {
+			return "yes"
+		}
+		return "no"
+	case "es":
+		if value {
+			return "sí"
+		}
+		return "no"
+	default:
+		return portugueseBoolean(value)
+	}
+}
+
+func sreEngineDisplayNameForLanguage(id, lang string) string {
+	switch id {
+	case "trivy":
+		return trLang(lang, "Imagens das aplicações (Trivy)", "Application images (Trivy)", "Imágenes de aplicaciones (Trivy)")
+	case "lynis":
+		return trLang(lang, "Configuração do Linux (Lynis)", "Linux configuration (Lynis)", "Configuración de Linux (Lynis)")
+	case "docker-bench":
+		return trLang(lang, "Práticas de segurança do Docker (Docker Bench)", "Docker security practices (Docker Bench)", "Prácticas de seguridad de Docker (Docker Bench)")
+	default:
+		return id
+	}
+}
+
+func sreEngineStatusLabelForLanguage(status, lang string) string {
+	switch status {
+	case "complete", "completed":
+		return trLang(lang, "concluído", "completed", "completado")
+	case "partial":
+		return trLang(lang, "cobertura parcial", "partial coverage", "cobertura parcial")
+	case "failed":
+		return trLang(lang, "não foi possível concluir", "failed to complete", "no se pudo completar")
+	case "skipped":
+		return trLang(lang, "não se aplica neste ambiente", "not applicable in this environment", "no aplica en este entorno")
+	case "not-run":
+		return trLang(lang, "não executado", "not run", "no ejecutado")
+	default:
+		return trLang(lang, "estado não reconhecido", "unrecognized state", "estado no reconocido")
+	}
 }
 
 func portugueseBoolean(value bool) string {

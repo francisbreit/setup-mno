@@ -52,7 +52,7 @@ const state = {
 };
 
 const $ = id => document.getElementById(id);
-const fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+let fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 let terminalLoadSequence = 0;
 let pendingTerminalIntent = "";
 const PANEL_IDLE_MS = 15 * 60 * 1000;
@@ -60,6 +60,32 @@ const TERMINAL_IDLE_MS = 30 * 60 * 1000;
 const IDLE_WARNING_MS = 2 * 60 * 1000;
 const ACTIVITY_HEARTBEAT_MS = 15 * 1000;
 const THEME_STORAGE_KEY = "setupmno-control-theme";
+
+function currentLanguage() {
+  return globalThis.SetupMNOI18n?.current?.() || "pt-BR";
+}
+
+function i18nT(key, ptFallback = "", vars = null) {
+  if (globalThis.SetupMNOI18n && typeof globalThis.SetupMNOI18n.t === "function") {
+    return globalThis.SetupMNOI18n.t(key, ptFallback, vars);
+  }
+  let text = String(ptFallback || key);
+  if (vars && typeof text === "string") {
+    text = text.replace(/\{\{(\w+)\}\}/g, (_, name) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : ""
+    );
+  }
+  return text;
+}
+
+function refreshNumberFormatter() {
+  try {
+    fmt = new Intl.NumberFormat(currentLanguage(), { maximumFractionDigits: 1 });
+  } catch {
+    fmt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+  }
+}
+
 const titles = {
   dashboard: ["Infraestrutura em tempo real", "Visão geral"],
   installed: ["Inventário do Docker Swarm", "Aplicações instaladas"],
@@ -76,13 +102,90 @@ const titles = {
   help: ["Aprenda no seu ritmo", "Help · Instruções de uso"]
 };
 
+function localizedTitlePair(view) {
+  const pair = titles[view] || titles.dashboard;
+  return [
+    i18nT(`title.${view}.kicker`, pair[0]),
+    i18nT(`title.${view}.title`, pair[1])
+  ];
+}
+
 let helpFilter = "all";
 
 document.addEventListener("DOMContentLoaded", init);
 
+async function initializeLanguage() {
+  const i18n = globalThis.SetupMNOI18n;
+  if (!i18n) return;
+  let target = i18n.stored();
+  if (!target && typeof fetch === "function") {
+    try {
+      const res = await fetch("/api/language", { credentials: "same-origin", cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        target = i18n.normalize(data?.language);
+      }
+    } catch {}
+  }
+  await i18n.setLanguage(target || "pt-BR", { persist: Boolean(target) });
+  refreshNumberFormatter();
+}
+
+function rerenderCurrentLanguage() {
+  refreshNumberFormatter();
+  applyTheme(storedTheme(), false);
+  const [kicker, pageTitle] = localizedTitlePair(state.view);
+  if ($("page-kicker")) $("page-kicker").textContent = kicker;
+  if ($("page-title")) $("page-title").textContent = pageTitle;
+  filterHelpTopics();
+  if (state.setupState) applyReleaseMetadata(state.setupState);
+  if (state.overview) renderOverview();
+  if (state.apps?.length) {
+    renderRecent();
+    renderInstalled();
+  }
+  if (state.catalog?.length) {
+    populateCategories();
+    renderCatalog();
+  }
+  if (state.blueprintCatalog) renderBlueprintSyncStatus();
+  if (state.blueprints?.length) renderBlueprints();
+  renderAssistantMode();
+  updateAssistantRoute(state.assistantRoute);
+  if (state.evals) renderEvals();
+  renderProviderEvalAvailability();
+  if (state.resilience) renderResilience();
+  if (state.fleetStatus || state.fleetMode) renderFleet();
+  if (state.appStudioApps?.length || state.view === "appstudio") renderAppStudioGrid();
+  if (state.homologation) renderHomologation();
+}
+
+async function changeLanguage(requested, { syncServer = true } = {}) {
+  const i18n = globalThis.SetupMNOI18n;
+  if (!i18n) return;
+  const lang = await i18n.setLanguage(requested, { persist: true });
+  rerenderCurrentLanguage();
+  if (!syncServer || !state.csrf) return;
+  try {
+    const result = await api("/api/settings/language", {
+      method: "POST",
+      body: JSON.stringify({ language: lang })
+    });
+    if (result?.syncedToHost) {
+      showToast(i18nT("lang.synced_server", "Idioma atualizado no painel e sincronizado no servidor ({{lang}}).", { lang }));
+    } else {
+      showToast(i18nT("lang.saved_panel", "Idioma atualizado no Control Center ({{lang}}).", { lang }));
+    }
+  } catch {
+    showToast(i18nT("lang.saved_browser", "Idioma atualizado neste navegador ({{lang}}).", { lang }));
+  }
+}
+
 async function init() {
   initializeTheme();
   bindEvents();
+  await initializeLanguage();
+  rerenderCurrentLanguage();
   try {
     const session = await api("/api/session");
     setAuthenticated(session);
@@ -97,11 +200,15 @@ function bindEvents() {
     const input = $("login-password");
     const visible = input.type === "text";
     input.type = visible ? "password" : "text";
-    $("toggle-password").textContent = visible ? "Mostrar" : "Ocultar";
+    $("toggle-password").textContent = visible
+      ? i18nT("login.show_password", "Mostrar")
+      : i18nT("login.hide_password", "Ocultar");
   });
   $("logout-button").addEventListener("click", logout);
   $("refresh-button").addEventListener("click", refreshAll);
   $("theme-toggle").addEventListener("click", toggleTheme);
+  $("language-select")?.addEventListener("change", event => changeLanguage(event.target.value, { syncServer: true }));
+  $("login-language-select")?.addEventListener("change", event => changeLanguage(event.target.value, { syncServer: false }));
   bindHelpCenter();
   $("navigation").addEventListener("click", event => {
     const button = event.target.closest("[data-view]");
@@ -358,9 +465,10 @@ function applyTheme(theme, persist = false) {
   const toggle = $("theme-toggle");
   const light = selected === "light";
   if (toggle) {
-    toggle.setAttribute("aria-label", light ? "Ativar modo escuro" : "Ativar modo claro");
+    const label = light ? i18nT("theme.enable_dark", "Ativar modo escuro") : i18nT("theme.enable_light", "Ativar modo claro");
+    toggle.setAttribute("aria-label", label);
     toggle.setAttribute("aria-pressed", String(light));
-    toggle.title = light ? "Ativar modo escuro" : "Ativar modo claro";
+    toggle.title = label;
     const icon = toggle.querySelector("span");
     if (icon) icon.textContent = light ? "☾" : "☀";
   }
@@ -448,7 +556,11 @@ function filterHelpTopics() {
     }
   });
   const count = $("help-result-count");
-  if (count) count.textContent = `${visible} ${visible === 1 ? "tópico encontrado" : "tópicos encontrados"}`;
+  if (count) {
+    count.textContent = visible === 1
+      ? `${visible} ${i18nT("help.topic_singular", "tópico encontrado")}`
+      : `${visible} ${i18nT("help.topic_plural", "tópicos encontrados")}`;
+  }
   const empty = $("help-no-results");
   if (empty) empty.hidden = visible !== 0;
 }
@@ -458,7 +570,7 @@ async function login(event) {
   $("login-error").textContent = "";
   const button = event.currentTarget.querySelector("button[type=submit]");
   button.disabled = true;
-  button.querySelector("span").textContent = "Autenticando...";
+  button.querySelector("span").textContent = i18nT("login.authenticating", "Autenticando...");
   try {
     const session = await api("/api/login", {
       method: "POST",
@@ -473,7 +585,7 @@ async function login(event) {
     $("login-error").textContent = error.message;
   } finally {
     button.disabled = false;
-    button.querySelector("span").textContent = "Entrar no Control Center";
+    button.querySelector("span").textContent = i18nT("login.submit", "Entrar no Control Center");
   }
 }
 
@@ -494,6 +606,9 @@ function setAuthenticated(session) {
   state.csrf = session.csrfToken;
   state.user = session.user;
   state.controlVersion = session.controlVersion || session.version;
+  if (session.language && globalThis.SetupMNOI18n && !globalThis.SetupMNOI18n.stored()) {
+    void changeLanguage(session.language, { syncServer: false });
+  }
   state.setupVersion = "";
   state.setupState = null;
   state.catalog = [];
@@ -767,12 +882,12 @@ async function refreshEvals() {
     state.evals = null;
     const status = $("eval-status");
     status.className = "eval-release-status failed";
-    status.textContent = "Indisponível";
+    status.textContent = i18nT("eval.unavailable", "Indisponível");
     const qualityCard = $("assistant-quality-card");
     qualityCard.classList.remove("passed");
     qualityCard.classList.add("failed");
-    $("assistant-quality-title").textContent = "Qualidade indisponível";
-    $("assistant-quality-summary").textContent = "Não foi possível consultar a verificação desta release.";
+    $("assistant-quality-title").textContent = i18nT("eval.quality_unavailable", "Qualidade indisponível");
+    $("assistant-quality-summary").textContent = i18nT("eval.fetch_error", "Não foi possível consultar a verificação desta release.");
   }
 }
 
@@ -787,14 +902,14 @@ function renderEvals() {
   const status = $("eval-status");
   const passed = report.status === "passed";
   status.className = `eval-release-status ${passed ? "passed" : "failed"}`;
-  status.textContent = passed ? "Release verificada" : "Verificação bloqueada";
+  status.textContent = passed ? i18nT("eval.release_verified", "Release verificada") : i18nT("eval.verification_blocked", "Verificação bloqueada");
   const qualityCard = $("assistant-quality-card");
   qualityCard.classList.toggle("passed", passed);
   qualityCard.classList.toggle("failed", !passed);
-  $("assistant-quality-title").textContent = passed ? "Motor local verificado" : "Verificação bloqueada";
+  $("assistant-quality-title").textContent = passed ? i18nT("eval.local_verified", "Motor local verificado") : i18nT("eval.verification_blocked", "Verificação bloqueada");
   $("assistant-quality-summary").textContent = passed
-    ? `${report.caseCount || 0} testes do motor local aprovados. Valide a LLM configurada no canário.`
-    : "Os testes de qualidade bloquearam esta release.";
+    ? `${report.caseCount || 0} ${i18nT("eval.local_passed_suffix", "testes do motor local aprovados. Valide a LLM configurada no canário.")}`
+    : i18nT("eval.quality_blocked_desc", "Os testes de qualidade bloquearam esta release.");
   $("eval-case-count").textContent = report.caseCount || 0;
   $("eval-case-detail").textContent = `${report.retrievalCases || 0} retrieval · ${report.routingCases || 0} routing`;
   $("eval-recall").textContent = evalPercent(metrics.recallAt5);
@@ -827,23 +942,23 @@ function renderProviderEvalAvailability() {
     : providerLabel(state.assistantMode);
   if (!enabled) {
     button.disabled = true;
-    button.textContent = "Requer provedor opcional";
-    $("provider-eval-status").textContent = "Sem consumo de IA";
+    button.textContent = i18nT("eval.requires_provider", "Requer provedor opcional");
+    $("provider-eval-status").textContent = i18nT("eval.no_ai_consumption", "Sem consumo de IA");
     $("provider-eval-help").textContent = state.assistantMode === "later"
-      ? "O conector foi adiado. Configure OpenAI, OpenRouter, DeepSeek ou Ollama para habilitar este canário."
-      : "Configure OpenAI, OpenRouter, DeepSeek ou Ollama para habilitar este canário.";
+      ? i18nT("eval.provider_deferred_help", "O conector foi adiado. Configure OpenAI, OpenRouter, DeepSeek ou Ollama para habilitar este canário.")
+      : i18nT("eval.provider_needed_help", "Configure OpenAI, OpenRouter, DeepSeek ou Ollama para habilitar este canário.");
     return;
   }
   if (state.providerEvalCooldown) {
     button.disabled = true;
-    button.textContent = "Canário já executado";
-    $("provider-eval-help").textContent = "A repetição fica bloqueada por dez minutos para evitar consumo acidental.";
+    button.textContent = i18nT("eval.canary_done", "Canário já executado");
+    $("provider-eval-help").textContent = i18nT("eval.canary_cooldown", "A repetição fica bloqueada por dez minutos para evitar consumo acidental.");
     return;
   }
   button.disabled = false;
-  button.textContent = "Executar 4 testes críticos";
-  $("provider-eval-status").textContent = "Pronto para execução manual";
-  $("provider-eval-help").textContent = "Usa o modelo configurado e pode consumir créditos ou recursos locais.";
+  button.textContent = i18nT("eval.run_4", "Executar 4 testes críticos");
+  $("provider-eval-status").textContent = i18nT("eval.ready_manual", "Pronto para execução manual");
+  $("provider-eval-help").textContent = i18nT("eval.uses_model_credits", "Usa o modelo configurado e pode consumir créditos ou recursos locais.");
 }
 
 async function runProviderEval() {
@@ -1029,13 +1144,21 @@ function renderSupplyChainStatus(data) {
   const available = data.supplyChainAvailable === true;
   target.className = `sync-status ${available ? "current" : "stale"}`;
   if (!available) {
-    target.textContent = "SBOM e evidências de supply chain ainda não estão disponíveis nesta instalação.";
+    target.textContent = i18nT("catalog.supply_unavailable", "SBOM e evidências de supply chain ainda não estão disponíveis nesta instalação.");
     return;
   }
   const references = Number(data.supplyChainImageReferences || 0);
   const digestPinned = Number(data.supplyChainDigestPinnedImages || 0);
   const unresolved = Number(data.supplyChainUnresolvedReferences || 0);
-  target.textContent = `Supply chain validada · CycloneDX 1.6 · ${references} referências de imagem (${digestPinned} por digest) · ${unresolved} expressões não resolvidas · atestação vinculada por SHA-256, ainda sem assinatura independente`;
+  if (currentLanguage() === "pt-BR") {
+    target.textContent = `Supply chain validada · CycloneDX 1.6 · ${references} referências de imagem (${digestPinned} por digest) · ${unresolved} expressões não resolvidas · atestação vinculada por SHA-256, ainda sem assinatura independente`;
+    return;
+  }
+  target.textContent = i18nT("catalog.supply_summary", "Supply chain validada · CycloneDX 1.6 · {{refs}} imagens ({{pinned}} digest) · {{unresolved}} não resolvidas", {
+    refs: references,
+    pinned: digestPinned,
+    unresolved
+  });
 }
 
 function renderHomologationRunner(data) {
@@ -1046,8 +1169,8 @@ function renderHomologationRunner(data) {
   state.homologationRunnerAvailable = available;
   card.className = `homologation-runner-card ${available ? "available" : "pending"}`;
   status.textContent = available
-    ? `Runner v${data.homologationRunnerVersion} disponível · homologação essencial automática por arquitetura`
-    : "Runner ainda não foi confirmado no runtime desta instalação";
+    ? i18nT("catalog.runner_ok", "Runner v{{ver}} disponível · homologação essencial automática por arquitetura", { ver: data.homologationRunnerVersion })
+    : i18nT("catalog.runner_missing", "Runner ainda não foi confirmado no runtime desta instalação");
   applyTerminalAccessState();
 }
 
@@ -1069,14 +1192,22 @@ function applyMaintainerAccessState() {
 
 function applyTerminalAccessState() {
   const allowed = terminalAccessAllowed();
-  const note = "Recurso disponível apenas quando é usado Cloudflare Tunnel.";
+  const note = i18nT("dash.terminal_note_plain", "Recurso disponível apenas quando é usado Cloudflare Tunnel.");
   document.querySelectorAll('[data-action="terminal"], [data-action="settings"], [data-action="homologation"], [data-action="sre"], [data-action="strix"], [data-action="gateway"]').forEach(button => {
     const runnerUnavailable = button.dataset.action === "homologation" && !state.homologationRunnerAvailable;
     const maintainerRequired = button.dataset.action === "homologation" && !state.maintainerAccess;
     const strixRequired = button.dataset.action === "strix" && !state.strixDiagnosticsAccess;
     button.disabled = !allowed || runnerUnavailable || maintainerRequired || strixRequired;
     button.classList.toggle("terminal-locked", !allowed || runnerUnavailable || maintainerRequired || strixRequired);
-    button.title = !allowed ? note : maintainerRequired ? "Recurso exclusivo do plano PRO MASTER." : strixRequired ? "Diagnóstico disponível nos planos PRO e PRO MASTER." : runnerUnavailable ? "Homologation Runner indisponível nesta release." : "";
+    button.title = !allowed
+      ? note
+      : maintainerRequired
+        ? i18nT("term.pro_master_only", "Recurso exclusivo do plano PRO MASTER.")
+        : strixRequired
+          ? i18nT("term.strix_plan", "Diagnóstico disponível nos planos PRO e PRO MASTER.")
+          : runnerUnavailable
+            ? i18nT("term.runner_unavailable", "Homologation Runner indisponível nesta release.")
+            : "";
   });
   $("terminal-access-notice").hidden = allowed;
 }
@@ -1085,31 +1216,40 @@ function setCatalogSyncStatus(stale, warning = "", data = {}) {
   const target = $("catalog-sync-status");
   target.className = `sync-status ${stale ? "stale" : "current"}`;
   if (stale) {
-    target.textContent = warning || "Não foi possível confirmar o catálogo instalado.";
+    target.textContent = warning || i18nT("catalog.sync_fail", "Não foi possível confirmar o catálogo instalado.");
     return;
   }
   const architecture = data.architecture ? ` · ${data.architecture}` : "";
-  target.textContent = `Sincronizado com o Setup MNO ${data.setupVersion ? `v${data.setupVersion}` : ""}${architecture}`;
+  target.textContent = i18nT("catalog.synced_with", "Sincronizado com o Setup MNO {{ver}}{{arch}}", {
+    ver: data.setupVersion ? `v${data.setupVersion}` : "",
+    arch: architecture
+  });
 }
 
 function renderOverview() {
   const o = state.overview;
   if (!o) return;
   const m = o.metrics;
-  setMetric("cpu", m.cpuPercent, `${fmt.format(m.cpuPercent)}%`, `Carga ${fmt.format(m.load1)} · ${fmt.format(m.load5)} · ${fmt.format(m.load15)}`);
-  setMetric("ram", m.memoryPercent, `${fmt.format(m.memoryPercent)}%`, `${bytes(m.memoryUsed)} de ${bytes(m.memoryTotal)}`);
-  setMetric("disk", m.diskPercent, `${fmt.format(m.diskPercent)}%`, `${bytes(m.diskUsed)} de ${bytes(m.diskTotal)}`);
+  const loadLabel = i18nT("dash.load", "Carga");
+  const ofWord = i18nT("common.of", "de");
+  setMetric("cpu", m.cpuPercent, `${fmt.format(m.cpuPercent)}%`, `${loadLabel} ${fmt.format(m.load1)} · ${fmt.format(m.load5)} · ${fmt.format(m.load15)}`);
+  setMetric("ram", m.memoryPercent, `${fmt.format(m.memoryPercent)}%`, `${bytes(m.memoryUsed)} ${ofWord} ${bytes(m.memoryTotal)}`);
+  setMetric("disk", m.diskPercent, `${fmt.format(m.diskPercent)}%`, `${bytes(m.diskUsed)} ${ofWord} ${bytes(m.diskTotal)}`);
   $("apps-value").textContent = o.apps;
-  $("services-detail").textContent = `${o.services} serviços no Swarm`;
+  $("services-detail").textContent = i18nT("dash.services_swarm", "{{count}} serviços no Swarm", { count: o.services });
   $("nav-app-count").textContent = o.apps;
-  $("mini-host").textContent = o.hostname || "Servidor";
+  $("mini-host").textContent = o.hostname || i18nT("sidebar.server", "Servidor");
   $("mini-engine").textContent = `Docker ${o.engineVersion || "—"} · ${o.architecture || "—"}`;
-  $("last-update").textContent = `Atualizado ${new Date(o.generatedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`;
+  $("last-update").textContent = i18nT("dash.updated_at", "Atualizado {{time}}", {
+    time: new Date(o.generatedAt).toLocaleTimeString(currentLanguage(), { hour: "2-digit", minute: "2-digit" })
+  });
   $("hero-status").textContent = o.degradedServices
-    ? `${o.degradedServices} serviço(s) exigem atenção antes do próximo deploy.`
-    : `${o.healthyServices} serviços estão operando dentro do esperado.`;
+    ? i18nT("dash.hero_degraded", "{{count}} serviço(s) exigem atenção antes do próximo deploy.", { count: o.degradedServices })
+    : i18nT("dash.hero_healthy", "{{count}} serviços estão operando dentro do esperado.", { count: o.healthyServices });
   $("services-state").className = `trend ${o.degradedServices ? "bad" : "good"}`;
-  $("services-state").textContent = o.degradedServices ? `${o.degradedServices} alertas` : "Saudável";
+  $("services-state").textContent = o.degradedServices
+    ? i18nT("dash.alerts_count", "{{count}} alertas", { count: o.degradedServices })
+    : i18nT("dash.healthy", "Saudável");
 
   const dots = $("stack-dots");
   dots.innerHTML = "";
@@ -1123,9 +1263,9 @@ function renderOverview() {
 
   $("health-summary").classList.remove("skeleton-block");
   $("health-summary").innerHTML = `
-    <div class="health-item"><span>Serviços saudáveis</span><strong class="good">${o.healthyServices}</strong></div>
-    <div class="health-item"><span>Precisam de atenção</span><strong class="${o.degradedServices ? "bad" : "good"}">${o.degradedServices}</strong></div>
-    <div class="health-item"><span>Nós no Swarm</span><strong>${o.swarmNodes || 1}</strong></div>`;
+    <div class="health-item"><span>${escapeHTML(i18nT("dash.h_healthy", "Serviços saudáveis"))}</span><strong class="good">${o.healthyServices}</strong></div>
+    <div class="health-item"><span>${escapeHTML(i18nT("dash.h_attention", "Precisam de atenção"))}</span><strong class="${o.degradedServices ? "bad" : "good"}">${o.degradedServices}</strong></div>
+    <div class="health-item"><span>${escapeHTML(i18nT("dash.h_nodes", "Nós no Swarm"))}</span><strong>${o.swarmNodes || 1}</strong></div>`;
 }
 
 function setMetric(id, value, display, detail) {
@@ -1135,18 +1275,23 @@ function setMetric(id, value, display, detail) {
   const stateEl = $(id + "-state");
   const level = value >= 85 ? "bad" : value >= 70 ? "warn" : "good";
   stateEl.className = `trend ${level}`;
-  stateEl.textContent = value >= 85 ? "Crítico" : value >= 70 ? "Atenção" : "Saudável";
+  stateEl.textContent = value >= 85
+    ? i18nT("dash.m_crit", "Crítico")
+    : value >= 70
+      ? i18nT("dash.m_warn", "Atenção")
+      : i18nT("dash.healthy", "Saudável");
 }
 
 function renderRecent() {
   const target = $("recent-apps");
   const apps = state.apps.slice(0, 5);
+  const repWord = i18nT("common.replicas", "réplicas");
   target.innerHTML = apps.length ? apps.map(app => `
     <div class="recent-row">
       <strong class="recent-name">${escapeHTML(app.name)}</strong>
-      <span class="status-dot ${app.status}">${app.status === "online" ? "Online" : "Atenção"}</span>
-      <span>${app.running}/${app.desired} réplicas</span>
-    </div>`).join("") : `<div class="empty-state">Nenhuma stack encontrada no Swarm.</div>`;
+      <span class="status-dot ${app.status}">${app.status === "online" ? "Online" : escapeHTML(i18nT("dash.m_warn", "Atenção"))}</span>
+      <span>${app.running}/${app.desired} ${escapeHTML(repWord)}</span>
+    </div>`).join("") : `<div class="empty-state">${escapeHTML(i18nT("dash.empty_stacks", "Nenhuma stack encontrada no Swarm."))}</div>`;
 }
 
 function renderInstalled() {
@@ -1156,29 +1301,34 @@ function renderInstalled() {
     const searchable = `${app.name} ${app.services.map(s => s.name).join(" ")}`.toLowerCase();
     return (!query || searchable.includes(query)) && (!status || app.status === status);
   });
-  $("installed-summary").textContent = `${apps.length} de ${state.apps.length} aplicações encontradas`;
+  $("installed-summary").textContent = i18nT("installed.summary", "{{filtered}} de {{total}} aplicações encontradas", {
+    filtered: apps.length,
+    total: state.apps.length
+  });
+  const srvWord = i18nT("installed.services_word", "serviço(s)");
+  const repWord = i18nT("common.replicas", "réplicas");
   $("installed-grid").innerHTML = apps.length ? apps.map(app => {
     const ratio = app.desired ? Math.min(100, app.running / app.desired * 100) : 0;
     return `<article class="installed-card">
       <div class="installed-card-head">
         <span class="app-avatar">${escapeHTML(app.name.slice(0,1).toUpperCase())}</span>
-        <span class="trend ${app.status === "online" ? "good" : "bad"}">${app.status === "online" ? "Online" : "Atenção"}</span>
+        <span class="trend ${app.status === "online" ? "good" : "bad"}">${app.status === "online" ? "Online" : escapeHTML(i18nT("dash.m_warn", "Atenção"))}</span>
       </div>
       <h3 title="${escapeHTML(app.name)}">${escapeHTML(app.name)}</h3>
-      <p>${app.services.length} serviço(s) · ${app.running}/${app.desired} réplicas</p>
+      <p>${app.services.length} ${escapeHTML(srvWord)} · ${app.running}/${app.desired} ${escapeHTML(repWord)}</p>
       <div class="replica-bar"><i style="width:${ratio}%"></i></div>
       <div class="service-list">${app.services.map(service => `
         <div class="service-line"><span title="${escapeHTML(service.name)}">${escapeHTML(service.name)}</span><span>${service.replicas}</span></div>`).join("")}
       </div>
     </article>`;
-  }).join("") : `<div class="empty-state">Nenhuma aplicação corresponde aos filtros.</div>`;
+  }).join("") : `<div class="empty-state">${escapeHTML(i18nT("installed.empty", "Nenhuma aplicação corresponde aos filtros."))}</div>`;
 }
 
 function populateCategories() {
   const select = $("catalog-category");
   const selected = select.value;
-  const categories = [...new Set(state.catalog.flatMap(item => String(item.cats || "").split(",").map(v => v.trim()).filter(Boolean)))].sort((a,b) => a.localeCompare(b, "pt-BR"));
-  select.innerHTML = `<option value="">Todas as categorias</option>` + categories.map(category => `<option>${escapeHTML(category)}</option>`).join("");
+  const categories = [...new Set(state.catalog.flatMap(item => String(item.cats || "").split(",").map(v => v.trim()).filter(Boolean)))].sort((a,b) => a.localeCompare(b, currentLanguage()));
+  select.innerHTML = `<option value="">${escapeHTML(i18nT("catalog.all_cats", "Todas as categorias"))}</option>` + categories.map(category => `<option>${escapeHTML(category)}</option>`).join("");
   if (categories.includes(selected)) select.value = selected;
 }
 
@@ -1193,7 +1343,10 @@ function renderCatalog() {
       && (!arch || item.arch === arch);
   });
   $("catalog-total").textContent = state.catalog.length;
-  $("catalog-result").textContent = `${items.length} de ${state.catalog.length} setups encontrados`;
+  $("catalog-result").textContent = i18nT("catalog.result", "{{filtered}} de {{total}} setups encontrados", {
+    filtered: items.length,
+    total: state.catalog.length
+  });
   $("catalog-grid").innerHTML = items.length ? items.map(item => {
     const quality = state.qualityByCatalog[item.name] || {};
     const maturity = [
@@ -1204,29 +1357,35 @@ function renderCatalog() {
       value === "amd64" ? "X86" : value === "arm64" ? "ARM" : value
     );
     const maturityLabel = ({
-      structural: "Catalogado",
-      "source-reviewed": "Fontes revisadas",
-      "script-reviewed": "Instalador revisado",
+      structural: i18nT("catalog.mat_structural", "Catalogado"),
+      "source-reviewed": i18nT("catalog.mat_source", "Fontes revisadas"),
+      "script-reviewed": i18nT("catalog.mat_script", "Instalador revisado"),
       "operational-reviewed": quality.operationalCoverage === "partial"
-        ? `Validado em ${architectureLabels.join(" + ") || "arquitetura registrada"}`
-        : "Validado operacionalmente",
-      homologated: "Selo oficial homologado"
+        ? i18nT("catalog.mat_partial", "Validado em {{archs}}", { archs: architectureLabels.join(" + ") || i18nT("catalog.arch_registered", "arquitetura registrada") })
+        : i18nT("catalog.mat_operational", "Validado operacionalmente"),
+      homologated: i18nT("catalog.mat_homologated", "Selo oficial homologado")
     })[maturity];
     const evidenceTitle = maturity === "homologated"
-      ? `Selo oficial validado pela governança canônica · ${quality.operationalEvidenceIds?.length || 0} evidência(s) · cobertura ${architectureLabels.join(" + ") || "completa"}`
+      ? i18nT("catalog.ev_homologated", "Selo oficial validado pela governança canônica · {{count}} evidência(s) · cobertura {{archs}}", {
+        count: quality.operationalEvidenceIds?.length || 0,
+        archs: architectureLabels.join(" + ") || i18nT("catalog.cov_full", "completa")
+      })
       : quality.operationalEvidence
-      ? `${quality.operationalEvidenceIds?.length || 0} evidência(s) validada(s) · última verificação ${quality.lastOperationalVerification?.slice(0, 10) || "N/I"}`
-      : "Ainda sem evidência operacional anexada.";
+      ? i18nT("catalog.ev_partial", "{{count}} evidência(s) validada(s) · última verificação {{date}}", {
+        count: quality.operationalEvidenceIds?.length || 0,
+        date: quality.lastOperationalVerification?.slice(0, 10) || "N/I"
+      })
+      : i18nT("catalog.ev_none", "Ainda sem evidência operacional anexada.");
     return `
     <article class="catalog-card">
       <div class="catalog-card-top"><h3>${escapeHTML(item.name)}</h3><span class="type-label">${escapeHTML(item.type || "Setup")}</span></div>
       <span class="homologation-badge maturity-${maturity}" title="${escapeHTML(evidenceTitle)}">${escapeHTML(maturityLabel)}</span>
       <div class="catalog-tags">${String(item.cats || "").split(",").slice(0,4).map(tag => `<span>${escapeHTML(tag.trim())}</span>`).join("")}</div>
-      <p class="catalog-description">${escapeHTML(item.desc || "Setup disponível no catálogo MNO.")}</p>
-      <div class="catalog-facts"><span><b>RAM</b> ${escapeHTML(item.ramLabel || "N/I")}</span><span><b>Arquitetura</b> ${item.arch === "x86-arm" ? "X86 + ARM" : "X86"}</span></div>
-      <button class="light-button" data-action="terminal">Abrir no instalador <b>→</b></button>
+      <p class="catalog-description">${escapeHTML(item.desc || i18nT("catalog.default_desc", "Setup disponível no catálogo MNO."))}</p>
+      <div class="catalog-facts"><span><b>RAM</b> ${escapeHTML(item.ramLabel || "N/I")}</span><span><b>${escapeHTML(i18nT("catalog.arch_label", "Arquitetura"))}</b> ${item.arch === "x86-arm" ? "X86 + ARM" : "X86"}</span></div>
+      <button class="light-button" data-action="terminal">${escapeHTML(i18nT("catalog.open_installer", "Abrir no instalador"))} <b>→</b></button>
     </article>`;
-  }).join("") : `<div class="empty-state">Nenhum setup corresponde aos filtros selecionados.</div>`;
+  }).join("") : `<div class="empty-state">${escapeHTML(i18nT("catalog.empty", "Nenhum setup corresponde aos filtros selecionados."))}</div>`;
   applyTerminalAccessState();
 }
 
@@ -1295,16 +1454,16 @@ function renderBlueprints() {
   $("blueprint-homologated-total").textContent = catalog.homologatedCount ?? 0;
   $("blueprint-example-total").textContent = catalog.betaCount ?? 0;
   $("nav-blueprint-count").textContent = catalog.blueprintCount ?? state.blueprints.length;
-  $("blueprint-result").textContent = `${items.length} de ${state.blueprints.length} Blueprints encontrados`;
+  $("blueprint-result").textContent = `${items.length} ${i18nT("common.of", "de")} ${state.blueprints.length} ${i18nT("bp.found_suffix", "Blueprints encontrados")}`;
 
   const groups = {
     homologated: items.filter(item => blueprintGroup(item.status) === "homologated"),
     beta: items.filter(item => blueprintGroup(item.status) === "beta"),
     review: items.filter(item => blueprintGroup(item.status) === "review")
   };
-  renderBlueprintGroup("blueprint-homologated-grid", groups.homologated, "Nenhum Blueprint homologado disponível nesta versão.");
-  renderBlueprintGroup("blueprint-example-grid", groups.beta, "Nenhum guia Beta corresponde aos filtros.");
-  renderBlueprintGroup("blueprint-review-grid", groups.review, "Nenhum Blueprint em revisão ou descontinuado corresponde aos filtros.");
+  renderBlueprintGroup("blueprint-homologated-grid", groups.homologated, i18nT("bp.empty_homologated", "Nenhum Blueprint homologado disponível nesta versão."));
+  renderBlueprintGroup("blueprint-example-grid", groups.beta, i18nT("bp.empty_beta", "Nenhum guia Beta corresponde aos filtros."));
+  renderBlueprintGroup("blueprint-review-grid", groups.review, i18nT("bp.empty_review", "Nenhum Blueprint em revisão ou descontinuado corresponde aos filtros."));
 }
 
 function renderBlueprintGroup(targetId, items, emptyMessage) {
@@ -1316,13 +1475,13 @@ function renderBlueprintGroup(targetId, items, emptyMessage) {
     const tags = (Array.isArray(item.tags) ? item.tags : []).slice(0, 4);
     const editorial = item.editorial || {};
     return `<article class="blueprint-card ${group}">
-      <div class="blueprint-card-top"><span class="blueprint-status-badge ${group}">${escapeHTML(blueprintStatusLabel(item))}</span><span class="blueprint-risk risk-${escapeHTML(item.risk)}">Risco ${escapeHTML(blueprintRiskLabel(item.risk))}</span></div>
+      <div class="blueprint-card-top"><span class="blueprint-status-badge ${group}">${escapeHTML(blueprintStatusLabel(item))}</span><span class="blueprint-risk risk-${escapeHTML(item.risk)}">${escapeHTML(i18nT("bp.risk_prefix", "Risco"))} ${escapeHTML(blueprintRiskLabel(item.risk))}</span></div>
       <p class="blueprint-id">${escapeHTML(item.blueprintId)}</p>
       <h3>${escapeHTML(item.title)}</h3>
       <p class="blueprint-summary">${escapeHTML(item.summary)}</p>
       <div class="catalog-tags">${tags.map(tag => `<span>${escapeHTML(tag)}</span>`).join("")}</div>
-      <div class="blueprint-card-facts"><span><b>${Array.isArray(item.components) ? item.components.length : 0}</b> componentes</span><span><b>${escapeHTML(architectures || "N/I")}</b> arquitetura</span><span><b>${escapeHTML(editorial.passedGates ?? 0)}/${escapeHTML(editorial.totalGates ?? 0)}</b> gates</span></div>
-      <button class="light-button" data-action="blueprint" data-blueprint-id="${escapeHTML(item.blueprintId)}">Visualizar Blueprint <b>→</b></button>
+      <div class="blueprint-card-facts"><span><b>${Array.isArray(item.components) ? item.components.length : 0}</b> ${escapeHTML(i18nT("bp.components_word", "componentes"))}</span><span><b>${escapeHTML(architectures || "N/I")}</b> ${escapeHTML(i18nT("bp.architecture_word", "arquitetura"))}</span><span><b>${escapeHTML(editorial.passedGates ?? 0)}/${escapeHTML(editorial.totalGates ?? 0)}</b> gates</span></div>
+      <button class="light-button" data-action="blueprint" data-blueprint-id="${escapeHTML(item.blueprintId)}">${escapeHTML(i18nT("bp.view_btn", "Visualizar Blueprint"))} <b>→</b></button>
     </article>`;
   }).join("") : `<div class="empty-state compact">${escapeHTML(emptyMessage)}</div>`;
 }
@@ -1574,19 +1733,24 @@ async function runLocalDiagnostic() {
   const originalLabel = button.innerHTML;
   target.hidden = false;
   target.dataset.feedbackToken = "";
-  content.textContent = "Criando uma fotografia sanitizada e somente leitura...";
+  content.textContent = i18nT("ast.diag_creating", "Criando uma fotografia sanitizada e somente leitura...");
   button.disabled = true;
-  button.textContent = "Coletando fatos sem alterar o servidor...";
+  button.textContent = i18nT("ast.diag_collecting", "Coletando fatos sem alterar o servidor...");
+  const diagnosticQuestion = currentLanguage() === "en"
+    ? "Run a general system diagnostic, including memory, disk, services, and replicas."
+    : currentLanguage() === "es"
+      ? "Ejecuta un diagnóstico general del sistema, incluyendo memoria, disco, servicios y réplicas."
+      : "Execute um diagnóstico geral do sistema, incluindo memória, disco, serviços e réplicas.";
   try {
     await streamAssistant(
-      "Execute um diagnóstico geral do sistema, incluindo memória, disco, serviços e réplicas.",
+      diagnosticQuestion,
       [],
       target,
       true
     );
   } catch (error) {
     setAssistantMessageRouteUnavailable(target);
-    content.textContent = `Não foi possível concluir o diagnóstico local: ${error.message}`;
+    content.textContent = i18nT("ast.diag_failed", "Não foi possível concluir o diagnóstico local: {{err}}", { err: error.message });
   } finally {
     button.disabled = false;
     button.innerHTML = originalLabel;
@@ -1599,20 +1763,29 @@ async function streamAssistant(question, history, target, basic, fallbackReason 
   clearBlueprintSimulation(target);
   clearAssistantOutputGate(target);
   clearConsultativePlan(target);
-  setAssistantMessageRoutePending(target, basic ? "Classificando contingência local..." : "Classificando especialista...");
-  updateAssistantRoute(null, "Classificando a intenção localmente...");
-  updateRetrievalSummary(null, basic
-    ? "Resposta local: o RAG não foi executado."
-    : "Recuperando candidatos canônicos...");
+  setAssistantMessageRoutePending(
+    target,
+    basic
+      ? i18nT("ast.routing_basic", "Classificando contingência local...")
+      : i18nT("ast.routing_spec", "Classificando especialista...")
+  );
+  updateAssistantRoute(null, i18nT("ast.routing_local", "Classificando a intenção localmente..."));
+  updateRetrievalSummary(
+    null,
+    basic
+      ? i18nT("ast.rag_skipped", "Resposta local: o RAG não foi executado.")
+      : i18nT("ast.rag_retrieving", "Recuperando candidatos canônicos...")
+  );
   const response = await fetch("/api/assistant", {
     method: "POST",
     credentials: "same-origin",
     headers: {
       Accept: "text/event-stream",
       "Content-Type": "application/json",
-      "X-CSRF-Token": state.csrf
+      "X-CSRF-Token": state.csrf,
+      "X-SetupMNO-Lang": currentLanguage()
     },
-    body: JSON.stringify({ question, history, basic, fallbackReason })
+    body: JSON.stringify({ question, history, basic, fallbackReason, language: currentLanguage() })
   });
   if (response.status === 401) {
     state.csrf = "";
@@ -1699,9 +1872,9 @@ function renderAssistantOutputGate(target, decision) {
   const banner = document.createElement("div");
   banner.className = "assistant-output-gate";
   const title = document.createElement("strong");
-  title.textContent = "Gate de qualidade BETA acionado";
+  title.textContent = i18nT("ast.gate_title", "Gate de qualidade BETA acionado");
   const text = document.createElement("span");
-  text.textContent = "A resposta externa não passou pelas verificações locais e foi substituída por um diagnóstico seguro, determinístico e somente leitura.";
+  text.textContent = i18nT("ast.gate_desc", "A resposta externa não passou pelas verificações locais e foi substituída por um diagnóstico seguro, determinístico e somente leitura.");
   banner.append(title, text);
   target.querySelector(".message-content")?.before(banner);
 }
@@ -1715,23 +1888,27 @@ function clearConsultativePlan(target) {
 
 function consultativePlanStatusLabel(value) {
   return {
-    "informational": "Informativo",
-    "needs-evidence": "Coletar evidências",
-    "human-review": "Revisão humana",
-    "review-ready": "Pronto para revisão"
-  }[value] || "Plano indisponível";
+    "informational": i18nT("plan.st_info", "Informativo"),
+    "needs-evidence": i18nT("plan.st_needs", "Coletar evidências"),
+    "human-review": i18nT("plan.st_human", "Revisão humana"),
+    "review-ready": i18nT("plan.st_ready", "Pronto para revisão")
+  }[value] || i18nT("plan.st_unavail", "Plano indisponível");
 }
 
 function consultativeEvidenceStatusLabel(value) {
   return {
-    "not-applicable": "Não se aplica",
-    "insufficient": "Evidência insuficiente",
-    "validated": "Evidência validada"
-  }[value] || "Evidência não informada";
+    "not-applicable": i18nT("plan.ev_na", "Não se aplica"),
+    "insufficient": i18nT("plan.ev_insuff", "Evidência insuficiente"),
+    "validated": i18nT("plan.ev_valid", "Evidência validada")
+  }[value] || i18nT("plan.ev_unknown", "Evidência não informada");
 }
 
 function consultativeConfidenceLabel(value) {
-  return { high: "alta", medium: "média", low: "baixa" }[value] || "não informada";
+  return {
+    high: i18nT("conf.high", "alta"),
+    medium: i18nT("conf.medium", "média"),
+    low: i18nT("conf.low", "baixa")
+  }[value] || i18nT("conf.unknown", "não informada");
 }
 
 function consultativeList(title, values, emptyLabel) {
@@ -1781,8 +1958,8 @@ function renderConsultativePlan(target, plan) {
   const identity = document.createElement("div");
   const kicker = document.createElement("small");
   const title = document.createElement("strong");
-  kicker.textContent = `SRE-4 · BETA · contrato ${plan.version || "N/I"}`;
-  title.textContent = "Plano de ação consultivo";
+  kicker.textContent = `SRE-4 · BETA · ${i18nT("plan.contract_word", "contrato")} ${plan.version || "N/I"}`;
+  title.textContent = i18nT("plan.title", "Plano de ação consultivo");
   identity.append(kicker, title);
   const badge = document.createElement("span");
   badge.textContent = consultativePlanStatusLabel(plan.status);
@@ -1792,8 +1969,8 @@ function renderConsultativePlan(target, plan) {
   facts.className = "consultative-plan-facts";
   for (const value of [
     consultativeEvidenceStatusLabel(plan.evidenceStatus),
-    `Confiança ${consultativeConfidenceLabel(plan.confidence)}`,
-    `Risco ${riskLabel(plan.riskLevel)}`
+    `${i18nT("plan.conf_prefix", "Confiança")} ${consultativeConfidenceLabel(plan.confidence)}`,
+    `${i18nT("plan.risk_prefix", "Risco")} ${riskLabel(plan.riskLevel)}`
   ]) {
     const item = document.createElement("span");
     item.textContent = value;
@@ -1803,19 +1980,19 @@ function renderConsultativePlan(target, plan) {
   const grid = document.createElement("div");
   grid.className = "consultative-plan-grid";
   grid.append(
-    consultativeText(plan.hypothesis === true ? "Hipótese de diagnóstico" : "Diagnóstico", plan.diagnosis),
-    consultativeText("Impacto", plan.impact),
-    consultativeList("Evidências observadas", plan.observedEvidence, "Nenhuma evidência observada foi declarada."),
-    consultativeList("Evidências pendentes", plan.missingEvidence, "Nenhuma evidência obrigatória está pendente."),
-    consultativeList("Pré-condições", plan.preconditions, "Pré-condições não informadas."),
+    consultativeText(plan.hypothesis === true ? i18nT("plan.hyp_diag", "Hipótese de diagnóstico") : i18nT("plan.diag", "Diagnóstico"), plan.diagnosis),
+    consultativeText(i18nT("plan.impact", "Impacto"), plan.impact),
+    consultativeList(i18nT("plan.obs_ev", "Evidências observadas"), plan.observedEvidence, i18nT("plan.obs_ev_empty", "Nenhuma evidência observada foi declarada.")),
+    consultativeList(i18nT("plan.miss_ev", "Evidências pendentes"), plan.missingEvidence, i18nT("plan.miss_ev_empty", "Nenhuma evidência obrigatória está pendente.")),
+    consultativeList(i18nT("plan.precond", "Pré-condições"), plan.preconditions, i18nT("plan.precond_empty", "Pré-condições não informadas.")),
     consultativeText("Rollback", plan.rollback),
-    consultativeText("Validação posterior", plan.validation),
-    consultativeText("Próximo passo seguro", plan.nextSafeStep)
+    consultativeText(i18nT("plan.validation", "Validação posterior"), plan.validation),
+    consultativeText(i18nT("plan.next_step", "Próximo passo seguro"), plan.nextSafeStep)
   );
 
   const footer = document.createElement("p");
   footer.className = "consultative-plan-footer";
-  footer.textContent = "Nenhuma ação foi executada. Este plano não contém comandos nem autorização de mudança.";
+  footer.textContent = i18nT("plan.footer", "Nenhuma ação foi executada. Este plano não contém comandos nem autorização de mudança.");
   card.append(header, facts, grid, footer);
   target.querySelector(".message-content")?.parentElement.append(card);
   updateConsultativePlanSummary(plan);
@@ -1828,26 +2005,26 @@ function updateConsultativePlanSummary(plan) {
   const metadata = $("assistant-plan-metadata");
   if (!status || !title || !summary || !metadata) return;
   if (!plan) {
-    status.textContent = "Em espera";
+    status.textContent = i18nT("plan.waiting_pill", "Em espera");
     status.className = "secure-pill";
-    title.textContent = "Aguardando resposta";
-    summary.textContent = "O servidor acrescentará diagnóstico, evidência, confiança, impacto, pré-condições e rollback.";
-    metadata.textContent = "Nenhuma ação pode ser executada pelo plano.";
+    title.textContent = i18nT("plan.waiting_title", "Aguardando resposta");
+    summary.textContent = i18nT("plan.waiting_desc", "O servidor acrescentará diagnóstico, evidência, confiança, impacto, pré-condições e rollback.");
+    metadata.textContent = i18nT("plan.no_exec", "Nenhuma ação pode ser executada pelo plano.");
     return;
   }
   status.textContent = consultativePlanStatusLabel(plan.status);
   status.className = `secure-pill plan-status-${String(plan.status || "unknown")}`;
-  title.textContent = plan.hypothesis === true ? "Hipótese visível" : "Contrato consultivo validado";
-  summary.textContent = `${consultativeEvidenceStatusLabel(plan.evidenceStatus)} · confiança ${consultativeConfidenceLabel(plan.confidence)} · risco ${riskLabel(plan.riskLevel)}.`;
+  title.textContent = plan.hypothesis === true ? i18nT("plan.visible_hypothesis", "Hipótese visível") : i18nT("plan.contract_validated", "Contrato consultivo validado");
+  summary.textContent = `${consultativeEvidenceStatusLabel(plan.evidenceStatus)} · ${i18nT("plan.confidence_word", "confiança")} ${consultativeConfidenceLabel(plan.confidence)} · ${i18nT("plan.risk_word", "risco")} ${riskLabel(plan.riskLevel)}.`;
   metadata.textContent = `SRE-4 ${plan.version || "N/I"} · BETA · executed=false · executable=false.`;
 }
 
 function runbookStatusLabel(value) {
   return {
-    recommended: "Disponível",
-    unavailable: "Sem runbook",
-    "not-applicable": "Não se aplica"
-  }[value] || "Bloqueado";
+    recommended: i18nT("rb.available", "Disponível"),
+    unavailable: i18nT("rb.none", "Sem runbook"),
+    "not-applicable": i18nT("rb.na", "Não se aplica")
+  }[value] || i18nT("rb.blocked", "Bloqueado");
 }
 
 function renderRunbookRecommendation(target, recommendation) {
@@ -1856,21 +2033,21 @@ function renderRunbookRecommendation(target, recommendation) {
   target.querySelector(".runbook-recommendation")?.remove();
   const card = document.createElement("article");
   card.className = `runbook-recommendation runbook-${String(recommendation.status || "unknown")}`;
-  card.setAttribute("aria-label", "Runbook homologado SRE-5 BETA");
+  card.setAttribute("aria-label", i18nT("rb.aria", "Runbook homologado SRE-5 BETA"));
 
   const header = document.createElement("div");
   header.className = "consultative-plan-head";
   const identity = document.createElement("div");
   const kicker = document.createElement("small");
   const title = document.createElement("strong");
-  kicker.textContent = `SRE-5 · BETA · registro ${recommendation.registryVersion || "N/I"}`;
-  title.textContent = recommendation.runbook?.title || "Nenhuma operação homologada selecionada";
+  kicker.textContent = `SRE-5 · BETA · ${i18nT("rb.registry_word", "registro")} ${recommendation.registryVersion || "N/I"}`;
+  title.textContent = recommendation.runbook?.title || i18nT("rb.none_selected", "Nenhuma operação homologada selecionada");
   identity.append(kicker, title);
   const badge = document.createElement("span");
   badge.textContent = runbookStatusLabel(recommendation.status);
   header.append(identity, badge);
   const reason = document.createElement("p");
-  reason.textContent = recommendation.reason || "Seleção indisponível.";
+  reason.textContent = recommendation.reason || i18nT("rb.unavailable_reason", "Seleção indisponível.");
   card.append(header, reason);
 
   const runbook = recommendation.runbook;
@@ -1881,10 +2058,10 @@ function renderRunbookRecommendation(target, recommendation) {
     const grid = document.createElement("div");
     grid.className = "consultative-plan-grid";
     grid.append(
-      consultativeText("Escopo", runbook.scope),
-      consultativeText("Confirmação humana", runbook.humanConfirmation),
-      consultativeList("Pré-checks", runbook.preChecks, "Nenhum pré-check informado."),
-      consultativeList("Pós-checks", runbook.postChecks, "Nenhum pós-check informado."),
+      consultativeText(i18nT("rb.scope", "Escopo"), runbook.scope),
+      consultativeText(i18nT("rb.human_confirm", "Confirmação humana"), runbook.humanConfirmation),
+      consultativeList(i18nT("rb.prechecks", "Pré-checks"), runbook.preChecks, i18nT("rb.no_prechecks", "Nenhum pré-check informado.")),
+      consultativeList(i18nT("rb.postchecks", "Pós-checks"), runbook.postChecks, i18nT("rb.no_postchecks", "Nenhum pós-check informado.")),
       consultativeText("Dry-run", runbook.dryRun),
       consultativeText("Rollback", runbook.rollback)
     );
@@ -1892,12 +2069,12 @@ function renderRunbookRecommendation(target, recommendation) {
     action.type = "button";
     action.className = "light-button";
     action.dataset.action = "sre";
-    action.textContent = "Abrir coleta segura →";
+    action.textContent = i18nT("rb.open_sre_btn", "Abrir coleta segura →");
     card.append(grid, action);
   }
   const footer = document.createElement("p");
   footer.className = "consultative-plan-footer";
-  footer.textContent = "A IA não executou o runbook. Comandos livres e parâmetros arbitrários permanecem proibidos.";
+  footer.textContent = i18nT("rb.footer", "A IA não executou o runbook. Comandos livres e parâmetros arbitrários permanecem proibidos.");
   card.append(footer);
   target.querySelector(".message-content")?.parentElement.append(card);
   updateRunbookSummary(recommendation);
@@ -1910,18 +2087,18 @@ function updateRunbookSummary(recommendation) {
   const metadata = $("assistant-runbook-metadata");
   if (!status || !title || !summary || !metadata) return;
   if (!recommendation) {
-    status.textContent = "Em espera";
+    status.textContent = i18nT("plan.waiting_pill", "Em espera");
     status.className = "secure-pill";
-    title.textContent = "Aguardando plano consultivo";
-    summary.textContent = "O servidor poderá recomendar somente operações fechadas, versionadas e homologadas.";
-    metadata.textContent = "Sem comandos livres e sem execução automática.";
+    title.textContent = i18nT("rb.waiting_title", "Aguardando plano consultivo");
+    summary.textContent = i18nT("rb.waiting_desc", "O servidor poderá recomendar somente operações fechadas, versionadas e homologadas.");
+    metadata.textContent = i18nT("rb.waiting_meta", "Sem comandos livres e sem execução automática.");
     return;
   }
   status.textContent = runbookStatusLabel(recommendation.status);
   status.className = `secure-pill runbook-status-${String(recommendation.status || "unknown")}`;
-  title.textContent = recommendation.runbook?.title || "Nenhum runbook aplicável";
-  summary.textContent = recommendation.reason || "Seleção indisponível.";
-  metadata.textContent = `SRE-5 · registro ${recommendation.registryVersion || "N/I"} · automaticExecution=false · freeCommandAllowed=false.`;
+  title.textContent = recommendation.runbook?.title || i18nT("rb.no_applicable", "Nenhum runbook aplicável");
+  summary.textContent = recommendation.reason || i18nT("rb.unavailable_reason", "Seleção indisponível.");
+  metadata.textContent = `SRE-5 · ${i18nT("rb.registry_word", "registro")} ${recommendation.registryVersion || "N/I"} · automaticExecution=false · freeCommandAllowed=false.`;
 }
 
 function renderAnswerQuality(target, quality) {
@@ -1938,8 +2115,8 @@ function renderAnswerQuality(target, quality) {
   };
   const installation = ensureBadge("message-route-installation");
   installation.className = "message-route-chip message-route-installation assurance-homologated";
-  installation.textContent = quality.installationLabel || "Instalador homologado";
-  installation.title = `Testado pelo mantenedor em ${(quality.testedArchitectures || []).join(" e ") || "arquiteturas declaradas"}.`;
+  installation.textContent = quality.installationLabel || i18nT("qual.homologated_installer", "Instalador homologado");
+  installation.title = `${i18nT("qual.tested_by_maintainer", "Testado pelo mantenedor em")} ${(quality.testedArchitectures || []).join(" / ") || i18nT("qual.declared_arches", "arquiteturas declaradas")}.`;
   installation.hidden = false;
 
   const badge = ensureBadge("message-route-quality");
@@ -1949,23 +2126,23 @@ function renderAnswerQuality(target, quality) {
   ]);
   const maturity = accepted.has(quality.maturity) ? quality.maturity : "structural";
   badge.className = `message-route-chip message-route-quality maturity-${maturity}`;
-  badge.textContent = quality.maturityLabel || "Conhecimento básico";
+  badge.textContent = quality.maturityLabel || i18nT("qual.basic_knowledge", "Conhecimento básico");
   badge.hidden = false;
   const issues = Array.isArray(quality.issueLabels)
     ? quality.issueLabels.filter(value => typeof value === "string" && value).slice(0, 8)
     : [];
   badge.title = issues.length
-    ? `Maturidade do conhecimento. Pontos em revisão: ${issues.join("; ")}`
+    ? `${i18nT("qual.maturity_review", "Maturidade do conhecimento. Pontos em revisão:")} ${issues.join("; ")}`
     : quality.operationalCoverage === "partial"
-      ? `Evidência operacional parcial: ${(quality.operationalArchitectures || []).join(" e ") || "arquitetura informada"}.`
-      : "Maturidade do conhecimento canônico usado nesta resposta.";
+      ? `${i18nT("qual.partial_evidence", "Evidência operacional parcial:")} ${(quality.operationalArchitectures || []).join(" / ") || i18nT("qual.reported_arch", "arquitetura informada")}.`
+      : i18nT("qual.canonical_maturity", "Maturidade do conhecimento canônico usado nesta resposta.");
 
   const integration = ensureBadge("message-route-integration");
   const integrationMaturity = ["not-mapped", "suggested", "documented", "validated"]
     .includes(quality.integrationMaturity) ? quality.integrationMaturity : "not-mapped";
   integration.className = `message-route-chip message-route-integration integration-${integrationMaturity}`;
-  integration.textContent = quality.integrationLabel || "Integrações em expansão";
-  integration.title = "Maturidade dos guias de combinação e integração desta ferramenta.";
+  integration.textContent = quality.integrationLabel || i18nT("qual.integrations_expanding", "Integrações em expansão");
+  integration.title = i18nT("qual.integrations_title", "Maturidade dos guias de combinação e integração desta ferramenta.");
   integration.hidden = false;
 }
 
@@ -1979,9 +2156,9 @@ function renderBlueprintSimulation(target, simulation) {
   banner.className = "blueprint-simulation-banner";
   banner.setAttribute("role", "status");
   const title = document.createElement("strong");
-  title.textContent = "Simulação de homologação";
+  title.textContent = i18nT("bpsim.title", "Simulação de homologação");
   const description = document.createElement("span");
-  description.textContent = "Blueprint fictício e não implantável. O fluxo RAG é equivalente ao de produção, mas esta resposta não autoriza deploy.";
+  description.textContent = i18nT("bpsim.desc", "Blueprint fictício e não implantável. O fluxo RAG é equivalente ao de produção, mas esta resposta não autoriza deploy.");
   banner.append(title, description);
   if (ids.length) {
     const metadata = document.createElement("small");
@@ -1999,25 +2176,25 @@ function updateAssistantRoute(route, message = "") {
   if (!specialist || !summary || !status || !metadata) return;
   state.assistantRoute = route || null;
   if (!route) {
-    specialist.textContent = "Aguardando consulta";
-    summary.textContent = message || "A intenção será classificada sem usar uma segunda LLM.";
-    status.textContent = "Em espera";
-    metadata.textContent = "Roteamento local e determinístico.";
+    specialist.textContent = i18nT("route.waiting_query", "Aguardando consulta");
+    summary.textContent = message || i18nT("route.waiting_summary", "A intenção será classificada sem usar uma segunda LLM.");
+    status.textContent = i18nT("plan.waiting_pill", "Em espera");
+    metadata.textContent = i18nT("route.waiting_meta", "Roteamento local e determinístico.");
     return;
   }
   specialist.textContent = specialistLabel(route.specialist);
-  status.textContent = `Risco ${riskLabel(route.riskLevel)}`;
+  status.textContent = `${i18nT("bp.risk_prefix", "Risco")} ${riskLabel(route.riskLevel)}`;
   const setups = Array.isArray(route.setups) && route.setups.length
     ? ` · ${route.setups.join(", ")}`
     : "";
-  summary.textContent = `${intentLabel(route.intent)} · ${responseProfileLabel(route.responseProfile)} · confiança ${route.confidence === "high" ? "alta" : "média"}${setups}`;
+  summary.textContent = `${intentLabel(route.intent)} · ${responseProfileLabel(route.responseProfile)} · ${i18nT("plan.confidence_word", "confiança")} ${route.confidence === "high" ? i18nT("route.conf_high", "alta") : i18nT("route.conf_med", "média")}${setups}`;
   const evidence = Array.isArray(route.requiredEvidence) && route.requiredEvidence.length
     ? route.requiredEvidence.map(evidenceLabel).join(", ")
-    : "redirecionamento de escopo";
+    : i18nT("route.scope_redirect_ev", "redirecionamento de escopo");
   const promptHash = typeof route.promptSHA256 === "string" && route.promptSHA256.length >= 12
     ? route.promptSHA256.slice(0, 12)
     : "N/I";
-  metadata.textContent = `Roteador ${route.routerVersion || "N/I"} · registro ${route.promptRegistryVersion || "N/I"} · prompt ${route.promptVersion || "N/I"} · contrato ${route.responseContractVersion || "N/I"} · perfil ${route.responseProfile || "N/I"} · SHA ${promptHash} · exige: ${evidence}.`;
+  metadata.textContent = `${i18nT("route.meta_router", "Roteador")} ${route.routerVersion || "N/I"} · ${i18nT("rb.registry_word", "registro")} ${route.promptRegistryVersion || "N/I"} · prompt ${route.promptVersion || "N/I"} · ${i18nT("route.meta_contract", "contrato")} ${route.responseContractVersion || "N/I"} · ${i18nT("route.meta_profile", "perfil")} ${route.responseProfile || "N/I"} · SHA ${promptHash} · ${i18nT("route.meta_requires", "exige:")} ${evidence}.`;
 }
 
 function assistantMessageRouteSnapshot(route) {
@@ -2025,7 +2202,7 @@ function assistantMessageRouteSnapshot(route) {
   return contract && typeof contract.snapshot === "function" ? contract.snapshot(route) : null;
 }
 
-function setAssistantMessageRoutePending(target, label = "Classificando especialista...") {
+function setAssistantMessageRoutePending(target, label = i18nT("route.classifying", "Classificando especialista...")) {
   if (!target) return;
   target._assistantMessageRoute = null;
   const header = target.querySelector(".message-route");
@@ -2040,7 +2217,7 @@ function setAssistantMessageRoutePending(target, label = "Classificando especial
 }
 
 function setAssistantMessageRouteUnavailable(target) {
-  setAssistantMessageRoutePending(target, "Assistente MNO · resposta não concluída");
+  setAssistantMessageRoutePending(target, i18nT("route.msg_incomplete", "Assistente MNO · resposta não concluída"));
 }
 
 function attachAssistantMessageRoute(target, route) {
@@ -2056,67 +2233,67 @@ function attachAssistantMessageRoute(target, route) {
   const prompt = target.querySelector(".message-route-prompt");
   if (!header || !specialist || !risk || !prompt) return;
   specialist.textContent = `${snapshot.specialistName} · ${snapshot.responseProfileName}`;
-  risk.textContent = `Risco ${snapshot.riskName}`;
+  risk.textContent = `${i18nT("bp.risk_prefix", "Risco")} ${snapshot.riskName}`;
   risk.className = `message-route-chip message-route-risk risk-${snapshot.risk}`;
   risk.hidden = false;
   prompt.textContent = `Prompt ${snapshot.promptVersion}`;
   prompt.hidden = false;
   header.setAttribute(
     "aria-label",
-    `${snapshot.specialistName}, ${snapshot.responseProfileName}, risco ${snapshot.riskName}, prompt ${snapshot.promptVersion}, contrato ${snapshot.responseContractVersion}`
+    `${snapshot.specialistName}, ${snapshot.responseProfileName}, ${i18nT("plan.risk_word", "risco")} ${snapshot.riskName}, prompt ${snapshot.promptVersion}, ${i18nT("route.meta_contract", "contrato")} ${snapshot.responseContractVersion}`
   );
 }
 
 function specialistLabel(value) {
-  return globalThis.SetupMNOAssistantRoute?.specialistLabel(value) || "Especialista não identificado";
+  return globalThis.SetupMNOAssistantRoute?.specialistLabel(value) || i18nT("route.unknown_specialist", "Especialista não identificado");
 }
 
 function intentLabel(value) {
   return {
-    security_review: "revisão de segurança",
-    troubleshooting: "diagnóstico de falha",
-    capacity_planning: "planejamento de capacidade",
-    blueprint_recommendation: "recomendação de Blueprint",
-    integration_design: "projeto de integração",
-    setup_guidance: "orientação de setup",
-    knowledge_status: "estado da base de conhecimento",
-    infrastructure_diagnosis: "diagnóstico de infraestrutura",
-    scope_redirect: "consulta fora do escopo"
-  }[value] || "intenção não identificada";
+    security_review: i18nT("intent.security_review", "revisão de segurança"),
+    troubleshooting: i18nT("intent.troubleshooting", "diagnóstico de falha"),
+    capacity_planning: i18nT("intent.capacity_planning", "planejamento de capacidade"),
+    blueprint_recommendation: i18nT("intent.blueprint_recommendation", "recomendação de Blueprint"),
+    integration_design: i18nT("intent.integration_design", "projeto de integração"),
+    setup_guidance: i18nT("intent.setup_guidance", "orientação de setup"),
+    knowledge_status: i18nT("intent.knowledge_status", "estado da base de conhecimento"),
+    infrastructure_diagnosis: i18nT("intent.infrastructure_diagnosis", "diagnóstico de infraestrutura"),
+    scope_redirect: i18nT("intent.scope_redirect", "consulta fora do escopo")
+  }[value] || i18nT("intent.unknown", "intenção não identificada");
 }
 
 function responseProfileLabel(value) {
   return {
-    direct_overview: "explicação direta",
-    guided_decision: "decisão guiada",
-    catalog_inventory: "inventário canônico",
-    technical_diagnosis: "análise técnica",
-    guided_architecture: "arquitetura guiada",
-    risk_review: "revisão de risco",
-    safe_redirect: "redirecionamento seguro"
-  }[value] || "apresentação adaptativa";
+    direct_overview: i18nT("profile.direct_overview", "explicação direta"),
+    guided_decision: i18nT("profile.guided_decision", "decisão guiada"),
+    catalog_inventory: i18nT("profile.catalog_inventory", "inventário canônico"),
+    technical_diagnosis: i18nT("profile.technical_diagnosis", "análise técnica"),
+    guided_architecture: i18nT("profile.guided_architecture", "arquitetura guiada"),
+    risk_review: i18nT("profile.risk_review", "revisão de risco"),
+    safe_redirect: i18nT("profile.safe_redirect", "redirecionamento seguro")
+  }[value] || i18nT("profile.unknown", "apresentação adaptativa");
 }
 
 function riskLabel(value) {
-  return globalThis.SetupMNOAssistantRoute?.riskLabel(value) || "não informado";
+  return globalThis.SetupMNOAssistantRoute?.riskLabel(value) || i18nT("risk.unknown", "não informado");
 }
 
 function evidenceLabel(value) {
   return {
-    runtime_state: "estado runtime",
-    security_controls: "controles de segurança",
-    risks: "riscos",
+    runtime_state: i18nT("ev.runtime_state", "estado runtime"),
+    security_controls: i18nT("ev.security_controls", "controles de segurança"),
+    risks: i18nT("ev.risks", "riscos"),
     rollback: "rollback",
-    diagnostics: "diagnóstico",
-    setup_documentation: "documentação do setup",
-    resources: "recursos",
-    setup_requirements: "requisitos do setup",
-    architecture: "arquitetura",
-    blueprint: "Blueprint homologado",
-    dependencies: "dependências",
-    network: "rede",
-    catalog_entry: "catálogo",
-    infrastructure_documentation: "documentação de infraestrutura"
+    diagnostics: i18nT("ev.diagnostics", "diagnóstico"),
+    setup_documentation: i18nT("ev.setup_documentation", "documentação do setup"),
+    resources: i18nT("ev.resources", "recursos"),
+    setup_requirements: i18nT("ev.setup_requirements", "requisitos do setup"),
+    architecture: i18nT("ev.architecture", "arquitetura"),
+    blueprint: i18nT("ev.blueprint", "Blueprint homologado"),
+    dependencies: i18nT("ev.dependencies", "dependências"),
+    network: i18nT("ev.network", "rede"),
+    catalog_entry: i18nT("ev.catalog_entry", "catálogo"),
+    infrastructure_documentation: i18nT("ev.infrastructure_documentation", "documentação de infraestrutura")
   }[value] || value;
 }
 
@@ -2126,9 +2303,9 @@ function updateRetrievalSummary(inspection, message = "") {
   const title = $("rag-inspection-title");
   if (!summary || !status || !title) return;
   if (!inspection) {
-    title.textContent = "Validação de fundamentação";
-    summary.textContent = message || "Aguardando uma consulta ao Copiloto.";
-    status.innerHTML = "<i></i> Em espera";
+    title.textContent = i18nT("rag.title_default", "Validação de fundamentação");
+    summary.textContent = message || i18nT("rag.waiting", "Aguardando uma consulta ao Copiloto.");
+    status.innerHTML = `<i></i> ${escapeHTML(i18nT("plan.waiting_pill", "Em espera"))}`;
     return;
   }
   const promptSent = Number(inspection.promptSourceCount) > 0;
@@ -2136,24 +2313,29 @@ function updateRetrievalSummary(inspection, message = "") {
     ? Number(inspection.promptSourceCount)
     : Array.isArray(inspection.evidence) ? inspection.evidence.length : 0;
   const confidence = confidenceLabel(inspection.confidence);
-  summary.textContent = `${confidence} · ${sources} fonte${sources === 1 ? "" : "s"} · ${Number(inspection.durationMs) || 0} ms`;
+  summary.textContent = `${confidence} · ${sources} ${sources === 1 ? i18nT("rag.source_one", "fonte") : i18nT("rag.source_many", "fontes")} · ${Number(inspection.durationMs) || 0} ms`;
   if (inspection.usedInAnswer) {
-    title.textContent = "Resposta fundamentada";
-    status.innerHTML = "<i></i> RAG validado";
+    title.textContent = i18nT("rag.title_grounded", "Resposta fundamentada");
+    status.innerHTML = `<i></i> ${escapeHTML(i18nT("rag.status_validated", "RAG validado"))}`;
   } else if (inspection.promptStatus === "citation-pending") {
-    title.textContent = "Validando fundamentação";
-    status.innerHTML = "<i></i> RAG analisando";
+    title.textContent = i18nT("rag.title_pending", "Validando fundamentação");
+    status.innerHTML = `<i></i> ${escapeHTML(i18nT("rag.status_analyzing", "RAG analisando"))}`;
   } else if (["citation-missing", "citation-invalid"].includes(inspection.promptStatus)) {
-    title.textContent = "Resposta não validada";
-    status.innerHTML = "<i></i> RAG não validado";
+    title.textContent = i18nT("rag.title_invalid", "Resposta não validada");
+    status.innerHTML = `<i></i> ${escapeHTML(i18nT("rag.status_not_validated", "RAG não validado"))}`;
   } else {
-    title.textContent = "Evidências em inspeção";
-    status.innerHTML = `<i></i> ${inspection.knowledgeStale ? "Contingência" : "Inspeção"}`;
+    title.textContent = i18nT("rag.title_inspecting", "Evidências em inspeção");
+    status.innerHTML = `<i></i> ${escapeHTML(inspection.knowledgeStale ? i18nT("rag.status_contingency", "Contingência") : i18nT("rag.status_inspection", "Inspeção"))}`;
   }
 }
 
 function confidenceLabel(value) {
-  return { high: "Confiança alta", medium: "Confiança média", low: "Confiança baixa", none: "Sem correspondência" }[value] || "Confiança não informada";
+  return {
+    high: i18nT("rag.conf_high", "Confiança alta"),
+    medium: i18nT("rag.conf_med", "Confiança média"),
+    low: i18nT("rag.conf_low", "Confiança baixa"),
+    none: i18nT("rag.conf_none", "Sem correspondência")
+  }[value] || i18nT("rag.conf_unknown", "Confiança não informada");
 }
 
 function renderRetrievalInspection(target, inspection) {
@@ -2167,21 +2349,21 @@ function renderRetrievalInspection(target, inspection) {
   const details = document.createElement("details");
   details.className = "retrieval-inspection";
   const simulation = inspection.simulation === true;
-  const sourceLabel = `${evidence.length} evidência${evidence.length === 1 ? "" : "s"}${simulation ? " · simulação" : ""}`;
+  const sourceLabel = `${evidence.length} ${evidence.length === 1 ? i18nT("rag.ev_one", "evidência") : i18nT("rag.ev_many", "evidências")}${simulation ? ` · ${i18nT("rag.simulation", "simulação")}` : ""}`;
   const items = evidence.map(item => {
     const hash = String(item.contentSHA256 || "").slice(0, 12);
-    const fixture = item.fictitious === true && item.deployable === false ? " · FIXTURE NÃO IMPLANTÁVEL" : "";
-    return `<li><strong>${Number(item.rank) || "—"}. ${escapeHTML(item.title || item.documentId || "Documento canônico")}</strong><span>${escapeHTML(item.heading || "Seção geral")}</span><p>${escapeHTML(item.excerpt || "Trecho não disponível.")}</p><small>${escapeHTML(item.documentId || "documento")} · v${escapeHTML(item.documentVersion || "N/I")} · ${escapeHTML(item.targetArchitecture || "geral")} · ${escapeHTML(item.status || "N/I")}${escapeHTML(fixture)}${hash ? ` · SHA ${escapeHTML(hash)}` : ""}</small></li>`;
+    const fixture = item.fictitious === true && item.deployable === false ? ` · ${i18nT("rag.fixture_tag", "FIXTURE NÃO IMPLANTÁVEL")}` : "";
+    return `<li><strong>${Number(item.rank) || "—"}. ${escapeHTML(item.title || item.documentId || i18nT("rag.canonical_doc", "Documento canônico"))}</strong><span>${escapeHTML(item.heading || i18nT("rag.general_section", "Seção geral"))}</span><p>${escapeHTML(item.excerpt || i18nT("rag.excerpt_na", "Trecho não disponível."))}</p><small>${escapeHTML(item.documentId || "documento")} · v${escapeHTML(item.documentVersion || "N/I")} · ${escapeHTML(item.targetArchitecture || i18nT("rag.arch_general", "geral"))} · ${escapeHTML(item.status || "N/I")}${escapeHTML(fixture)}${hash ? ` · SHA ${escapeHTML(hash)}` : ""}</small></li>`;
   }).join("");
   const grounded = inspection.usedInAnswer === true;
   const activationLabel = grounded
-    ? "Citações validadas · resposta fundamentada"
+    ? i18nT("rag.act_validated", "Citações validadas · resposta fundamentada")
     : inspection.promptStatus === "citation-pending"
-      ? "Evidências relevantes enviadas · validação pendente"
+      ? i18nT("rag.act_pending", "Evidências relevantes enviadas · validação pendente")
       : ["citation-missing", "citation-invalid"].includes(inspection.promptStatus)
-        ? `Resposta não fundamentada · ${promptStatusLabel(inspection.promptStatus)}`
-        : `Inspeção apenas · ${promptStatusLabel(inspection.promptStatus)}`;
-  details.innerHTML = `<summary>Evidências RAG · ${escapeHTML(confidenceLabel(inspection.confidence))} · ${sourceLabel}</summary><div class="retrieval-notice${grounded ? " grounded" : ""}"><strong>${escapeHTML(activationLabel)}</strong><span>Ranking ${escapeHTML(inspection.version || "N/I")} · conhecimento ${escapeHTML(inspection.knowledgeVersion || "N/I")} · filtro ${escapeHTML(inspection.filterType || "N/I")} · ${Number(inspection.candidateCount) || 0} candidatos</span></div>${items ? `<ol>${items}</ol>` : `<p class="retrieval-empty">Nenhuma evidência canônica foi selecionada para esta consulta.</p>`}`;
+        ? `${i18nT("rag.act_ungrounded", "Resposta não fundamentada")} · ${promptStatusLabel(inspection.promptStatus)}`
+        : `${i18nT("rag.act_inspection", "Inspeção apenas")} · ${promptStatusLabel(inspection.promptStatus)}`;
+  details.innerHTML = `<summary>${escapeHTML(i18nT("rag.details_summary_prefix", "Evidências RAG"))} · ${escapeHTML(confidenceLabel(inspection.confidence))} · ${sourceLabel}</summary><div class="retrieval-notice${grounded ? " grounded" : ""}"><strong>${escapeHTML(activationLabel)}</strong><span>${escapeHTML(i18nT("rag.ranking", "Ranking"))} ${escapeHTML(inspection.version || "N/I")} · ${escapeHTML(i18nT("rag.knowledge", "conhecimento"))} ${escapeHTML(inspection.knowledgeVersion || "N/I")} · ${escapeHTML(i18nT("rag.filter", "filtro"))} ${escapeHTML(inspection.filterType || "N/I")} · ${Number(inspection.candidateCount) || 0} ${escapeHTML(i18nT("rag.candidates", "candidatos"))}</span></div>${items ? `<ol>${items}</ol>` : `<p class="retrieval-empty">${escapeHTML(i18nT("rag.none_selected", "Nenhuma evidência canônica foi selecionada para esta consulta."))}</p>`}`;
   target.querySelector(".message-content")?.parentElement.append(details);
 }
 
@@ -2249,15 +2431,15 @@ function renderAssistantAvailability() {
   const deferred = state.assistantMode === "later";
   const planLimited = Boolean(state.setupPlan) && !state.llmAllowed;
   $("assistant-disabled-text").textContent = deferred
-    ? "A configuração do conector de IA foi adiada durante a instalação. Nenhuma LLM está conectada e o chat permanecerá desativado até que um provedor seja escolhido."
+    ? i18nT("ast.dis_deferred", "A configuração do conector de IA foi adiada durante a instalação. Nenhuma LLM está conectada e o chat permanecerá desativado até que um provedor seja escolhido.")
     : planLimited
-      ? `O plano ${state.setupPlan} mantém o Assistente com IA desativado. O diagnóstico básico local continua disponível sem LLM.`
-      : "O modo Básico foi selecionado. Nenhuma LLM está conectada e, por isso, o campo de conversa permanece desativado.";
+      ? i18nT("ast.dis_plan", "O plano {{plan}} mantém o Assistente com IA desativado. O diagnóstico básico local continua disponível sem LLM.", { plan: state.setupPlan })
+      : i18nT("ast.dis_basic", "O modo Básico foi selecionado. Nenhuma LLM está conectada e, por isso, o campo de conversa permanece desativado.");
   $("assistant-disabled-help").textContent = deferred
-    ? "Quando desejar ativar o chat, abra Configurações e escolha Alterar Provedor."
+    ? i18nT("ast.dis_help_deferred", "Quando desejar ativar o chat, abra Configurações e escolha Alterar Provedor.")
     : planLimited
-      ? "O chat com LLM é um recurso do plano PRO. Use o botão abaixo para analisar a saúde do servidor localmente."
-      : "Para habilitar o chat, abra Configurações e escolha Alterar Provedor.";
+      ? i18nT("ast.dis_help_plan", "O chat com LLM é um recurso do plano PRO. Use o botão abaixo para analisar a saúde do servidor localmente.")
+      : i18nT("ast.dis_help_basic", "Para habilitar o chat, abra Configurações e escolha Alterar Provedor.");
 }
 
 function updateAssistantRuntime(runtime = {}) {
@@ -2269,87 +2451,98 @@ function updateAssistantRuntime(runtime = {}) {
   const operationalContextPartial = operationalContextAvailable && operationalContextWarning !== "";
   const fallbackReason = runtime.fallbackReason || "";
   const fallbackLabel = fallbackReason === "provider"
-    ? "Provedor de IA indisponível"
+    ? i18nT("ast.fb_provider", "Provedor de IA indisponível")
     : fallbackReason === "context"
-      ? "Contexto local indisponível"
-      : "Conector interno indisponível";
+      ? i18nT("ast.fb_context", "Contexto local indisponível")
+      : i18nT("ast.fb_connector", "Conector interno indisponível");
   const badge = $("assistant-mode");
   const provider = providerLabel(mode);
-  badge.textContent = mode === "catalog" ? "Catálogo local" : fallback ? "Básico · contingência" : provider;
-  $("assistant-provider").textContent = mode === "catalog" ? "Catálogo validado" : fallback ? fallbackLabel : provider;
+  badge.textContent = mode === "catalog"
+    ? i18nT("ast.mode_catalog", "Catálogo local")
+    : fallback
+      ? i18nT("ast.mode_fallback", "Básico · contingência")
+      : provider;
+  $("assistant-provider").textContent = mode === "catalog"
+    ? i18nT("ast.prov_catalog", "Catálogo validado")
+    : fallback
+      ? fallbackLabel
+      : provider;
   $("settings-provider").textContent = mode === "catalog" ? providerLabel(state.assistantMode) : provider;
-  $("settings-model").textContent = model ? `Modelo: ${model}` : "Sem consumo de API ou modelo local.";
+  const modelPrefix = i18nT("ast.model_prefix", "Modelo:");
+  const noCost = i18nT("ast.no_api_cost", "Sem consumo de API ou modelo local.");
+  $("settings-model").textContent = model ? `${modelPrefix} ${model}` : noCost;
   $("assistant-model").textContent = mode === "catalog"
-    ? "Resposta exata gerada localmente, sem consumo de tokens."
+    ? i18nT("ast.model_catalog_desc", "Resposta exata gerada localmente, sem consumo de tokens.")
     : model
-      ? `Modelo: ${model}`
+      ? `${modelPrefix} ${model}`
       : fallback
-        ? "Contingência local ativa. O conector será testado novamente na próxima pergunta."
-        : "Sem consumo de API ou modelo local.";
+        ? i18nT("ast.model_fallback_desc", "Contingência local ativa. O conector será testado novamente na próxima pergunta.")
+        : noCost;
   const modelQualityNote = $("assistant-model-quality-note");
   modelQualityNote.classList.remove("warning");
   if (fallback) {
-    modelQualityNote.textContent = "A contingência local respondeu sem usar a LLM configurada. O conector será testado novamente na próxima pergunta.";
+    modelQualityNote.textContent = i18nT("ast.qnote_fallback", "A contingência local respondeu sem usar a LLM configurada. O conector será testado novamente na próxima pergunta.");
   } else if (mode === "openrouter" && model.endsWith(":free")) {
     modelQualityNote.classList.add("warning");
-    modelQualityNote.textContent = "Modelo gratuito: recomendado somente para testes. Limites e disponibilidade podem reduzir a consistência; execute o canário e revise a resposta.";
+    modelQualityNote.textContent = i18nT("ast.qnote_free", "Modelo gratuito: recomendado somente para testes. Limites e disponibilidade podem reduzir a consistência; execute o canário e revise a resposta.");
   } else if (assistantModeUsesLLM(mode) && model) {
-    modelQualityNote.textContent = "A qualidade final depende também deste modelo. Execute o canário de 4 testes após configurar ou trocar a LLM.";
+    modelQualityNote.textContent = i18nT("ast.qnote_llm", "A qualidade final depende também deste modelo. Execute o canário de 4 testes após configurar ou trocar a LLM.");
   } else {
-    modelQualityNote.textContent = "Modo determinístico local; nenhuma LLM participa desta resposta.";
+    modelQualityNote.textContent = i18nT("ast.qnote_basic", "Modo determinístico local; nenhuma LLM participa desta resposta.");
   }
   if (!fallback && assistantModeUsesLLM(mode) && !operationalContextAvailable) {
-    $("assistant-provider").textContent = `${provider} · conhecimento ativo`;
+    $("assistant-provider").textContent = `${provider} · ${i18nT("ast.know_active", "conhecimento ativo")}`;
     $("assistant-model").textContent = model
-      ? `Modelo: ${model} · métricas locais temporariamente indisponíveis`
-      : "Conhecimento canônico ativo · métricas locais temporariamente indisponíveis";
+      ? `${modelPrefix} ${model} · ${i18nT("ast.metrics_temp_unavail", "métricas locais temporariamente indisponíveis")}`
+      : i18nT("ast.know_active_no_metrics", "Conhecimento canônico ativo · métricas locais temporariamente indisponíveis");
   }
   if (!fallback && assistantModeUsesLLM(mode) && operationalContextPartial) {
-    $("assistant-provider").textContent = `${provider} · métricas ativas`;
+    $("assistant-provider").textContent = `${provider} · ${i18nT("ast.metrics_active", "métricas ativas")}`;
     $("assistant-model").textContent = model
-      ? `Modelo: ${model} · contexto operacional parcial`
-      : "Métricas locais ativas · contexto operacional parcial";
+      ? `${modelPrefix} ${model} · ${i18nT("ast.ctx_partial", "contexto operacional parcial")}`
+      : i18nT("ast.metrics_partial", "Métricas locais ativas · contexto operacional parcial");
   }
   if (mode === "catalog") {
-    $("assistant-welcome-title").textContent = "Catálogo runtime validado.";
-    $("assistant-welcome-text").textContent = "Listagens completas são geradas localmente para garantir todos os setups, sem omissões ou alucinações.";
-    $("assistant-privacy").textContent = "A listagem usa o catálogo validado instalado no servidor e não envia os 151 registros à LLM.";
+    $("assistant-welcome-title").textContent = i18nT("ast.wel_cat_t", "Catálogo runtime validado.");
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_cat_d", "Listagens completas são geradas localmente para garantir todos os setups, sem omissões ou alucinações.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_cat", "A listagem usa o catálogo validado instalado no servidor e não envia os 151 registros à LLM.");
   } else if (mode === "openai" || mode === "openrouter" || mode === "deepseek") {
-    $("assistant-welcome-title").textContent = `Olá! O Copiloto MNO está conectado à ${provider}.`;
-    $("assistant-welcome-text").textContent = "Sou especializado em Setup MNO e infraestrutura. Uso uma fotografia sanitizada, sem hostname, credenciais, comandos, nomes reais de serviços ou logs brutos.";
-    $("assistant-privacy").textContent = "A consulta usa uma LLM externa. O Setup envia somente o snapshot SRE BETA minimizado e o conhecimento necessário para responder.";
+    $("assistant-welcome-title").textContent = i18nT("ast.wel_ext_t", "Olá! O Copiloto MNO está conectado à {{provider}}.", { provider });
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_ext_d", "Sou especializado em Setup MNO e infraestrutura. Uso uma fotografia sanitizada, sem hostname, credenciais, comandos, nomes reais de serviços ou logs brutos.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_ext", "A consulta usa uma LLM externa. O Setup envia somente o snapshot SRE BETA minimizado e o conhecimento necessário para responder.");
     if (!operationalContextAvailable) {
-      $("assistant-welcome-text").textContent = "A base canônica continua disponível para explicar aplicações, requisitos e integrações. A leitura de métricas deste servidor está temporariamente indisponível.";
-      $("assistant-privacy").textContent = "A resposta usa o conhecimento canônico; nenhuma métrica local foi enviada nesta consulta.";
+      $("assistant-welcome-text").textContent = i18nT("ast.wel_no_ctx_d", "A base canônica continua disponível para explicar aplicações, requisitos e integrações. A leitura de métricas deste servidor está temporariamente indisponível.");
+      $("assistant-privacy").textContent = i18nT("ast.priv_no_ctx", "A resposta usa o conhecimento canônico; nenhuma métrica local foi enviada nesta consulta.");
     } else if (operationalContextPartial) {
       $("assistant-welcome-text").textContent = operationalContextWarning;
-      $("assistant-privacy").textContent = "Os fatos sanitizados disponíveis são combinados com o conhecimento canônico; dados ausentes não são inventados.";
+      $("assistant-privacy").textContent = i18nT("ast.priv_partial", "Os fatos sanitizados disponíveis são combinados com o conhecimento canônico; dados ausentes não são inventados.");
     }
   } else if (mode === "ollama") {
-    $("assistant-welcome-title").textContent = "Olá! O Copiloto MNO está conectado ao Ollama.";
-    $("assistant-welcome-text").textContent = "Sou especializado em Setup MNO e infraestrutura. Posso combinar o catálogo com a leitura segura do ambiente para orientar seus próximos passos.";
-    $("assistant-privacy").textContent = "O processamento ocorre no endpoint Ollama configurado, sem acesso da IA ao Docker, shell ou terminal.";
+    $("assistant-welcome-title").textContent = i18nT("ast.wel_ollama_t", "Olá! O Copiloto MNO está conectado ao Ollama.");
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_ollama_d", "Sou especializado em Setup MNO e infraestrutura. Posso combinar o catálogo com a leitura segura do ambiente para orientar seus próximos passos.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_ollama", "O processamento ocorre no endpoint Ollama configurado, sem acesso da IA ao Docker, shell ou terminal.");
     if (!operationalContextAvailable) {
-      $("assistant-welcome-text").textContent = "A base canônica continua disponível para explicar aplicações, requisitos e integrações. A leitura de métricas deste servidor está temporariamente indisponível.";
-      $("assistant-privacy").textContent = "O processamento usa o conhecimento canônico no endpoint Ollama configurado; nenhuma métrica local foi enviada nesta consulta.";
+      $("assistant-welcome-text").textContent = i18nT("ast.wel_no_ctx_d", "A base canônica continua disponível para explicar aplicações, requisitos e integrações. A leitura de métricas deste servidor está temporariamente indisponível.");
+      $("assistant-privacy").textContent = i18nT("ast.priv_ollama_no_ctx", "O processamento usa o conhecimento canônico no endpoint Ollama configurado; nenhuma métrica local foi enviada nesta consulta.");
     } else if (operationalContextPartial) {
       $("assistant-welcome-text").textContent = operationalContextWarning;
-      $("assistant-privacy").textContent = "O Ollama recebe somente o snapshot sanitizado disponível e o conhecimento canônico necessário à consulta.";
+      $("assistant-privacy").textContent = i18nT("ast.priv_ollama_partial", "O Ollama recebe somente o snapshot sanitizado disponível e o conhecimento canônico necessário à consulta.");
     }
   } else if (fallback) {
     $("assistant-welcome-title").textContent = `${fallbackLabel}.`;
-    $("assistant-welcome-text").textContent = "O diagnóstico básico assumiu esta resposta. O Copiloto tentará restabelecer o modo configurado automaticamente na próxima pergunta.";
-    $("assistant-privacy").textContent = "A contingência interpreta o snapshot sanitizado localmente e não envia dados para terceiros.";
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_fb_d", "O diagnóstico básico assumiu esta resposta. O Copiloto tentará restabelecer o modo configurado automaticamente na próxima pergunta.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_fb", "A contingência interpreta o snapshot sanitizado localmente e não envia dados para terceiros.");
   } else if (mode === "later") {
-    $("assistant-model").textContent = "Conector de IA ainda não configurado.";
-    $("settings-model").textContent = "Conector de IA ainda não configurado.";
-    $("assistant-welcome-title").textContent = "Configuração de IA adiada.";
-    $("assistant-welcome-text").textContent = "O chat permanece desativado até que um provedor de IA seja configurado.";
-    $("assistant-privacy").textContent = "Nenhuma LLM está conectada e nenhum dado é enviado para terceiros.";
+    const notConfigured = i18nT("ast.not_configured", "Conector de IA ainda não configurado.");
+    $("assistant-model").textContent = notConfigured;
+    $("settings-model").textContent = notConfigured;
+    $("assistant-welcome-title").textContent = i18nT("ast.wel_later_t", "Configuração de IA adiada.");
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_later_d", "O chat permanece desativado até que um provedor de IA seja configurado.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_later", "Nenhuma LLM está conectada e nenhum dado é enviado para terceiros.");
   } else {
-    $("assistant-welcome-title").textContent = "Olá! O diagnóstico básico está pronto.";
-    $("assistant-welcome-text").textContent = "Sou especializado em Setup MNO e infraestrutura. Posso avaliar capacidade, réplicas e sinais agregados sem alterar o servidor.";
-    $("assistant-privacy").textContent = "O modo básico interpreta o snapshot SRE sanitizado localmente e não envia dados para terceiros.";
+    $("assistant-welcome-title").textContent = i18nT("ast.wel_basic_t", "Olá! O diagnóstico básico está pronto.");
+    $("assistant-welcome-text").textContent = i18nT("ast.wel_basic_d", "Sou especializado em Setup MNO e infraestrutura. Posso avaliar capacidade, réplicas e sinais agregados sem alterar o servidor.");
+    $("assistant-privacy").textContent = i18nT("ast.priv_basic", "O modo básico interpreta o snapshot SRE sanitizado localmente e não envia dados para terceiros.");
   }
   renderProviderEvalAvailability();
 }
@@ -2360,17 +2553,17 @@ function providerLabel(mode) {
     openrouter: "OpenRouter",
     deepseek: "DeepSeek",
     ollama: "Ollama",
-    catalog: "Catálogo local",
-    basic: "Diagnóstico básico",
-    later: "IA não configurada"
-  }[mode] || "Diagnóstico básico";
+    catalog: i18nT("ast.mode_catalog", "Catálogo local"),
+    basic: i18nT("ast.mode_basic_full", "Diagnóstico básico"),
+    later: i18nT("ast.mode_later", "IA não configurada")
+  }[mode] || i18nT("ast.mode_basic_full", "Diagnóstico básico");
 }
 
 function addMessage(text, type, pending = false) {
   const row = document.createElement("div");
   row.className = `message ${type === "user" ? "user-message" : "assistant-message"}`;
-  const assistantHeader = `<div class="message-route" aria-live="polite" aria-label="Classificando especialista"><strong class="message-route-specialist">${pending ? "Classificando especialista..." : "MNO Insights"}</strong><span class="message-route-chip message-route-risk" hidden></span><span class="message-route-chip message-route-prompt" hidden></span><span class="message-route-chip message-route-quality" hidden></span></div>`;
-  row.innerHTML = `<span class="message-avatar">${type === "user" ? escapeHTML(state.user.slice(0,1).toUpperCase()) : "M"}</span><div>${type === "assistant" ? assistantHeader : `<strong>Você</strong>`}<p class="message-content"></p></div>`;
+  const assistantHeader = `<div class="message-route" aria-live="polite" aria-label="${escapeHTML(i18nT("route.classifying_aria", "Classificando especialista"))}"><strong class="message-route-specialist">${pending ? escapeHTML(i18nT("route.classifying", "Classificando especialista...")) : "MNO Insights"}</strong><span class="message-route-chip message-route-risk" hidden></span><span class="message-route-chip message-route-prompt" hidden></span><span class="message-route-chip message-route-quality" hidden></span></div>`;
+  row.innerHTML = `<span class="message-avatar">${type === "user" ? escapeHTML(state.user.slice(0,1).toUpperCase()) : "M"}</span><div>${type === "assistant" ? assistantHeader : `<strong>${escapeHTML(i18nT("ast.you_label", "Você"))}</strong>`}<p class="message-content"></p></div>`;
   const content = row.querySelector(".message-content");
   if (type === "assistant") {
     renderAssistantContent(content, text);
@@ -2511,10 +2704,10 @@ async function loadAudit(before = 0, append = false) {
     const integrity = data.integrity || {};
     const verified = integrity.status === "verified" && integrity.persistenceStatus === "healthy";
     $("audit-integrity").classList.toggle("warning", !verified);
-    $("audit-integrity").textContent = verified ? "✓ Íntegra" : "! Atenção";
+    $("audit-integrity").textContent = verified ? i18nT("audit.integrity_ok", "✓ Íntegra") : i18nT("audit.integrity_warn", "! Atenção");
     $("audit-policy").textContent = verified
-      ? `Cadeia local verificada · retenção máxima: ${Number(integrity.retentionDays) || 0} dias · ${Number(integrity.retainedEvents) || 0} eventos retidos.`
-      : "A persistência ou a integridade da auditoria exige verificação administrativa antes de novas operações.";
+      ? `${i18nT("audit.policy_ok_prefix", "Cadeia local verificada · retenção máxima:")} ${Number(integrity.retentionDays) || 0} ${i18nT("common.days", "dias")} · ${Number(integrity.retainedEvents) || 0} ${i18nT("audit.retained_events", "eventos retidos.")}`
+      : i18nT("audit.policy_warn", "A persistência ou a integridade da auditoria exige verificação administrativa antes de novas operações.");
 
     document.querySelectorAll("#audit-scope-pills .audit-pill").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.auditScope === (state.auditScope || "all"));
@@ -2539,7 +2732,7 @@ async function loadAudit(before = 0, append = false) {
       }
       return `
       <div class="audit-row">
-        <span>${new Date(event.time).toLocaleString("pt-BR")}</span>
+        <span>${new Date(event.time).toLocaleString(currentLanguage || "pt-BR")}</span>
         <div>
           <strong>${escapeHTML(event.action)}</strong>
           <small class="audit-actor-badge ${actorBadgeClass}">${actorLabel}</small>
@@ -2548,7 +2741,7 @@ async function loadAudit(before = 0, append = false) {
         <span>${escapeHTML(event.detail)}</span>
         <span>${escapeHTML(event.address)}</span>
       </div>`;
-    }).join("") : `<div class="empty-state">Nenhum evento retido na trilha local para o escopo selecionado.</div>`;
+    }).join("") : `<div class="empty-state">${escapeHTML(i18nT("audit.empty", "Nenhum evento retido na trilha local para o escopo selecionado."))}</div>`;
     $("audit-load-more").hidden = !data.pagination?.hasMore;
     renderFeedbackReview(feedback);
   } catch (error) {
@@ -2650,14 +2843,15 @@ async function deleteFeedbackRecord(feedbackId) {
 
 function navigate(view) {
   if (view === "homologation" && !state.maintainerAccess) {
-    showAlert("🔒 A Central de Revisão é exclusiva do plano PRO MASTER.");
+    showAlert(i18nT("nav.homolog_locked", "🔒 A Central de Revisão é exclusiva do plano PRO MASTER."));
     view = "dashboard";
   }
   state.view = view;
   document.querySelectorAll(".view").forEach(element => element.classList.toggle("active", element.id === `view-${view}`));
   document.querySelectorAll(".nav-item").forEach(element => element.classList.toggle("active", element.dataset.view === view));
-  $("page-kicker").textContent = titles[view][0];
-  $("page-title").textContent = titles[view][1];
+  const [kicker, pageTitle] = localizedTitlePair(view);
+  $("page-kicker").textContent = kicker;
+  $("page-title").textContent = pageTitle;
   if (view === "audit") loadAudit();
   if (view === "homologation") refreshHomologation();
   if (view === "resilience") loadResilience();
@@ -2672,23 +2866,23 @@ function openTerminal(intent = "installer") {
   intent = typeof intent === "string" ? intent : "installer";
   if (!["installer", "settings", "homologation", "sre", "strix", "gateway"].includes(intent) && intent !== "fleet") intent = "gateway";
   if (!terminalAccessAllowed()) {
-    showAlert("🔒 Recurso disponível apenas quando é usado Cloudflare Tunnel.");
+    showAlert(i18nT("term.err_tunnel_only", "🔒 Recurso disponível apenas quando é usado Cloudflare Tunnel."));
     return;
   }
   if (intent === "homologation" && !state.homologationRunnerAvailable) {
-    showAlert("O Homologation Runner ainda não foi confirmado no runtime desta instalação.");
+    showAlert(i18nT("term.err_runner_unconfirmed", "O Homologation Runner ainda não foi confirmado no runtime desta instalação."));
     return;
   }
   if (intent === "homologation" && !state.maintainerAccess) {
-    showAlert("🔒 O Homologation Runner é exclusivo do plano PRO MASTER.");
+    showAlert(i18nT("term.err_promaster_only", "🔒 O Homologation Runner é exclusivo do plano PRO MASTER."));
     return;
   }
   if (intent === "fleet" && !state.fleetAllowed) {
-    showAlert("🔒 O Fleet Hub e migração de servidores é exclusivo dos planos PRO e PRO MASTER.");
+    showAlert(i18nT("term.err_fleet_locked", "🔒 O Fleet Hub e migração de servidores é exclusivo dos planos PRO e PRO MASTER."));
     return;
   }
   if (intent === "strix" && !state.strixDiagnosticsAccess) {
-    showAlert("🔒 O diagnóstico Strix SRE-6 está disponível nos planos PRO e PRO MASTER.");
+    showAlert(i18nT("term.err_strix_locked", "🔒 O diagnóstico Strix SRE-6 está disponível nos planos PRO e PRO MASTER."));
     return;
   }
   pendingTerminalIntent = intent;
@@ -2704,7 +2898,7 @@ async function confirmTerminalAccess(event) {
   const password = $("terminal-reauth-password").value;
   const submit = $("terminal-reauth-submit");
   if (!password) {
-    $("terminal-reauth-error").textContent = "Informe sua senha administrativa.";
+    $("terminal-reauth-error").textContent = i18nT("term.err_password_req", "Informe sua senha administrativa.");
     return;
   }
   submit.disabled = true;
@@ -2736,14 +2930,14 @@ function openAuthorizedTerminal(intent) {
   const mobile = window.matchMedia("(max-width: 650px), (pointer: coarse)").matches;
   const presentation = {
     installer: {
-      title: "Instalador Seguro",
-      subtitle: "Setup MNO · deploy com confirmação humana",
-      warning: "O Instalador Setup MNO será aberto diretamente. Whiptails, planos e confirmações permanecem ativos."
+      title: i18nT("term.inst_t", "Instalador Seguro"),
+      subtitle: i18nT("term.inst_s", "Setup MNO · deploy com confirmação humana"),
+      warning: i18nT("term.inst_w", "O Instalador Setup MNO será aberto diretamente. Whiptails, planos e confirmações permanecem ativos.")
     },
     settings: {
-      title: "Configurações Seguras",
-      subtitle: "Conta e provedores · confirmação obrigatória",
-      warning: "O menu de configurações será aberto diretamente. Senhas e chaves nunca passam pelo navegador."
+      title: i18nT("term.set_t", "Configurações Seguras"),
+      subtitle: i18nT("term.set_s", "Conta e provedores · confirmação obrigatória"),
+      warning: i18nT("term.set_w", "O menu de configurações será aberto diretamente. Senhas e chaves nunca passam pelo navegador.")
     },
     homologation: {
       title: "Central do Mantenedor",
@@ -2751,30 +2945,35 @@ function openAuthorizedTerminal(intent) {
       warning: "A Central PRO MASTER exige dry-runs e confirmações humanas. Ela nunca publica commit, tag ou release automaticamente."
     },
     sre: {
-      title: "Diagnóstico de Segurança · BETA",
-      subtitle: "Servidor e aplicações · somente leitura",
-      warning: "A análise verifica o servidor e as imagens usadas pelas aplicações. Ela pode levar alguns minutos, salva somente um resumo por 24 horas e não aplica correções."
+      title: i18nT("term.sre_t", "Diagnóstico de Segurança · BETA"),
+      subtitle: i18nT("term.sre_s", "Servidor e aplicações · somente leitura"),
+      warning: i18nT("term.sre_w", "A análise verifica o servidor e as imagens usadas pelas aplicações. Ela pode levar alguns minutos, salva somente um resumo por 24 horas e não aplica correções.")
     },
     strix: {
-      title: "Análise avançada de código · BETA",
-      subtitle: "Strix SRE-6 · opcional para PRO e PRO MASTER",
-      warning: "Analisa somente uma cópia compactada do código escolhida por você. O modo guiado usa limites seguros automáticos. O executor não recebe acesso ao servidor, às aplicações ou aos dados de produção."
+      title: i18nT("term.strix_t", "Análise avançada de código · BETA"),
+      subtitle: i18nT("term.strix_s", "Strix SRE-6 · opcional para PRO e PRO MASTER"),
+      warning: i18nT("term.strix_w", "Analisa somente uma cópia compactada do código escolhida por você. O modo guiado usa limites seguros automáticos. O executor não recebe acesso ao servidor, às aplicações ou aos dados de produção.")
     },
     fleet: {
-      title: "MNO Fleet Hub — Migração e Clone de Frota",
-      subtitle: "Transferência atômica com streaming seguro de volumes e bancos",
-      warning: "O utilitário oficial de migração e clone entre servidores será aberto diretamente com canal SSH seguro."
+      title: i18nT("term.fleet_t", "MNO Fleet Hub — Migração e Clone de Frota"),
+      subtitle: i18nT("term.fleet_s", "Transferência atômica com streaming seguro de volumes e bancos"),
+      warning: i18nT("term.fleet_w", "O utilitário oficial de migração e clone entre servidores será aberto diretamente com canal SSH seguro.")
     },
     gateway: {
-      title: "Terminal Seguro",
-      subtitle: "Setup MNO · sessão administrativa",
-      warning: "Escolha entre Instalador, Configurações, diagnóstico de segurança, análise avançada de código, Central do Mantenedor ou encerrar a sessão no menu protegido."
+      title: i18nT("term.gw_t", "Terminal Seguro"),
+      subtitle: i18nT("term.gw_s", "Setup MNO · sessão administrativa"),
+      warning: i18nT("term.gw_w", "Escolha entre Instalador, Configurações, diagnóstico de segurança, análise avançada de código, Central do Mantenedor ou encerrar a sessão no menu protegido.")
     }
   }[intent] || {
-    title: "Terminal Seguro",
-    subtitle: "Setup MNO · sessão administrativa",
-    warning: "A intenção visual não foi reconhecida. O menu seguro será aberto sem executar comandos automaticamente."
+    title: i18nT("term.gw_t", "Terminal Seguro"),
+    subtitle: i18nT("term.gw_s", "Setup MNO · sessão administrativa"),
+    warning: i18nT("term.unknown_w", "A intenção visual não foi reconhecida. O menu seguro será aberto sem executar comandos automaticamente.")
   };
+  if (intent === "homologation" && currentLanguage() !== "pt-BR") {
+    presentation.title = i18nT("term.hml_t", "Central do Mantenedor");
+    presentation.subtitle = i18nT("term.hml_s", "Homologação, validação e selo · PRO MASTER");
+    presentation.warning = i18nT("term.hml_w", "A Central PRO MASTER exige dry-runs e confirmações humanas. Ela nunca publica commit, tag ou release automaticamente.");
+  }
   $("terminal-title").textContent = presentation.title;
   $("terminal-subtitle").textContent = presentation.subtitle;
   $("terminal-warning").innerHTML = `<span>◎</span> ${presentation.warning}`;
@@ -3008,11 +3207,11 @@ function renderFleet() {
   if (badge) {
     badge.className = `mode-pill mode-${mode}`;
     if (mode === "master") {
-      badge.textContent = "Torre Master (Controlador)";
+      badge.textContent = i18nT("fleet.mode_master", "Torre Master (Controlador)");
     } else if (mode === "worker") {
-      badge.textContent = "Nó Operário";
+      badge.textContent = i18nT("fleet.mode_worker", "Nó Operário");
     } else {
-      badge.textContent = "Modo Simples (Desativado)";
+      badge.textContent = i18nT("fleet.mode_disabled", "Modo Simples (Desativado)");
     }
   }
 
@@ -3027,16 +3226,16 @@ function renderFleet() {
       toggleRoleBtn.classList.remove("hidden");
       if (isStandby) {
         roleBadge.className = "mode-pill mode-beta";
-        roleBadge.textContent = "🌙 Cockpit Standby (Passiva)";
-        roleBadge.title = "Modo econômico e silencioso: alertas autônomos pausados para não duplicar com sua VPS principal.";
-        toggleRoleBtn.innerHTML = '<span>⚡</span> Ativar Modo 24/7';
-        toggleRoleBtn.title = "Comutar esta Torre para Ativa (24/7)";
+        roleBadge.textContent = i18nT("fleet.role_standby", "🌙 Cockpit Standby (Passiva)");
+        roleBadge.title = i18nT("fleet.role_standby_t", "Modo econômico e silencioso: alertas autônomos pausados para não duplicar com sua VPS principal.");
+        toggleRoleBtn.innerHTML = `<span>⚡</span> ${escapeHTML(i18nT("fleet.enable_247", "Ativar Modo 24/7"))}`;
+        toggleRoleBtn.title = i18nT("fleet.enable_247_t", "Comutar esta Torre para Ativa (24/7)");
       } else {
         roleBadge.className = "mode-pill mode-online";
-        roleBadge.textContent = "⚡ Torre Ativa (24/7)";
-        roleBadge.title = "Torre Master Primária: monitoramento contínuo e sentinela 24/7 ativo.";
-        toggleRoleBtn.innerHTML = '<span>🌙</span> Alternar para Standby';
-        toggleRoleBtn.title = "Comutar esta Torre para Standby (Cockpit Local)";
+        roleBadge.textContent = i18nT("fleet.role_active", "⚡ Torre Ativa (24/7)");
+        roleBadge.title = i18nT("fleet.role_active_t", "Torre Master Primária: monitoramento contínuo e sentinela 24/7 ativo.");
+        toggleRoleBtn.innerHTML = `<span>🌙</span> ${escapeHTML(i18nT("fleet.switch_standby", "Alternar para Standby"))}`;
+        toggleRoleBtn.title = i18nT("fleet.switch_standby_t", "Comutar esta Torre para Standby (Cockpit Local)");
       }
     } else {
       roleBadge.classList.add("hidden");
@@ -3050,16 +3249,16 @@ function renderFleet() {
       const online = statusData.onlineNodes || 0;
       statusEl.className = "sync-status current";
       if (isStandby) {
-        statusEl.textContent = `Torre Master (Cockpit Standby) · ${online} de ${total} nós conectados · Alertas autônomos pausados · Comandos manuais ativos`;
+        statusEl.textContent = i18nT("fleet.st_standby", "Torre Master (Cockpit Standby) · {{online}} de {{total}} nós conectados · Alertas autônomos pausados · Comandos manuais ativos", { online, total });
       } else {
-        statusEl.textContent = `Torre Master Ativa (24/7) · ${online} de ${total} nós online · Malha Zero-Trust ativa · Co-piloto de prontidão`;
+        statusEl.textContent = i18nT("fleet.st_active", "Torre Master Ativa (24/7) · {{online}} de {{total}} nós online · Malha Zero-Trust ativa · Co-piloto de prontidão", { online, total });
       }
     } else if (mode === "worker") {
       statusEl.className = "sync-status current";
-      statusEl.textContent = "Nó Operário ativo · Respondendo exclusivamente à Torre Master autorizada pelo token";
+      statusEl.textContent = i18nT("fleet.st_worker", "Nó Operário ativo · Respondendo exclusivamente à Torre Master autorizada pelo token");
     } else {
       statusEl.className = "sync-status";
-      statusEl.textContent = "MNO Fleet Hub desativado neste nó · Consumo ocioso: 0 MB de RAM";
+      statusEl.textContent = i18nT("fleet.st_disabled", "MNO Fleet Hub desativado neste nó · Consumo ocioso: 0 MB de RAM");
     }
   }
 
@@ -3071,13 +3270,13 @@ function renderFleet() {
     if (!isAllowed) {
       changeModeBtn.disabled = true;
       changeModeBtn.classList.add("disabled", "btn-pro-locked");
-      changeModeBtn.title = "Recurso exclusivo para planos PRO e PRO MASTER no modo Cloudflare Tunnel";
-      changeModeBtn.innerHTML = 'Alterar Modo <b class="badge-lock-tag">🔒 PRO</b>';
+      changeModeBtn.title = i18nT("fleet.pro_locked_title", "Recurso exclusivo para planos PRO e PRO MASTER no modo Cloudflare Tunnel");
+      changeModeBtn.innerHTML = `${escapeHTML(i18nT("fleet.change_mode", "Alterar Modo"))} <b class="badge-lock-tag">🔒 PRO</b>`;
     } else {
       changeModeBtn.disabled = false;
       changeModeBtn.classList.remove("disabled", "btn-pro-locked");
-      changeModeBtn.title = "Alterar modo de operação do servidor";
-      changeModeBtn.innerHTML = 'Alterar Modo <b>⚙</b>';
+      changeModeBtn.title = i18nT("fleet.change_mode_t", "Alterar modo de operação do servidor");
+      changeModeBtn.innerHTML = `${escapeHTML(i18nT("fleet.change_mode", "Alterar Modo"))} <b>⚙</b>`;
     }
   }
 
@@ -3086,13 +3285,13 @@ function renderFleet() {
     if (!isAllowed) {
       ctaModeBtn.disabled = true;
       ctaModeBtn.classList.add("disabled", "btn-pro-locked");
-      ctaModeBtn.title = "Recurso exclusivo para planos PRO e PRO MASTER no modo Cloudflare Tunnel";
-      ctaModeBtn.innerHTML = 'Configuração Bloqueada <b class="badge-lock-tag">🔒 PRO</b>';
+      ctaModeBtn.title = i18nT("fleet.pro_locked_title", "Recurso exclusivo para planos PRO e PRO MASTER no modo Cloudflare Tunnel");
+      ctaModeBtn.innerHTML = `${escapeHTML(i18nT("fleet.cfg_locked", "Configuração Bloqueada"))} <b class="badge-lock-tag">🔒 PRO</b>`;
     } else {
       ctaModeBtn.disabled = false;
       ctaModeBtn.classList.remove("disabled", "btn-pro-locked");
-      ctaModeBtn.title = "Configurar papel e modo da frota";
-      ctaModeBtn.innerHTML = 'Configurar Modo da Frota <b>→</b>';
+      ctaModeBtn.title = i18nT("fleet.cfg_unlocked_t", "Configurar papel e modo da frota");
+      ctaModeBtn.innerHTML = `${escapeHTML(i18nT("fleet.cta_btn", "Configurar Modo da Frota"))} <b>→</b>`;
     }
   }
 
@@ -3100,11 +3299,11 @@ function renderFleet() {
   const ctaDesc = $("fleet-cta-desc");
   if (ctaTitle && ctaDesc) {
     if (!isAllowed) {
-      ctaTitle.textContent = "Configuração do Fleet Hub Bloqueada";
-      ctaDesc.textContent = "O gerenciamento de frota multi-servidor (Vibe Ops) é exclusivo para instalações no modo Cloudflare Tunnel (Zero Portas Abertas) no WSL2 ou VPS para assinantes dos planos PRO e PRO MASTER. Nos planos Free ou modo Tradicional, a configuração permanece bloqueada.";
+      ctaTitle.textContent = i18nT("fleet.cta_locked_t", "Configuração do Fleet Hub Bloqueada");
+      ctaDesc.textContent = i18nT("fleet.cta_locked_d", "O gerenciamento de frota multi-servidor (Vibe Ops) é exclusivo para instalações no modo Cloudflare Tunnel (Zero Portas Abertas) no WSL2 ou VPS para assinantes dos planos PRO e PRO MASTER. Nos planos Free ou modo Tradicional, a configuração permanece bloqueada.");
     } else {
-      ctaTitle.textContent = "Deseja ativar o MNO Fleet Hub neste servidor?";
-      ctaDesc.textContent = "Acesse o terminal do servidor ou utilize o instalador seguro e execute a opção ⎇ MNO FLEET HUB para escolher o papel desta máquina.";
+      ctaTitle.textContent = i18nT("fleet.cta_open_t", "Deseja ativar o MNO Fleet Hub neste servidor?");
+      ctaDesc.textContent = i18nT("fleet.cta_open_d", "Acesse o terminal do servidor ou utilize o instalador seguro e execute a opção ⎇ MNO FLEET HUB para escolher o papel desta máquina.");
     }
   }
 
@@ -4530,7 +4729,11 @@ function showToast(message) {
 }
 
 async function api(endpoint, options = {}) {
-  const headers = { Accept: "application/json", ...(options.headers || {}) };
+  const headers = {
+    Accept: "application/json",
+    "X-SetupMNO-Lang": currentLanguage(),
+    ...(options.headers || {})
+  };
   if (options.body) headers["Content-Type"] = "application/json";
   if (state.csrf && options.method && options.method !== "GET") headers["X-CSRF-Token"] = state.csrf;
   const response = await fetch(endpoint, { credentials: "same-origin", ...options, headers });
@@ -4677,7 +4880,10 @@ function renderAppStudioGrid() {
 
   const summary = $("appstudio-summary");
   if (summary) {
-    summary.textContent = `${filtered.length} de ${state.appStudioApps.length} microsserviço(s) exibido(s)`;
+    summary.textContent = i18nT("appstudio.summary", "{{filtered}} de {{total}} microsserviço(s) exibido(s)", {
+      filtered: filtered.length,
+      total: state.appStudioApps.length
+    });
   }
 
   const grid = $("appstudio-grid");
@@ -4685,72 +4891,72 @@ function renderAppStudioGrid() {
 
   if (filtered.length === 0) {
     grid.innerHTML = `<div class="empty-state">
-      <h3>Nenhum microsserviço encontrado</h3>
-      <p>Você ainda não possui aplicações personalizadas cadastradas ou os filtros atuais não retornaram resultados.</p>
-      <button class="primary-button" data-action="terminal" style="margin-top:14px;">Criar Meu Primeiro App 🚀</button>
+      <h3>${escapeHTML(i18nT("appstudio.empty_t", "Nenhum microsserviço encontrado"))}</h3>
+      <p>${escapeHTML(i18nT("appstudio.empty_d", "Você ainda não possui aplicações personalizadas cadastradas ou os filtros atuais não retornaram resultados."))}</p>
+      <button class="primary-button" data-action="terminal" style="margin-top:14px;">${escapeHTML(i18nT("appstudio.empty_btn", "Criar Meu Primeiro App 🚀"))}</button>
     </div>`;
     return;
   }
 
   grid.innerHTML = filtered.map(app => {
     const isDocker = app.sourceType === "DOCKERHUB";
-    const sourceIcon = isDocker ? "🐳 Docker Hub" : "🐙 Git Repository";
+    const sourceIcon = isDocker ? "🐳 Docker Hub" : `🐙 ${i18nT("appstudio.git_repo", "Repositório Git")}`;
     const sourceClass = isDocker ? "dockerhub" : "git";
 
     let statusLabel = "Online";
     let statusClass = "online";
     if (app.status === "starting") {
-      statusLabel = "Iniciando";
+      statusLabel = i18nT("appstudio.st_starting", "Iniciando");
       statusClass = "starting";
     } else if (app.status === "stopped") {
-      statusLabel = "Parado";
+      statusLabel = i18nT("status.stopped", "Parado");
       statusClass = "stopped";
     } else if (app.status === "degraded") {
-      statusLabel = "Com Atenção";
+      statusLabel = i18nT("status.attention_cap", "Com Atenção");
       statusClass = "degraded";
     }
 
     const primaryUrl = app.primaryUrl || (app.domains && app.domains.length ? `https://${app.domains[0]}` : "");
     const sourceDetail = isDocker
-      ? (app.image || "Imagem customizada")
+      ? (app.image || i18nT("appstudio.custom_image", "Imagem customizada"))
       : `${app.gitRepo || "repo"} (${app.gitBranch || "main"})`;
 
     return `<article class="appstudio-card">
       <div class="appstudio-card-head">
-        <span class="appstudio-source-badge ${sourceClass}">${sourceIcon}</span>
-        <span class="appstudio-status-pill ${statusClass}">${statusLabel}</span>
+        <span class="appstudio-source-badge ${sourceClass}">${escapeHTML(sourceIcon)}</span>
+        <span class="appstudio-status-pill ${statusClass}">${escapeHTML(statusLabel)}</span>
       </div>
       <h3>${escapeHTML(app.name)}</h3>
       
       <div class="appstudio-card-info">
         <div class="appstudio-info-row">
-          <span>Origem:</span>
+          <span>${escapeHTML(i18nT("appstudio.origin_lbl", "Origem:"))}</span>
           <code title="${escapeHTML(sourceDetail)}">${escapeHTML(sourceDetail)}</code>
         </div>
         <div class="appstudio-info-row">
-          <span>Porta Interna:</span>
+          <span>${escapeHTML(i18nT("appstudio.port_lbl", "Porta Interna:"))}</span>
           <strong>${app.internalPort || 80}</strong>
         </div>
         <div class="appstudio-info-row">
-          <span>Réplicas:</span>
+          <span>${escapeHTML(i18nT("appstudio.rep_lbl", "Réplicas:"))}</span>
           <strong>${app.runningTasks}/${app.desiredTasks}</strong>
         </div>
         <div class="appstudio-info-row">
-          <span>Limites:</span>
-          <small>${app.cpuLimit ? app.cpuLimit + " CPU" : "Sem limite"} · ${app.memLimit || "1G"}</small>
+          <span>${escapeHTML(i18nT("appstudio.lim_lbl", "Limites:"))}</span>
+          <small>${app.cpuLimit ? app.cpuLimit + " CPU" : escapeHTML(i18nT("appstudio.no_limit", "Sem limite"))} · ${app.memLimit || "1G"}</small>
         </div>
       </div>
 
       ${primaryUrl ? `
-        <a href="${escapeHTML(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="appstudio-url-link" title="Acessar aplicação">
+        <a href="${escapeHTML(primaryUrl)}" target="_blank" rel="noopener noreferrer" class="appstudio-url-link" title="${escapeHTML(i18nT("appstudio.open_app_t", "Acessar aplicação"))}">
           <span>🌐</span> ${escapeHTML(primaryUrl.replace(/^https?:\/\//, ""))} <b>↗</b>
         </a>
-      ` : `<span class="muted" style="font-size:12px;">Sem URL pública associada</span>`}
+      ` : `<span class="muted" style="font-size:12px;">${escapeHTML(i18nT("appstudio.no_url", "Sem URL pública associada"))}</span>`}
 
       <div class="appstudio-card-actions">
         <button class="ghost-button" type="button" onclick="viewAppStudioLogs('${escapeHTML(app.name)}')">📄 Logs</button>
-        <button class="ghost-button" type="button" onclick="restartAppStudioApp('${escapeHTML(app.name)}')">↻ Reiniciar</button>
-        ${primaryUrl ? `<a href="${escapeHTML(primaryUrl)}" target="_blank" rel="noopener" class="light-button" style="text-align:center; padding: 7px 12px; font-size:12px;">Abrir ↗</a>` : ""}
+        <button class="ghost-button" type="button" onclick="restartAppStudioApp('${escapeHTML(app.name)}')">↻ ${escapeHTML(i18nT("appstudio.restart", "Reiniciar"))}</button>
+        ${primaryUrl ? `<a href="${escapeHTML(primaryUrl)}" target="_blank" rel="noopener" class="light-button" style="text-align:center; padding: 7px 12px; font-size:12px;">${escapeHTML(i18nT("common.open", "Abrir"))} ↗</a>` : ""}
       </div>
     </article>`;
   }).join("");

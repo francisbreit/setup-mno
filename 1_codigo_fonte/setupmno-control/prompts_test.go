@@ -224,3 +224,70 @@ func TestPromptDigestDoesNotDependOnQuestionOrRuntime(t *testing.T) {
 		t.Fatal("texto não confiável vazou no hash")
 	}
 }
+
+func TestBuildAssistantInstructionsForLanguageIncludesDirectives(t *testing.T) {
+	route := routeAssistant("Analise a saúde do servidor", retrievalQueryResolution{}, "amd64")
+	ctx := assistantContext{OperationalContextAvailable: true, MemoryPercent: 40, DiskPercent: 25, Services: 5}
+	ptPrompt, err := buildAssistantInstructionsForLanguage(ctx, route, "pt-BR")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(ptPrompt, "LANGUAGE_DIRECTIVE") || strings.Contains(ptPrompt, "DIRECTIVA_DE_IDIOMA") {
+		t.Fatalf("pt-BR não deveria receber diretiva de tradução: %s", ptPrompt)
+	}
+	enPrompt, err := buildAssistantInstructionsForLanguage(ctx, route, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(enPrompt, "LANGUAGE_DIRECTIVE:") {
+		t.Fatalf("diretiva EN ausente: %s", enPrompt)
+	}
+	esPrompt, err := buildAssistantInstructionsForLanguage(ctx, route, "es")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(esPrompt, "DIRECTIVA_DE_IDIOMA:") {
+		t.Fatalf("diretiva ES ausente: %s", esPrompt)
+	}
+}
+
+func TestValidateGroundingCitationsAcceptsMultilingualMarkers(t *testing.T) {
+	for _, valid := range []string{
+		"Use [Fonte 1] para validar.",
+		"Use [Source 1] to validate.",
+		"Usa [Fuente 1] para validar.",
+	} {
+		audit := validateGroundingCitations(valid, 1)
+		if !audit.Grounded || audit.Status != "citation-validated" {
+			t.Fatalf("citação válida rejeitada para %q: %#v", valid, audit)
+		}
+	}
+	invalid := validateGroundingCitations("According to [Source 3], this fails.", 1)
+	if invalid.Grounded || invalid.Status != "citation-invalid" {
+		t.Fatalf("citação fora do intervalo deveria falhar: %#v", invalid)
+	}
+}
+
+func TestConsultativePlanAndRunbookLocalization(t *testing.T) {
+	route := routeAssistant("Check container health", retrievalQueryResolution{}, "amd64")
+	evidence := consultativePlanEvidence{
+		OperationalContextAvailable: true,
+		CanonicalSourceCount:        1,
+	}
+	enPlan := buildConsultativePlanForLanguage(route, evidence, "en")
+	if enPlan.Executed || enPlan.Executable || enPlan.Diagnosis == "" || enPlan.Rollback == "" {
+		t.Fatalf("plano EN inválido: %#v", enPlan)
+	}
+	esPlan := buildConsultativePlanForLanguage(route, evidence, "es")
+	if esPlan.Executed || esPlan.Executable || esPlan.Diagnosis == "" || esPlan.Diagnosis == enPlan.Diagnosis {
+		t.Fatalf("plano ES inválido: %#v", esPlan)
+	}
+	enRb := buildRunbookRecommendationForLanguage(route, enPlan, "en")
+	if enRb.AutomaticExecution || enRb.FreeCommandAllowed {
+		t.Fatalf("runbook EN violou limites de segurança: %#v", enRb)
+	}
+	esRb := buildRunbookRecommendationForLanguage(route, esPlan, "es")
+	if esRb.AutomaticExecution || esRb.FreeCommandAllowed {
+		t.Fatalf("runbook ES violou limites de segurança: %#v", esRb)
+	}
+}

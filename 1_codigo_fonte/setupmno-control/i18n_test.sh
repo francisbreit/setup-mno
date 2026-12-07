@@ -36,11 +36,23 @@ trap 'rm -rf "$test_dir"' EXIT
 
 export SETUPMNO_LANG_FILE="$test_dir/cfg/language"
 export SETUPMNO_ENV_FILE="$test_dir/control/environment.json"
+export SETUPMNO_CONTROL_LANG_FILE="$test_dir/ssh/setupmno_language.json"
 export SETUPMNO_I18N_DIR="$x86_dir/i18n"
 unset SETUPMNO_LANG || true
 
-mkdir -p "$test_dir/control"
+mkdir -p "$test_dir/control" "$test_dir/ssh"
 printf '{"schemaVersion":1,"plan":"pro","installationType":"CLOUDFLARE_TUNNEL","fleetMode":"disabled"}\n' >"$SETUPMNO_ENV_FILE"
+
+bash -n "$project_dir/terminal-menu.sh"
+
+python3 -B - "$project_dir/web/i18n" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+assert (root.parent / "i18n.js").is_file(), "missing web/i18n.js"
+cats = {lang: json.loads((root / f"{lang}.json").read_text(encoding="utf-8")) for lang in ("pt-BR", "en", "es")}
+assert set(cats["pt-BR"]) == set(cats["en"]) == set(cats["es"]), "web i18n JSON key parity mismatch"
+print(f"WEB_I18N_PARITY_OK keys={len(cats['pt-BR'])}")
+PY
 
 # shellcheck disable=SC1091
 source "$x86_dir/i18n.sh"
@@ -56,12 +68,20 @@ fi
 setupmno_lang_set en
 [ "$(cat "$SETUPMNO_LANG_FILE")" = "en" ]
 [ "$(jq -r '.language' "$SETUPMNO_ENV_FILE")" = "en" ]
+[ "$(jq -r '.language' "$SETUPMNO_CONTROL_LANG_FILE")" = "en" ]
 [ "$(setupmno_t common.back)" = "Back to Main Menu" ]
 
 setupmno_lang_set es
 [ "$(cat "$SETUPMNO_LANG_FILE")" = "es" ]
 [ "$(jq -r '.language' "$SETUPMNO_ENV_FILE")" = "es" ]
+[ "$(jq -r '.language' "$SETUPMNO_CONTROL_LANG_FILE")" = "es" ]
 [ "$(setupmno_t common.back)" = "Volver al Menú Principal" ]
+
+# Simular troca mais recente feita no Control Center (mtime maior em setupmno_language.json)
+sleep 1
+printf '{"language":"en","updatedAt":"2026-12-07T12:00:00Z"}\n' >"$SETUPMNO_CONTROL_LANG_FILE"
+unset SETUPMNO_LANG || true
+[ "$(setupmno_lang_detect)" = "en" ]
 
 ln -s "$test_dir/outside" "$test_dir/cfg/bad-link"
 SETUPMNO_LANG_FILE="$test_dir/cfg/bad-link"
@@ -70,4 +90,4 @@ if setupmno_lang_set pt-BR 2>/dev/null; then
     exit 1
 fi
 
-printf 'I18N_TESTS_OK langs=3 parity=1 atomic_sync=1\n'
+printf 'I18N_TESTS_OK langs=3 parity=1 atomic_sync=1 bidirectional_mtime=1\n'

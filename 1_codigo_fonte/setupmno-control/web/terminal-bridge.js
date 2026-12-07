@@ -145,7 +145,12 @@
     const sequence = allowedSequences[key];
     if (!sequence || !activeTerminal) return false;
     if (key === "Enter" && reconnectOverlayVisible()) {
-      updateStatus(false, "Reconectando…");
+      let msg = "Reconectando…";
+      try {
+        const lang = window.localStorage?.getItem("setupmno_language") || "";
+        if (lang === "en") msg = "Reconnecting…";
+      } catch {}
+      updateStatus(false, msg);
       return reconnectTerminal();
     }
     activeTerminal.focus();

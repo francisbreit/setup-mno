@@ -146,3 +146,34 @@ func TestAssistantOutputGateAuditReasonIsAllowlisted(t *testing.T) {
 		t.Fatal("motivo arbitrário não pode entrar na auditoria")
 	}
 }
+
+func TestAssistantOutputGateLanguageValidationAndFallback(t *testing.T) {
+	ctx := healthyOutputGateContext()
+	route := routeAssistant("Analyze server health", retrievalQueryResolution{}, "amd64")
+
+	enAnswer := "### Conclusion\nThe server environment shows healthy service counts and normal memory usage according to the available evidence [Source 1]."
+	if dec := validateAssistantProviderOutputForLanguage(enAnswer, "Analyze server health", "openrouter", ctx, "en"); dec.Status != "accepted" {
+		t.Fatalf("resposta EN válida deveria ser aceita: %#v", dec)
+	}
+	esAnswer := "### Conclusión\nEl entorno del servidor muestra servicios saludables y uso normal de memoria según la evidencia disponible [Fuente 1]."
+	if dec := validateAssistantProviderOutputForLanguage(esAnswer, "Analiza el servidor", "openrouter", ctx, "es"); dec.Status != "accepted" {
+		t.Fatalf("resposta ES válida deveria ser aceita: %#v", dec)
+	}
+	ptAnswer := "### Conclusão\nO diagnóstico do ambiente não encontrou falhas críticas nos serviços do Docker Swarm, e as métricas de memória e disco da aplicação estão dentro dos limites esperados com baixo risco operacional conforme a evidência observada."
+	if dec := validateAssistantProviderOutputForLanguage(ptAnswer, "Analyze server health", "openrouter", ctx, "en"); dec.Reason != "unexpected-language" {
+		t.Fatalf("resposta PT em modo EN deveria acionar gate de idioma: %#v", dec)
+	}
+	enMismatch := "The server infrastructure is running normally and the memory metrics indicate that all Docker Swarm services and applications remain healthy with zero failures reported from the current monitoring snapshot in this environment."
+	if dec := validateAssistantProviderOutputForLanguage(enMismatch, "Analise o servidor", "openrouter", ctx, "pt-BR"); dec.Reason != "unexpected-language" {
+		t.Fatalf("resposta EN em modo PT deveria acionar gate de idioma: %#v", dec)
+	}
+
+	enFallback := buildAssistantOutputFallbackForLanguage("Analyze server health", ctx, route, "en")
+	if !strings.Contains(enFallback, "External response blocked") {
+		t.Fatalf("fallback EN esperado: %s", enFallback)
+	}
+	esFallback := buildAssistantOutputFallbackForLanguage("Analiza el servidor", ctx, route, "es")
+	if !strings.Contains(esFallback, "Respuesta externa bloqueada") {
+		t.Fatalf("fallback ES esperado: %s", esFallback)
+	}
+}

@@ -1618,3 +1618,124 @@ func TestSetupStateExposesEssentialAutomaticRunner(t *testing.T) {
 		t.Fatalf("estado do runner incorreto: %#v", state)
 	}
 }
+
+func TestEmbeddedWebI18nCatalogsHaveFullParity(t *testing.T) {
+	if _, err := embeddedFiles.ReadFile("web/i18n.js"); err != nil {
+		t.Fatalf("web/i18n.js não embutido no binário: %v", err)
+	}
+	catalogs := make(map[string]map[string]string, 3)
+	for _, lang := range []string{"pt-BR", "en", "es"} {
+		data, err := embeddedFiles.ReadFile("web/i18n/" + lang + ".json")
+		if err != nil {
+			t.Fatalf("catálogo embutido ausente (%s): %v", lang, err)
+		}
+		var parsed map[string]string
+		if err := json.Unmarshal(data, &parsed); err != nil {
+			t.Fatalf("JSON inválido em %s: %v", lang, err)
+		}
+		if len(parsed) < 1000 {
+			t.Fatalf("catálogo %s parece incompleto (%d chaves)", lang, len(parsed))
+		}
+		catalogs[lang] = parsed
+	}
+	for _, lang := range []string{"en", "es"} {
+		for k := range catalogs["pt-BR"] {
+			val, ok := catalogs[lang][k]
+			if !ok || strings.TrimSpace(val) == "" {
+				t.Fatalf("chave %q ausente ou vazia em %s.json", k, lang)
+			}
+		}
+		for k := range catalogs[lang] {
+			if _, ok := catalogs["pt-BR"][k]; !ok {
+				t.Fatalf("chave extra %q em %s.json que não existe em pt-BR.json", k, lang)
+			}
+		}
+	}
+}
+
+func TestLanguageEndpointsAndPersistence(t *testing.T) {
+	dir := t.TempDir()
+	envPath := filepath.Join(dir, "environment.json")
+	if err := os.WriteFile(envPath, []byte(`{"schemaVersion":1,"plan":"pro","installationType":"CLOUDFLARE_TUNNEL","language":"pt-BR"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := persistLanguagePreference(dir, "fr"); err == nil {
+		t.Fatal("idioma não suportado foi aceito")
+	}
+	synced, err := persistLanguagePreference(dir, "es")
+	if err != nil || !synced {
+		t.Fatalf("falha ao persistir idioma em environment.json: synced=%v err=%v", synced, err)
+	}
+	envAfter, err := readRuntimeEnvironment(dir)
+	if err != nil || envAfter.Language != "es" {
+		t.Fatalf("environment.json não gravou idioma esperado: %#v err=%v", envAfter, err)
+	}
+
+	now := time.Now()
+	token := strings.Repeat("c", 32)
+	app := &webApp{
+		version:        "4.44.5",
+		serverLanguage: "pt-BR",
+		sessions: map[string]*session{
+			token: {
+				User:      "admin",
+				CSRF:      "csrf-lang",
+				Expires:   now.Add(time.Hour),
+				IdleUntil: now.Add(panelIdleTimeout),
+				LastSeen:  now,
+			},
+		},
+	}
+
+	// Public GET /api/language and GET /health
+	recGet := httptest.NewRecorder()
+	app.handleGetLanguage(recGet, httptest.NewRequest(http.MethodGet, "/api/language", nil))
+	if recGet.Code != http.StatusOK || !strings.Contains(recGet.Body.String(), `"language":"pt-BR"`) {
+		t.Fatalf("GET /api/language inesperado: %d %s", recGet.Code, recGet.Body.String())
+	}
+	recHealth := httptest.NewRecorder()
+	app.handleHealth(recHealth, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if recHealth.Code != http.StatusOK || !strings.Contains(recHealth.Body.String(), `"language":"pt-BR"`) {
+		t.Fatalf("GET /health inesperado: %d %s", recHealth.Code, recHealth.Body.String())
+	}
+
+	// Protected POST /api/settings/language via requireAuth + requireCSRF
+	protected := app.requireAuth(app.requireCSRF(http.HandlerFunc(app.handleSetLanguage)))
+	unauthReq := httptest.NewRequest(http.MethodPost, "/api/settings/language", strings.NewReader(`{"language":"en"}`))
+	unauthRec := httptest.NewRecorder()
+	protected.ServeHTTP(unauthRec, unauthReq)
+	if unauthRec.Code != http.StatusUnauthorized {
+		t.Fatalf("POST sem sessão deveria falhar com 401: %d", unauthRec.Code)
+	}
+
+	badCSRFReq := httptest.NewRequest(http.MethodPost, "/api/settings/language", strings.NewReader(`{"language":"en"}`))
+	badCSRFReq.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
+	badCSRFRec := httptest.NewRecorder()
+	protected.ServeHTTP(badCSRFRec, badCSRFReq)
+	if badCSRFRec.Code != http.StatusForbidden {
+		t.Fatalf("POST sem CSRF deveria falhar com 403: %d", badCSRFRec.Code)
+	}
+
+	invalidLangReq := httptest.NewRequest(http.MethodPost, "/api/settings/language", strings.NewReader(`{"language":"de"}`))
+	invalidLangReq.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
+	invalidLangReq.Header.Set("X-CSRF-Token", "csrf-lang")
+	invalidLangReq.Header.Set("Content-Type", "application/json")
+	invalidLangRec := httptest.NewRecorder()
+	protected.ServeHTTP(invalidLangRec, invalidLangReq)
+	if invalidLangRec.Code != http.StatusBadRequest {
+		t.Fatalf("POST com idioma inválido deveria retornar 400: %d", invalidLangRec.Code)
+	}
+
+	validReq := httptest.NewRequest(http.MethodPost, "/api/settings/language", strings.NewReader(`{"language":"en"}`))
+	validReq.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
+	validReq.Header.Set("X-CSRF-Token", "csrf-lang")
+	validReq.Header.Set("Content-Type", "application/json")
+	validRec := httptest.NewRecorder()
+	protected.ServeHTTP(validRec, validReq)
+	if validRec.Code != http.StatusOK || !strings.Contains(validRec.Body.String(), `"language":"en"`) {
+		t.Fatalf("POST /api/settings/language falhou: %d %s", validRec.Code, validRec.Body.String())
+	}
+	if app.currentLanguage(context.Background()) != "en" {
+		t.Fatalf("idioma do webApp não foi atualizado em memória: %q", app.currentLanguage(context.Background()))
+	}
+}

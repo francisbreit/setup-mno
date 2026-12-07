@@ -33,7 +33,7 @@ var retrievalFieldWeights = map[string]float64{
 	"content": 1,
 }
 
-var groundingCitationPattern = regexp.MustCompile(`\[Fonte ([1-9][0-9]*)\]`)
+var groundingCitationPattern = regexp.MustCompile(`\[(?:Fonte|Source|Fuente) ([1-9][0-9]*)\]`)
 
 var retrievalStopWords = map[string]struct{}{
 	"a": {}, "ao": {}, "aos": {}, "as": {}, "com": {}, "como": {},

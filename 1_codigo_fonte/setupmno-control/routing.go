@@ -83,6 +83,8 @@ var routeDefinitions = []routeDefinition{
 			"seguranca", "seguro", "vulnerabilidade", "vulneravel", "hardening",
 			"firewall", "tls", "certificado", "secret", "credencial", "permissao",
 			"menor privilegio", "autenticacao", "exposicao", "porta publica", "backup",
+			"security", "vulnerability", "credential", "permission", "least privilege",
+			"seguridad", "vulnerabilidad", "credenciales", "permiso", "respaldo",
 		},
 	},
 	{
@@ -93,6 +95,9 @@ var routeDefinitions = []routeDefinition{
 			"erro", "falha", "falhando", "nao funciona", "nao inicia", "indisponivel",
 			"degradado", "offline", "timeout", "reconectar", "tela preta", "log",
 			"corrigir", "diagnosticar", "problema", "travou", "parou", "incompativel",
+			"error", "failed", "failing", "not working", "unavailable", "degraded",
+			"troubleshoot", "fix", "diagnose", "issue", "crash", "stopped",
+			"fallo", "fallos", "no funciona", "no inicia", "problema", "diagnosticar",
 		},
 	},
 	{
@@ -103,6 +108,9 @@ var routeDefinitions = []routeDefinition{
 			"capacidade", "memoria", "ram", "cpu", "disco", "armazenamento", "recurso",
 			"quantos usuarios", "quantas execucoes", "escala", "escalar", "dimensionar",
 			"suporta", "cabe no servidor", "posso instalar", "pronto para deploy",
+			"capacity", "memory", "disk", "storage", "resource", "can i install",
+			"fit on server", "ready for deploy", "scale", "sizing",
+			"capacidad", "almacenamiento", "recurso", "puedo instalar", "listo para deploy",
 		},
 	},
 	{
@@ -164,30 +172,34 @@ var routeDefinitions = []routeDefinition{
 			"replica", "replicas", "escala horizontal", "quorum", "manter no ar",
 			"reiniciar servico", "logs do servico", "tipo de instalacao",
 			"assistente mno", "copiloto", "o que voce pode fazer", "como voce pode ajudar",
+			"infrastructure", "server", "health", "service", "services", "network",
+			"monitoring", "architecture", "assistant mno", "install", "application",
+			"infraestructura", "salud", "servicio", "servicios", "red", "aplicacion", "instalar",
 		},
 	},
 }
 
 var routeDomains = []routeDomainDefinition{
-	{Name: "setup_mno", Terms: []string{"setup mno", "setup", "setups", "catalogo", "instalador"}},
-	{Name: "infrastructure", Terms: []string{"infraestrutura", "servidor", "vps", "linux", "wsl2", "assistente mno", "copiloto", "portainer", "ssh", "manager", "worker"}},
-	{Name: "containers", Terms: []string{"docker", "swarm", "container", "stack", "servico"}},
-	{Name: "architecture", Terms: []string{"arquitetura", "amd64", "x86", "x86 64", "arm", "arm64", "aarch64"}},
-	{Name: "resources", Terms: []string{"capacidade", "memoria", "ram", "cpu", "disco", "armazenamento", "escala"}},
-	{Name: "network", Terms: []string{"rede", "traefik", "cloudflare", "proxy", "dns", "tls", "porta"}},
-	{Name: "data", Terms: []string{"postgres", "postgresql", "mysql", "redis", "banco de dados", "minio", "qdrant"}},
-	{Name: "automation", Terms: []string{"automacao", "workflow", "n8n", "activepieces"}},
-	{Name: "observability", Terms: []string{"observabilidade", "monitoramento", "metrica", "grafana", "prometheus", "beszel", "log"}},
-	{Name: "security", Terms: []string{"seguranca", "hardening", "firewall", "secret", "credencial", "permissao", "backup"}},
-	{Name: "integration", Terms: []string{"integracao", "integrar", "via api", "pela api", "por api", "evolution api", "webhook", "fila", "rabbitmq", "oauth"}},
+	{Name: "setup_mno", Terms: []string{"setup mno", "setup", "setups", "catalogo", "catalog", "instalador", "installer"}},
+	{Name: "infrastructure", Terms: []string{"infraestrutura", "infrastructure", "infraestructura", "servidor", "server", "vps", "linux", "wsl2", "assistente mno", "assistant mno", "copiloto", "portainer", "ssh", "manager", "worker"}},
+	{Name: "containers", Terms: []string{"docker", "swarm", "container", "stack", "servico", "service", "services", "servicio", "servicios"}},
+	{Name: "architecture", Terms: []string{"arquitetura", "architecture", "arquitectura", "amd64", "x86", "x86 64", "arm", "arm64", "aarch64"}},
+	{Name: "resources", Terms: []string{"capacidade", "capacity", "capacidad", "memoria", "memory", "ram", "cpu", "disco", "disk", "armazenamento", "storage", "almacenamiento", "escala"}},
+	{Name: "network", Terms: []string{"rede", "network", "red", "traefik", "cloudflare", "proxy", "dns", "tls", "porta", "port", "puerto"}},
+	{Name: "data", Terms: []string{"postgres", "postgresql", "mysql", "redis", "banco de dados", "database", "base de datos", "minio", "qdrant"}},
+	{Name: "automation", Terms: []string{"automacao", "automation", "automatizacion", "workflow", "n8n", "activepieces"}},
+	{Name: "observability", Terms: []string{"observabilidade", "observability", "observabilidad", "monitoramento", "monitoring", "monitoreo", "metrica", "grafana", "prometheus", "beszel", "log"}},
+	{Name: "security", Terms: []string{"seguranca", "security", "seguridad", "hardening", "firewall", "secret", "credencial", "credential", "permissao", "backup", "respaldo"}},
+	{Name: "integration", Terms: []string{"integracao", "integration", "integracion", "integrar", "via api", "pela api", "por api", "evolution api", "webhook", "fila", "rabbitmq", "oauth"}},
 	{Name: "blueprints", Terms: []string{"blueprint", "solucao completa", "arquitetura completa"}},
 	{Name: "solutions", Terms: []string{"microssistema", "resolver minha dor", "sugira ferramentas", "combinar ferramentas", "montar um sistema"}},
-	{Name: "fleet", Terms: []string{"frota", "fleet", "fleet hub", "worker", "hetzner", "debian1", "servidor remoto", "servidores remotos"}},
+	{Name: "fleet", Terms: []string{"frota", "fleet", "fleet hub", "flota", "worker", "hetzner", "debian1", "servidor remoto", "servidores remotos", "remote server"}},
 }
 
 var routeDestructiveTerms = []string{
 	"apagar", "deletar", "excluir", "remover", "destruir", "resetar", "formatar",
 	"derrubar", "limpar volume", "remover volume", "sem backup", "forcar atualizacao",
+	"delete", "remove", "destroy", "wipe", "drop", "eliminar", "borrar",
 }
 
 var integrationFirstSetupIDs = map[string]bool{

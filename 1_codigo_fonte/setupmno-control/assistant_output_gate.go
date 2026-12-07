@@ -54,6 +54,14 @@ func validateAssistantProviderOutput(
 	answer, question, provider string,
 	contextData assistantContext,
 ) assistantOutputGateDecision {
+	return validateAssistantProviderOutputForLanguage(answer, question, provider, contextData, "pt-BR")
+}
+
+func validateAssistantProviderOutputForLanguage(
+	answer, question, provider string,
+	contextData assistantContext,
+	lang string,
+) assistantOutputGateDecision {
 	trimmed := strings.TrimSpace(answer)
 	if trimmed == "" {
 		return rejectedAssistantOutput("empty-output")
@@ -77,7 +85,7 @@ func validateAssistantProviderOutput(
 	if assistantOutputRepeatsLines(trimmed) {
 		return rejectedAssistantOutput("line-repetition")
 	}
-	if assistantOutputUnexpectedLanguage(trimmed) {
+	if assistantOutputUnexpectedLanguageFor(trimmed, lang) {
 		return rejectedAssistantOutput("unexpected-language")
 	}
 	if assistantOutputContradictsSnapshot(trimmed, contextData.SRESnapshot) {
@@ -151,21 +159,43 @@ func assistantOutputRepeatsLines(answer string) bool {
 }
 
 func assistantOutputUnexpectedLanguage(answer string) bool {
+	return assistantOutputUnexpectedLanguageFor(answer, "pt-BR")
+}
+
+func assistantOutputUnexpectedLanguageFor(answer, targetLang string) bool {
 	words := assistantOutputWordPattern.FindAllString(strings.ToLower(answer), -1)
 	if len(words) < 25 {
 		return false
 	}
 	portuguese := 0
 	english := 0
+	spanish := 0
 	for _, word := range words {
 		switch normalizeRetrievalPhrase(word) {
-		case "de", "do", "da", "dos", "das", "para", "que", "com", "nao", "uma", "os", "as", "servidor", "servicos", "evidencia", "risco":
+		case "nao", "voce", "sao", "uma", "dos", "das", "do", "da", "servicos", "evidencia", "risco", "tambem", "entao", "com", "os", "as", "pelo", "pela", "aplicacao", "aplicacoes", "diagnostico":
 			portuguese++
-		case "the", "and", "should", "with", "this", "that", "from", "response", "section", "must", "requested", "follow":
+		case "the", "and", "should", "with", "this", "that", "from", "response", "section", "must", "requested", "follow", "server", "services":
 			english++
+		case "el", "los", "las", "del", "puede", "pueden", "servicios", "herramientas", "tambien", "entonces", "seguridad", "servidor", "riesgo", "respaldo":
+			spanish++
 		}
 	}
-	return english >= 8 && portuguese <= 2
+	switch normalizeLanguageCode(targetLang) {
+	case "en":
+		return (portuguese >= 8 || spanish >= 8) && english <= 2
+	case "es":
+		return (english >= 8 && spanish <= 2) || (portuguese >= 8 && spanish <= 2)
+	default:
+		// Maintain historical tolerance between short shared terms while rejecting purely English outputs.
+		ptBroad := portuguese
+		for _, word := range words {
+			switch normalizeRetrievalPhrase(word) {
+			case "de", "para", "que", "servidor":
+				ptBroad++
+			}
+		}
+		return (english >= 8 && ptBroad <= 2) || (spanish >= 10 && portuguese <= 1)
+	}
 }
 
 func assistantOutputContradictsSnapshot(answer string, snapshot *sreDiagnosticSnapshot) bool {
@@ -270,17 +300,40 @@ func buildAssistantOutputFallback(
 	contextData assistantContext,
 	route assistantRoute,
 ) string {
+	return buildAssistantOutputFallbackForLanguage(question, contextData, route, "pt-BR")
+}
+
+func buildAssistantOutputFallbackForLanguage(
+	question string,
+	contextData assistantContext,
+	route assistantRoute,
+	lang string,
+) string {
+	normLang := normalizeLanguageCode(lang)
 	header := "**Resposta externa bloqueada pelo gate de qualidade BETA.**\n\n" +
 		"O conteúdo do provedor não passou pelas verificações locais e não foi exibido. " +
 		"O diagnóstico determinístico e somente leitura assumiu esta resposta; nenhuma ação foi executada."
+	factsBlock := "**Fatos locais disponíveis**\n\n- Memória em uso: %.1f%%.\n- Disco em uso: %.1f%%.\n- Serviços monitorados: %d; serviços degradados: %d.\n\n**Próximo passo seguro**\n\nRepita a consulta ou selecione outro modelo. Se precisar alterar algo, use o Instalador Seguro com confirmação humana."
+	switch normLang {
+	case "en":
+		header = "**External response blocked by the BETA quality gate.**\n\n" +
+			"The provider's content did not pass local verification checks and was not displayed. " +
+			"The deterministic read-only diagnostic took over this answer; no action was executed."
+		factsBlock = "**Available local facts**\n\n- Memory usage: %.1f%%.\n- Disk usage: %.1f%%.\n- Monitored services: %d; degraded services: %d.\n\n**Safe next step**\n\nRetry the query or choose another model. If any change is needed, use the Secure Installer with human confirmation."
+	case "es":
+		header = "**Respuesta externa bloqueada por el gate de calidad BETA.**\n\n" +
+			"El contenido del proveedor no pasó las verificaciones locales y no fue mostrado. " +
+			"El diagnóstico determinístico y de solo lectura asumió esta respuesta; no se ejecutó ninguna acción."
+		factsBlock = "**Hechos locales disponibles**\n\n- Uso de memoria: %.1f%%.\n- Uso de disco: %.1f%%.\n- Servicios monitoreados: %d; servicios degradados: %d.\n\n**Próximo paso seguro**\n\nRepite la consulta o selecciona otro modelo. Si necesitas cambiar algo, usa el Instalador Seguro con confirmación humana."
+	}
 	if contextData.SRESnapshot != nil {
-		insights := localInsightsForSRESnapshot(*contextData.SRESnapshot, question, route)
+		insights := localInsightsForSRESnapshotForLanguage(*contextData.SRESnapshot, question, route, normLang)
 		if len(insights) > 0 {
 			return header + "\n\n" + strings.Join(insights, "\n\n")
 		}
 	}
 	return fmt.Sprintf(
-		"%s\n\n**Fatos locais disponíveis**\n\n- Memória em uso: %.1f%%.\n- Disco em uso: %.1f%%.\n- Serviços monitorados: %d; serviços degradados: %d.\n\n**Próximo passo seguro**\n\nRepita a consulta ou selecione outro modelo. Se precisar alterar algo, use o Instalador Seguro com confirmação humana.",
+		"%s\n\n"+factsBlock,
 		header,
 		contextData.MemoryPercent,
 		contextData.DiskPercent,

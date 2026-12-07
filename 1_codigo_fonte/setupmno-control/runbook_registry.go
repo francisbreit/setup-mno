@@ -121,14 +121,88 @@ func findHomologatedRunbook(id string) *homologatedRunbook {
 }
 
 func buildRunbookRecommendation(route assistantRoute, plan consultativePlan) runbookRecommendation {
+	return buildRunbookRecommendationForLanguage(route, plan, "pt-BR")
+}
+
+func localizeHomologatedRunbook(item homologatedRunbook, lang string) homologatedRunbook {
+	switch normalizeLanguageCode(lang) {
+	case "en":
+		item.DryRun = "Read-only runbook; no correction or state mutation is executed."
+		item.HumanConfirmation = "Mandatory before opening the Secure Terminal."
+		item.Rollback = "Not applicable: read-only verification."
+		switch item.ID {
+		case "sre-evidence-collection":
+			item.Title = "Deterministic evidence collection"
+			item.Scope = "Collect sanitized evidence when the advisory plan lacks sufficient coverage."
+			item.PreChecks = []string{"Confirm authenticated admin session.", "Confirm Docker responds in read-only mode."}
+			item.PostChecks = []string{"Validate the sanitized summary.", "Keep failures and partial coverage visible."}
+		case "swarm-health-triage":
+			item.Title = "Docker Swarm health triage"
+			item.Scope = "Gather aggregated service, resource, and SRE signals without restarting or updating containers."
+			item.PreChecks = []string{"Confirm authenticated admin session.", "Confirm Swarm is reachable."}
+			item.PostChecks = []string{"Verify all three engines.", "Review limitations before concluding root cause."}
+		case "security-baseline-review":
+			item.Title = "Security baseline review"
+			item.Scope = "Run Trivy, Lynis, and Docker Bench to produce sanitized counts valid for 24 hours."
+			item.PreChecks = []string{"Confirm authenticated admin session.", "Accept environment coverage limits."}
+			item.PostChecks = []string{"Check engines without failures.", "Distinguish warnings from confirmed vulnerabilities."}
+		case "resilience-backup-audit":
+			item.Title = "Resilience and backup audit"
+			item.Scope = "Check PostgreSQL dump and Docker volume metadata without exposing credentials."
+			item.PreChecks = []string{"Confirm authenticated admin session.", "Confirm read-only access to backup metadata."}
+			item.PostChecks = []string{"Validate discovered backups.", "Record volume age and status."}
+		case "resilience-recovery-checklist":
+			item.Title = "Data recovery and rollback guide"
+			item.Scope = "Ordered advisory checklist for state recovery and safe per-app rollback."
+			item.PreChecks = []string{"Confirm authenticated admin session.", "Identify application persistence type."}
+			item.PostChecks = []string{"Verify restored database integrity.", "Validate dependent service connectivity."}
+		}
+	case "es":
+		item.DryRun = "Runbook de solo lectura; no ejecuta correcciones ni modifica el estado."
+		item.HumanConfirmation = "Obligatoria antes de abrir el Terminal Seguro."
+		item.Rollback = "No aplica: verificación de solo lectura."
+		switch item.ID {
+		case "sre-evidence-collection":
+			item.Title = "Recopilación determinística de evidencias"
+			item.Scope = "Recopilar evidencias sanitizadas cuando el plan consultivo no tiene cobertura suficiente."
+			item.PreChecks = []string{"Confirmar sesión administrativa autenticada.", "Confirmar que Docker responde en modo solo lectura."}
+			item.PostChecks = []string{"Validar el resumen sanitizado.", "Mantener fallos y cobertura parcial visibles."}
+		case "swarm-health-triage":
+			item.Title = "Triaje de salud de Docker Swarm"
+			item.Scope = "Reunir señales agregadas de servicios, recursos y motores SRE sin reiniciar ni actualizar contenedores."
+			item.PreChecks = []string{"Confirmar sesión administrativa autenticada.", "Confirmar que Swarm está accesible."}
+			item.PostChecks = []string{"Verificar cobertura de los tres motores.", "Revisar limitaciones antes de concluir la causa."}
+		case "security-baseline-review":
+			item.Title = "Revisión de línea base de seguridad"
+			item.Scope = "Ejecutar Trivy, Lynis y Docker Bench y producir solo conteos sanitizados válidos por 24 horas."
+			item.PreChecks = []string{"Confirmar sesión administrativa autenticada.", "Aceptar los límites de cobertura del entorno."}
+			item.PostChecks = []string{"Verificar motores sin fallos.", "Distinguir advertencia de vulnerabilidad confirmada."}
+		case "resilience-backup-audit":
+			item.Title = "Auditoría de resiliencia y respaldo"
+			item.Scope = "Verificar integridad y antigüedad de dumps de PostgreSQL y volúmenes Docker sin exponer credenciales."
+			item.PreChecks = []string{"Confirmar sesión administrativa autenticada.", "Confirmar acceso solo lectura a metadatos de respaldo."}
+			item.PostChecks = []string{"Validar lista de respaldos encontrados.", "Registrar antigüedad y estado de los volúmenes."}
+		case "resilience-recovery-checklist":
+			item.Title = "Guía de restauración y rollback de datos"
+			item.Scope = "Checklist consultivo ordenado para recuperación de estado y rollback seguro por aplicación."
+			item.PreChecks = []string{"Confirmar sesión administrativa autenticada.", "Identificar el tipo de persistencia de la aplicación."}
+			item.PostChecks = []string{"Verificar integridad de la base restaurada.", "Validar comunicación de servicios dependientes."}
+		}
+	}
+	return item
+}
+
+func buildRunbookRecommendationForLanguage(route assistantRoute, plan consultativePlan, lang string) runbookRecommendation {
+	normLang := normalizeLanguageCode(lang)
 	recommendation := runbookRecommendation{
 		SchemaVersion: 1, RegistryVersion: runbookRegistryVersion, Maturity: runbookRegistryMaturity,
-		Status: "unavailable", Reason: "Nenhum runbook homologado corresponde a esta orientação.",
+		Status: "unavailable",
+		Reason: trLang(normLang, "Nenhum runbook homologado corresponde a esta orientação.", "No homologated runbook matches this guidance.", "Ningún runbook homologado corresponde a esta orientación."),
 		AutomaticExecution: false, FreeCommandAllowed: false,
 	}
 	if route.Intent == "scope_redirect" {
 		recommendation.Status = "not-applicable"
-		recommendation.Reason = "A consulta está fora do escopo operacional; nenhum runbook foi selecionado."
+		recommendation.Reason = trLang(normLang, "A consulta está fora do escopo operacional; nenhum runbook foi selecionado.", "The query is outside operational scope; no runbook was selected.", "La consulta está fuera del alcance operativo; no se seleccionó ningún runbook.")
 		return recommendation
 	}
 
@@ -151,8 +225,15 @@ func buildRunbookRecommendation(route assistantRoute, plan consultativePlan) run
 		return recommendation
 	}
 	recommendation.Status = "recommended"
-	recommendation.Reason = "O roteador local encontrou um runbook fechado e somente leitura compatível com a evidência pendente."
-	recommendation.Runbook = findHomologatedRunbook(selectedID)
+	recommendation.Reason = trLang(normLang,
+		"O roteador local encontrou um runbook fechado e somente leitura compatível com a evidência pendente.",
+		"The local router found a closed, read-only runbook matching the pending evidence.",
+		"El enrutador local encontró un runbook cerrado y de solo lectura compatible con la evidencia pendiente.",
+	)
+	if rb := findHomologatedRunbook(selectedID); rb != nil {
+		localized := localizeHomologatedRunbook(*rb, normLang)
+		recommendation.Runbook = &localized
+	}
 	return recommendation
 }
 
@@ -206,11 +287,16 @@ func validateRunbookRecommendation(value runbookRecommendation) error {
 }
 
 func sendConsultativePlanAndRunbookSSE(w http.ResponseWriter, route assistantRoute, evidence consultativePlanEvidence) bool {
-	plan := buildConsultativePlan(route, evidence)
+	return sendConsultativePlanAndRunbookSSEForLanguage(w, route, evidence, "pt-BR")
+}
+
+func sendConsultativePlanAndRunbookSSEForLanguage(w http.ResponseWriter, route assistantRoute, evidence consultativePlanEvidence, lang string) bool {
+	normLang := normalizeLanguageCode(lang)
+	plan := buildConsultativePlanForLanguage(route, evidence, normLang)
 	if err := validateConsultativePlan(plan); err != nil {
 		return false
 	}
-	recommendation := buildRunbookRecommendation(route, plan)
+	recommendation := buildRunbookRecommendationForLanguage(route, plan, normLang)
 	if err := validateRunbookRecommendation(recommendation); err != nil {
 		return false
 	}

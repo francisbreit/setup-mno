@@ -4,6 +4,7 @@
 # ==============================================================================
 
 SETUPMNO_LANG_FILE="${SETUPMNO_LANG_FILE:-/root/.setupmno_config/language}"
+SETUPMNO_CONTROL_LANG_FILE="${SETUPMNO_CONTROL_LANG_FILE:-/root/.ssh/setupmno_language.json}"
 SETUPMNO_ENV_FILE="${SETUPMNO_ENV_FILE:-/root/SetupLowCodeMno/.control/environment.json}"
 
 declare -gA SETUPMNO_I18N_FALLBACK 2>/dev/null || declare -A SETUPMNO_I18N_FALLBACK
@@ -62,7 +63,7 @@ setupmno_lang_resolve_dir() {
 }
 
 setupmno_lang_detect() {
-    local candidate normalized="" file_val="" env_val=""
+    local normalized="" best_lang="" best_mtime=0 candidate_val="" candidate_mtime=0 fsize=0
     if [ -n "${SETUPMNO_LANG:-}" ]; then
         if normalized=$(setupmno_lang_normalize "$SETUPMNO_LANG"); then
             printf '%s\n' "$normalized"
@@ -70,19 +71,35 @@ setupmno_lang_detect() {
         fi
     fi
     if [ -f "$SETUPMNO_LANG_FILE" ] && [ ! -L "$SETUPMNO_LANG_FILE" ]; then
-        local fsize
         fsize=$(stat -c '%s' "$SETUPMNO_LANG_FILE" 2>/dev/null || printf '999')
         if [ "$fsize" -gt 0 ] && [ "$fsize" -le 64 ]; then
-            file_val=$(head -n 1 "$SETUPMNO_LANG_FILE" 2>/dev/null || true)
-            if normalized=$(setupmno_lang_normalize "$file_val"); then
-                printf '%s\n' "$normalized"
-                return 0
+            candidate_val=$(head -n 1 "$SETUPMNO_LANG_FILE" 2>/dev/null || true)
+            if normalized=$(setupmno_lang_normalize "$candidate_val"); then
+                best_lang="$normalized"
+                best_mtime=$(stat -c '%Y' "$SETUPMNO_LANG_FILE" 2>/dev/null || printf '1')
             fi
         fi
     fi
+    if [ -f "$SETUPMNO_CONTROL_LANG_FILE" ] && [ ! -L "$SETUPMNO_CONTROL_LANG_FILE" ] && command -v jq >/dev/null 2>&1; then
+        fsize=$(stat -c '%s' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || printf '999')
+        if [ "$fsize" -gt 0 ] && [ "$fsize" -le 1024 ]; then
+            candidate_val=$(jq -r '.language // empty' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || true)
+            if [ -n "$candidate_val" ] && normalized=$(setupmno_lang_normalize "$candidate_val"); then
+                candidate_mtime=$(stat -c '%Y' "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || printf '1')
+                if [ -z "$best_lang" ] || [ "$candidate_mtime" -ge "$best_mtime" ]; then
+                    best_lang="$normalized"
+                    best_mtime="$candidate_mtime"
+                fi
+            fi
+        fi
+    fi
+    if [ -n "$best_lang" ]; then
+        printf '%s\n' "$best_lang"
+        return 0
+    fi
     if [ -f "$SETUPMNO_ENV_FILE" ] && [ ! -L "$SETUPMNO_ENV_FILE" ] && command -v jq >/dev/null 2>&1; then
-        env_val=$(jq -r '.language // empty' "$SETUPMNO_ENV_FILE" 2>/dev/null || true)
-        if [ -n "$env_val" ] && normalized=$(setupmno_lang_normalize "$env_val"); then
+        candidate_val=$(jq -r '.language // empty' "$SETUPMNO_ENV_FILE" 2>/dev/null || true)
+        if [ -n "$candidate_val" ] && normalized=$(setupmno_lang_normalize "$candidate_val"); then
             printf '%s\n' "$normalized"
             return 0
         fi
@@ -138,6 +155,17 @@ setupmno_lang_set() {
     chmod 0644 "$tmp_file" || { rm -f "$tmp_file"; return 1; }
     printf '%s\n' "$lang" >"$tmp_file" || { rm -f "$tmp_file"; return 1; }
     mv -f "$tmp_file" "$SETUPMNO_LANG_FILE" || { rm -f "$tmp_file"; return 1; }
+
+    local ssh_dir tmp_ssh
+    ssh_dir=$(dirname "$SETUPMNO_CONTROL_LANG_FILE")
+    if [ -d "$ssh_dir" ] && [ ! -L "$ssh_dir" ] && [ ! -L "$SETUPMNO_CONTROL_LANG_FILE" ] && [ -w "$ssh_dir" ]; then
+        tmp_ssh=$(mktemp "$ssh_dir/setupmno_language.tmp.XXXXXX" 2>/dev/null || true)
+        if [ -n "$tmp_ssh" ]; then
+            chmod 0644 "$tmp_ssh" 2>/dev/null || true
+            printf '{"language":"%s"}\n' "$lang" >"$tmp_ssh" 2>/dev/null &&
+                mv -f "$tmp_ssh" "$SETUPMNO_CONTROL_LANG_FILE" 2>/dev/null || rm -f "$tmp_ssh"
+        fi
+    fi
 
     if [ -f "$SETUPMNO_ENV_FILE" ] && [ ! -L "$SETUPMNO_ENV_FILE" ] && command -v jq >/dev/null 2>&1; then
         env_dir=$(dirname "$SETUPMNO_ENV_FILE")

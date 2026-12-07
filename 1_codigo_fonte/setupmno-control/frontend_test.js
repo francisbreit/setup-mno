@@ -2,6 +2,7 @@
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
+const path = require("node:path");
 const vm = require("node:vm");
 
 require("./web/markdown.js");
@@ -105,7 +106,7 @@ assert.match(html, /confirme disponibilidade e execute o canário/);
 assert.match(html, /id="view-help"/);
 assert.match(html, /Central de Ajuda/);
 assert.match(html, /Seus primeiros 10 minutos/);
-assert.match(html, /BETA · Manual completo em breve[\s\S]*<h3>Blueprints<\/h3>/);
+assert.match(html, /BETA · Manual completo em breve[\s\S]*<h3[^>]*>Blueprints<\/h3>/);
 assert.match(html, /O que significa a etiqueta BETA/);
 assert.match(html, /“Em breve” indica algo que ainda não está disponível/);
 assert.match(html, /id="theme-toggle"[^>]*aria-label="Ativar modo claro"[^>]*aria-pressed="false"/);
@@ -231,7 +232,7 @@ assert.match(html, /assistant-route\.js\?v=/);
 assert.match(app, /attachAssistantMessageRoute/);
 assert.match(app, /message-route-specialist/);
 assert.match(app, /snapshot\.specialistName.*snapshot\.responseProfileName/);
-assert.match(app, /direct_overview: "explicação direta"/);
+assert.match(app, /direct_overview:\s*(?:i18nT\([^,]+,\s*)?"explicação direta"/);
 assert.match(app, /setAssistantMessageRouteUnavailable/);
 assert.doesNotMatch(app, /target\._assistantMessageRoute\s*=\s*route/);
 assert.match(styles, /\.message-route\s*\{[^}]*flex-wrap:\s*wrap/);
@@ -615,8 +616,8 @@ assert.match(html, /id="fleet-clone-dialog"/);
 assert.match(html, /id="fleet-backup-dialog"/);
 assert.match(html, /id="fleet-preflight-card"/);
 assert.match(html, /id="fleet-preflight-badge"/);
-assert.match(html, /Clonar \/ Migrar Aplicação <span class="mode-pill mode-beta">BETA<\/span>/);
-assert.match(html, /Backup Portátil de Aplicação <span class="mode-pill mode-beta">BETA<\/span>/);
+assert.match(html, /(?:<span[^>]*>)?Clonar \/ Migrar Aplicação(?:<\/span>)? <span class="mode-pill mode-beta">BETA<\/span>/);
+assert.match(html, /(?:<span[^>]*>)?Backup Portátil de Aplicação(?:<\/span>)? <span class="mode-pill mode-beta">BETA<\/span>/);
 assert.match(styles, /\.fleet-clone-modal/);
 assert.match(styles, /\.fleet-preflight-card/);
 assert.match(styles, /\.fleet-apps-drawer/);
@@ -636,4 +637,52 @@ vm.runInContext('state.fleetAllowed = true; renderFleet();', terminalContext);
 assert.equal(terminalElement("fleet-clone-btn").disabled, false);
 assert.equal(terminalElement("fleet-clone-btn").classList.contains("btn-pro-locked"), false);
 
-console.log("Markdown, RAG, Blueprints, evals, feedback privado, Fleet Hub, Vibe Ops e Fleet Clone Web conferidos.");
+// Testes da Fase 2 Multilíngue (Control Center Web i18n)
+const i18nJs = fs.readFileSync(path.join(__dirname, "web/i18n.js"), "utf8");
+assert.match(html, /id="login-language-select"/);
+assert.match(html, /id="language-select"/);
+assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.5" defer><\/script>/);
+assert.match(app, /function initializeLanguage/);
+assert.match(app, /function changeLanguage/);
+assert.match(app, /\/api\/settings\/language/);
+assert.match(app, /"X-SetupMNO-Lang"/);
+
+const i18nCatalogs = {};
+for (const lang of ["pt-BR", "en", "es"]) {
+  const raw = fs.readFileSync(path.join(__dirname, `web/i18n/${lang}.json`), "utf8");
+  i18nCatalogs[lang] = JSON.parse(raw);
+}
+const ptKeys = Object.keys(i18nCatalogs["pt-BR"]).sort();
+assert.ok(ptKeys.length >= 1000);
+for (const lang of ["en", "es"]) {
+  assert.deepEqual(Object.keys(i18nCatalogs[lang]).sort(), ptKeys);
+}
+const i18nContext = vm.createContext({
+  localStorage: {
+    _data: new Map(),
+    getItem(k) { return this._data.has(k) ? this._data.get(k) : null; },
+    setItem(k, v) { this._data.set(k, String(v)); }
+  },
+  fetch: async (url) => {
+    const m = String(url).match(/\/i18n\/([^?]+)\.json/);
+    const lang = m ? decodeURIComponent(m[1]) : "";
+    if (!i18nCatalogs[lang]) return { ok: false };
+    return { ok: true, json: async () => i18nCatalogs[lang] };
+  },
+  document: {
+    documentElement: { lang: "pt-BR" },
+    getElementById() { return null; },
+    querySelectorAll() { return []; }
+  }
+});
+vm.runInContext(i18nJs, i18nContext, { filename: "web/i18n.js" });
+(async () => {
+  await i18nContext.SetupMNOI18n.setLanguage("en");
+  assert.equal(i18nContext.SetupMNOI18n.current(), "en");
+  assert.equal(i18nContext.document.documentElement.lang, "en");
+  assert.equal(i18nContext.SetupMNOI18n.t("login.submit"), i18nCatalogs.en["login.submit"]);
+  await i18nContext.SetupMNOI18n.setLanguage("es");
+  assert.equal(i18nContext.SetupMNOI18n.current(), "es");
+  assert.equal(i18nContext.SetupMNOI18n.t("nav.settings"), i18nCatalogs.es["nav.settings"]);
+  console.log("Markdown, RAG, Blueprints, evals, feedback privado, Fleet Hub, Vibe Ops, Fleet Clone Web e Multilíngue conferidos.");
+})().catch(err => { console.error(err); process.exit(1); });
