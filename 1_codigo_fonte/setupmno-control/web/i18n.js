@@ -3,7 +3,7 @@
 
   const STORAGE_KEY = "setupmno_language";
   const SUPPORTED = Object.freeze(["pt-BR", "en", "es"]);
-  const VERSION_QUERY = "?v=4.44.5";
+  const VERSION_QUERY = "?v=4.44.6";
   const catalogs = Object.create(null);
   const inflight = Object.create(null);
   let activeLanguage = "pt-BR";

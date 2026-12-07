@@ -807,6 +807,8 @@ grep -Fq "Setup MNO v$x86_version" "$source_root/ferramentas.html"
 control_version=$(sed -n 's/^CONTROL_VERSION="\([^"]*\)"/\1/p' "$template" | head -n1)
 [ -n "$control_version" ]
 grep -Fq "/styles.css?v=$control_version" "$project_dir/web/index.html"
+grep -Fq "/i18n.js?v=$control_version" "$project_dir/web/index.html"
+grep -Fq "VERSION_QUERY = \"?v=$control_version\"" "$project_dir/web/i18n.js"
 grep -Fq "/markdown.js?v=$control_version" "$project_dir/web/index.html"
 grep -Fq "/assistant-route.js?v=$control_version" "$project_dir/web/index.html"
 grep -Fq "/app.js?v=$control_version" "$project_dir/web/index.html"

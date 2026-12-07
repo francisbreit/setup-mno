@@ -641,7 +641,7 @@ assert.equal(terminalElement("fleet-clone-btn").classList.contains("btn-pro-lock
 const i18nJs = fs.readFileSync(path.join(__dirname, "web/i18n.js"), "utf8");
 assert.match(html, /id="login-language-select"/);
 assert.match(html, /id="language-select"/);
-assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.5" defer><\/script>/);
+assert.match(html, /<script src="\/i18n\.js\?v=4\.44\.6" defer><\/script>/);
 assert.match(app, /function initializeLanguage/);
 assert.match(app, /function changeLanguage/);
 assert.match(app, /\/api\/settings\/language/);

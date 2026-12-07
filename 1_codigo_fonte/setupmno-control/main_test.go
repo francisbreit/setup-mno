@@ -1674,7 +1674,7 @@ func TestLanguageEndpointsAndPersistence(t *testing.T) {
 	now := time.Now()
 	token := strings.Repeat("c", 32)
 	app := &webApp{
-		version:        "4.44.5",
+		version:        "4.44.6",
 		serverLanguage: "pt-BR",
 		sessions: map[string]*session{
 			token: {
