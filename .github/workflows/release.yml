@@ -23,6 +23,9 @@ jobs:
   publish-release:
     name: Validate, Package & Publish GitHub Release
     runs-on: ubuntu-24.04
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
 
     steps:
       - name: Checkout repository with full history and tags
@@ -69,7 +72,7 @@ jobs:
           (cd 1_codigo_fonte/setupmno-control && node frontend_test.js)
 
       - name: Backfill Historical Release v7.50.0 (Pre-Hardening Baseline, non-latest)
-        if: inputs.backfill_v750_0 != false
+        if: github.event_name != 'workflow_dispatch' || inputs.backfill_v750_0 == true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
