@@ -332,10 +332,6 @@ services:
     volumes:
       - ${nome_app}-data:/data
       - ${nome_app}-logs:/logs
-    ports:
-      - "7474:7474"
-      # Porta 7688 exposta para evitar conflito com Memgraph na 7687
-      - "7688:7687"
     environment:
       - NEO4J_AUTH=neo4j/${admin_password}
       - NEO4J_server_default__listen__address=0.0.0.0

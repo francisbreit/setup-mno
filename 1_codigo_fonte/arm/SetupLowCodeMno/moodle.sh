@@ -549,9 +549,6 @@ cat >> $nome_app.yaml << EOL
     volumes:
       - $nome_app-mariadb_data:/bitnami/mariadb
 
-    ports:
-      - 3307:3306
-
     networks: 
       - externa
       - interna

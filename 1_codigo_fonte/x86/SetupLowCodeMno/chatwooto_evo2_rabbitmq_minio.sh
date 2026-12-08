@@ -969,9 +969,6 @@ services:
     networks:
       - externa
       - interna
-    ports:
-      - "5672:5672"
-      - "15672:15672"
     environment:
     - RABBITMQ_DEFAULT_USER=$usuariomq
     - RABBITMQ_DEFAULT_PASS=$senhamq

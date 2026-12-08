@@ -434,8 +434,6 @@ services:
     networks: 
       - externa
       - interna
-    ports:
-      - "8082:8081"
     environment:
       - HTTP_USER=default
       - REDIS_HOST=redis

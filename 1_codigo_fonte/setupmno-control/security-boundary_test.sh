@@ -200,9 +200,12 @@ for f in "$arm_dir"/*.sh; do
 done
 
 # 7b. Blindagem Etapa 2 (Docker Secrets + Cofre Criptografado em x86 e ARM)
+#     e Blindagem Etapa 3 (Fechamento de Portas Internas + Socket Proxy)
 for arch_check in x86 arm; do
     ds="$source_root/$arch_check/SetupLowCodeMno/dockerswarm.sh"
     mn="$source_root/$arch_check/SetupLowCodeMno/minio.sh"
+    dz="$source_root/$arch_check/SetupLowCodeMno/dozzle.sh"
+
     grep -Fq 'POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password' "$ds" || fail "$arch_check/dockerswarm.sh sem POSTGRES_PASSWORD_FILE."
     ! grep -Fq 'POSTGRES_PASSWORD=$postgres_senha' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe POSTGRES_PASSWORD em env."
     ! grep -Fq 'postgres_senhapostgres' "$ds" || fail "$arch_check/dockerswarm.sh ainda contém bug \$postgres_senhapostgres."
@@ -211,10 +214,37 @@ for arch_check in x86 arm; do
     grep -Fq 'setupmno_pgbouncer_ini' "$ds" || fail "$arch_check/dockerswarm.sh sem Docker Secret setupmno_pgbouncer_ini."
     grep -Fq 'MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_root_password' "$mn" || fail "$arch_check/minio.sh sem MINIO_ROOT_PASSWORD_FILE."
     ! grep -Fq 'MINIO_ROOT_PASSWORD=$senhaminio' "$mn" || fail "$arch_check/minio.sh ainda expõe MINIO_ROOT_PASSWORD em env."
+
+    ! grep -Eq '^[[:space:]]*-[[:space:]]*5432:5432' "$ds" || fail "$arch_check/dockerswarm.sh ainda publica porta 5432:5432 do PostgreSQL."
+    grep -Fq -- '--providers.docker.endpoint=tcp://socket_proxy_socket-proxy:2375' "$ds" || fail "$arch_check/dockerswarm.sh sem endpoint Socket Proxy para Traefik."
+    ! grep -Fq -- '--providers.docker.endpoint=unix:///var/run/docker.sock' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe docker.sock direto ao Traefik."
+    grep -Fq 'docker network create --driver=overlay --internal' "$ds" || fail "$arch_check/dockerswarm.sh sem rede --internal para socket_proxy."
+    ! grep -Fq '/var/run/docker.sock:/var/run/docker.sock"' "$dz" || fail "$arch_check/dozzle.sh ainda monta docker.sock em modo escrita."
+    ! grep -Fq '4040:8080' "$dz" || fail "$arch_check/dozzle.sh ainda expõe porta 4040:8080."
+
+    for closed_script_spec in \
+        "odoo.sh:5434:5432" \
+        "moodle.sh:3307:3306" \
+        "rabbitmq.sh:5672:5672" \
+        "chatwootorig_desbloq__evo2_rabbitmq_minio.sh:5672:5672" \
+        "chatwooto_evo2_rabbitmq_minio.sh:5672:5672" \
+        "qdrant.sh:6333:6333" \
+        "chromadb.sh:8000:8000" \
+        "neo4j.sh:7474:7474" \
+        "memgraph.sh:7687:7687" \
+        "redicommander.sh:8082:8081" \
+        "weaviate.sh:8085:8080" \
+        "cognee.sh:8001:8000" \
+        "openclawpro.sh:6333:6333"
+    do
+        sfile="${closed_script_spec%%:*}"
+        sport="${closed_script_spec#*:}"
+        ! grep -Fq "$sport" "$source_root/$arch_check/SetupLowCodeMno/$sfile" || fail "$arch_check/$sfile ainda expõe porta interna $sport."
+    done
 done
 
 # Verificar script de segurança existente (read-only) e empacotadores
 bash -n "$repo_root/2_empacotador/gerar_distribuicao_opensource.sh"
 bash -n "$repo_root/2_empacotador/gerar_distribuicao.sh"
 
-printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok secrets_vault=ok arch_specific=%d\n' "$arch_diffs"
+printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok secrets_vault=ok ports_socket_proxy=ok arch_specific=%d\n' "$arch_diffs"

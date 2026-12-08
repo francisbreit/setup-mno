@@ -329,9 +329,6 @@ services:
       - interna
     volumes:
       - ${nome_app}-data:/qdrant/storage
-    ports:
-      - "6333:6333"
-      - "6334:6334"
     environment:
       - QDRANT__SERVICE__API_KEY=${auth_secret}
     deploy:

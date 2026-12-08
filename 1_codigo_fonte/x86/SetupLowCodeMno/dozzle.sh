@@ -443,6 +443,11 @@ cd
 clear
 
 
+dozzle_use_socket_proxy=0
+if docker service ls -q --filter "name=socket_proxy_socket-proxy" 2>/dev/null | grep -q .; then
+    dozzle_use_socket_proxy=1
+fi
+
 cat > $nome_app.yaml << EOL
 
 version: "3.7"
@@ -452,16 +457,24 @@ services:
   $nome_app:
     image: amir20/dozzle:latest
 
+EOL
+if [ "$dozzle_use_socket_proxy" -eq 0 ]; then
+cat >> $nome_app.yaml << EOL
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-   
-    ports:
-      - 4040:8080
-
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+EOL
+fi
+cat >> $nome_app.yaml << EOL
     networks: 
       - externa
       - interna
-
+EOL
+if [ "$dozzle_use_socket_proxy" -eq 1 ]; then
+cat >> $nome_app.yaml << EOL
+      - socket_proxy
+EOL
+fi
+cat >> $nome_app.yaml << EOL
     environment:
       - TZ=UTC
       - DOZZLE_MODE=swarm
@@ -470,6 +483,13 @@ services:
       - DOZZLE_FILTER=status=running
       - DOZZLE_HOSTNAME=$url_dozzle
       # - DOZZLE*FILTER: "label=log*me" 
+EOL
+if [ "$dozzle_use_socket_proxy" -eq 1 ]; then
+cat >> $nome_app.yaml << EOL
+      - DOCKER_HOST=tcp://socket_proxy_socket-proxy:2375
+EOL
+fi
+cat >> $nome_app.yaml << EOL
 
     deploy:
       mode: replicated
@@ -503,6 +523,14 @@ networks:
     external: true
   interna: 
     external: true
+EOL
+if [ "$dozzle_use_socket_proxy" -eq 1 ]; then
+cat >> $nome_app.yaml << EOL
+  socket_proxy:
+    external: true
+EOL
+fi
+cat >> $nome_app.yaml << EOL
 
 
 EOL

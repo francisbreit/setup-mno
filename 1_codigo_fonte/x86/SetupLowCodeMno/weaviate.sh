@@ -125,8 +125,6 @@ services:
       - TZ=America/Sao_Paulo
     volumes:
       - ${nome_app}_data:/var/lib/weaviate
-    ports:
-      - "8085:8080"
     deploy:
       mode: replicated
       replicas: 1

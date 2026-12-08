@@ -323,9 +323,6 @@ services:
       - ${nome_app}-lib:/var/lib/memgraph
       - ${nome_app}-log:/var/log/memgraph
       - ${nome_app}-etc:/etc/memgraph
-    ports:
-      - "7687:7687"
-      - "7688:3000"
     deploy:
       mode: replicated
       replicas: 1

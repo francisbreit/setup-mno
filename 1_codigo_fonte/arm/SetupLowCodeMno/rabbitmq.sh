@@ -436,9 +436,6 @@ services:
     networks: 
       - externa
       - interna
-    ports:
-      - "5672:5672"
-      - "15672:15672"
     environment:
     - RABBITMQ_ERLANG_COOKIE=server
     #- RABBITMQ_DEFAULT_VHOST=default

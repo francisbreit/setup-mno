@@ -141,6 +141,11 @@ setupmno_ensure_swarm_infrastructure() {
         fi
     done
 
+    if ! docker network inspect socket_proxy >/dev/null 2>&1; then
+        docker network create --driver=overlay --internal --opt encrypted socket_proxy >/dev/null 2>&1 || \
+        docker network create --driver=overlay --internal socket_proxy >/dev/null 2>&1 || true
+    fi
+
     for vol in volume_swarm_shared volume_swarm_certificates; do
         if ! docker volume inspect "$vol" >/dev/null 2>&1; then
             docker volume create "$vol" >/dev/null 2>&1 || true
@@ -1995,10 +2000,63 @@ sleep 2
 #
 # FIM DE INSTALANDO AS DEPENDENCIAS E DOCKER SWARM
 
-#  INSTALANDO O TRAEFIK
+#  INSTALANDO O DOCKER SOCKET PROXY + TRAEFIK
 #
 cd
 cd
+
+socket_proxy_service=$(docker service ls -q --filter "name=socket_proxy_socket-proxy" 2>/dev/null || true)
+if [ -z "$socket_proxy_service" ]; then
+cat > socket-proxy.yaml << EOL
+version: '3.7'
+services:
+  socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    environment:
+      CONTAINERS: "1"
+      SERVICES: "1"
+      TASKS: "1"
+      NETWORKS: "1"
+      NODES: "1"
+      INFO: "1"
+      VERSION: "1"
+      EVENTS: "1"
+      POST: "0"
+      EXEC: "0"
+      SECRETS: "0"
+      CONFIGS: "0"
+      VOLUMES: "0"
+      IMAGES: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      SYSTEM: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket_proxy
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+
+networks:
+  socket_proxy:
+    external: true
+EOL
+chmod 600 socket-proxy.yaml 2>/dev/null || true
+docker stack deploy --prune --resolve-image always -c socket-proxy.yaml socket_proxy >/dev/null 2>&1
+for _sp_wait in $(seq 1 20); do
+    _sp_rep=$(docker service ls --filter "name=socket_proxy_socket-proxy" --format '{{.Replicas}}' 2>/dev/null | head -n1)
+    [[ "$_sp_rep" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] && break
+    sleep 2
+done
+fi
 
 if [[ ("$traefik_container" == "") ]]; then
 
@@ -2013,7 +2071,7 @@ services:
         command:
             - "--providers.docker=true"
             - "--providers.docker.swarmMode=true"
-            - "--providers.docker.endpoint=unix:///var/run/docker.sock"
+            - "--providers.docker.endpoint=tcp://socket_proxy_socket-proxy:2375"
             - "--providers.docker.exposedbydefault=false"
             - "--providers.docker.network=externa"
             - "--entrypoints.web.address=:80"
@@ -2043,7 +2101,6 @@ services:
                 - "traefik.http.routers.http-catchall.middlewares=redirect-https@docker"
                 - "traefik.http.routers.http-catchall.priority=1"
         volumes:
-            - "/var/run/docker.sock:/var/run/docker.sock:ro"
             - "vol_certificates:/etc/traefik/letsencrypt"
         ports:
             - target: 80
@@ -2055,6 +2112,7 @@ services:
 
         networks:
             - externa
+            - socket_proxy
 volumes:
     vol_shared:
         external: true
@@ -2064,6 +2122,8 @@ volumes:
         name: volume_swarm_certificates
 networks:
     externa:
+        external: true
+    socket_proxy:
         external: true
 
 EOL
@@ -2079,7 +2139,7 @@ services:
         command:
             - "--providers.docker=true"
             - "--providers.docker.swarmMode=true"
-            - "--providers.docker.endpoint=unix:///var/run/docker.sock"
+            - "--providers.docker.endpoint=tcp://socket_proxy_socket-proxy:2375"
             - "--providers.docker.exposedbydefault=false"
             - "--providers.docker.network=externa"
             - "--entrypoints.web.address=:80"
@@ -2109,11 +2169,11 @@ services:
                 - "traefik.http.routers.http-catchall.middlewares=redirect-https@docker"
                 - "traefik.http.routers.http-catchall.priority=1"
         volumes:
-            - "/var/run/docker.sock:/var/run/docker.sock:ro"
             - "vol_certificates:/etc/traefik/letsencrypt"
 
         networks:
             - externa
+            - socket_proxy
 volumes:
     vol_shared:
         external: true
@@ -2123,6 +2183,8 @@ volumes:
         name: volume_swarm_certificates
 networks:
     externa:
+        external: true
+    socket_proxy:
         external: true
 
 EOL
@@ -2640,8 +2702,6 @@ services:
       postgres -c max_connections=1000
     networks:
       - interna
-    ports:
-      - 5432:5432
     volumes:
       - postgres_data:/var/lib/postgresql/data
     secrets:

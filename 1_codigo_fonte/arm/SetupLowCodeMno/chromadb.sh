@@ -329,8 +329,6 @@ services:
       - interna
     volumes:
       - ${nome_app}-data:/chroma-data
-    ports:
-      - "8000:8000"
     environment:
       - CHROMA_SERVER_AUTH_CREDENTIALS=${auth_secret}
       - CHROMA_SERVER_AUTH_PROVIDER=chromadb.auth.token_auth.TokenAuthServerProvider

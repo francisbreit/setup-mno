@@ -580,9 +580,6 @@ services:
     volumes:
       - ${nome_app_neo4j}-data:/data
       - ${nome_app_neo4j}-logs:/logs
-    ports:
-      - "7474:7474"
-      - "7687:7687"
     environment:
       - NEO4J_AUTH=neo4j/${admin_password}
       - NEO4J_server_default__listen__address=0.0.0.0
@@ -872,9 +869,6 @@ services:
       - interna
     volumes:
       - ${nome_app_qdrant}-data:/qdrant/storage
-    ports:
-      - "6333:6333"
-      - "6334:6334"
     environment:
       - QDRANT__SERVICE__API_KEY=${auth_secretqd}
     deploy:
@@ -1165,8 +1159,6 @@ services:
       - interna
     volumes:
       - ${nome_app_cognee}-data:/app/cognee
-    ports:
-      - "8001:8000"
     # ✅ CORREÇÃO PRINCIPAL: NÃO apagar .cognee_system
     command: >
       bash -c "/app/.venv/bin/python3 -m cognee.api.v1.server"

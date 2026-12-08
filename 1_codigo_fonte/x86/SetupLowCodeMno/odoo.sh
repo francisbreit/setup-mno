@@ -468,8 +468,6 @@ cat >> $nome_app.yaml << EOL
     networks: 
       - externa
       - interna
-    ports:
-    - 5434:5432
 
     environment:
       ## Dados Postgres

@@ -311,11 +311,31 @@ show_server_security_diagnostic() {
         fi
     fi
 
+    local sock_proxy_state="não verificado" exposed_db_ports="nenhuma detectada"
+    if [ "${SETUPMNO_SECURITY_DIAGNOSTIC_SMOKE_TEST:-0}" != "1" ] && command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+        if docker service ls -q --filter "name=socket_proxy_socket-proxy" 2>/dev/null | grep -q .; then
+            sock_proxy_state="ativo (Traefik isolado)"
+        else
+            sock_proxy_state="ausente (docker.sock legado)"
+            info_count=$((info_count + 1))
+            recommendations+="[INFORMATIVO] Docker Socket Proxy ainda não implantado (re-instale/atualize Traefik via dockerswarm para isolar docker.sock).\n"
+        fi
+        exposed_db_ports=$(docker ps --format '{{.Names}}:{{.Ports}}' 2>/dev/null | grep -E ':(5432|5434|3306|3307|6379|5672|15672|6333|27017)->' | awk -F: '{print $1}' | paste -sd ', ' - || true)
+        if [ -n "$exposed_db_ports" ]; then
+            score=$((score - 12))
+            high_count=$((high_count + 1))
+            recommendations+="[ALTO] Portas internas/de banco detectadas publicadas no host ($exposed_db_ports). Restrinja à rede interna.\n"
+        else
+            exposed_db_ports="nenhuma detectada"
+        fi
+    fi
+
     page_access="ACESSO E PROTEÇÃO\n\nEntradas authorized_keys: ${key_total} (${key_users})\n"
     page_access+="Usuários sudo/wheel: ${sudo_users}\nFirewall local: ${firewall_status}\nFail2ban: ${fail2ban_status}\n"
     page_access+="Falhas SSH observadas em 24h: ${failed_logins}\nFirewall da provedora: NÃO VERIFICÁVEL LOCALMENTE\n"
     page_access+="Cofre Setup MNO: ${vault_status_line} (chave: ${vault_key_mode}, segredos: ${vault_enc_count})\n"
-    page_access+="Permissões credenciais: cloudflare=${cf_perm} | portainer=${pt_perm}"
+    page_access+="Permissões credenciais: cloudflare=${cf_perm} | portainer=${pt_perm}\n"
+    page_access+="Socket Proxy Docker: ${sock_proxy_state} | Portas DB expostas: ${exposed_db_ports}"
 
     page_recommendations="CHECKLIST RECOMENDADO\n\n${recommendations}\n"
     page_recommendations+="LIMITES\nEste índice avalia somente controles locais visíveis. Não é pentest, certificação nem prova de exposição pública. Confirme o firewall da provedora e preserve acesso de emergência antes de qualquer correção futura."
