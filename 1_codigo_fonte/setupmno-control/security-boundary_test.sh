@@ -214,6 +214,8 @@ for arch_check in x86 arm; do
     ! grep -Fq 'DB_PASSWORD=$postgres_senha' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe DB_PASSWORD no PgBouncer."
     grep -Fq 'setupmno_pgbouncer_ini' "$ds" || fail "$arch_check/dockerswarm.sh sem Docker Secret setupmno_pgbouncer_ini."
     grep -Fq 'setupmno_vault_redact_portainer_file' "$ds" || fail "$arch_check/dockerswarm.sh sem redação de dados_portainer."
+    grep -Fq 'setupmno_vault_redact_cf_file' "$ds" || fail "$arch_check/dockerswarm.sh sem redação automática de cloudflare_credentials/tradicional_credentials."
+    grep -Fq 'setupmno_vault_load_cf_token' "$source_root/$arch_check/SetupLowCodeMno/setupmno_vault.sh" || fail "$arch_check/setupmno_vault.sh sem loader transparente setupmno_vault_load_cf_token."
     grep -Fq 'MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_root_password' "$mn" || fail "$arch_check/minio.sh sem MINIO_ROOT_PASSWORD_FILE."
     ! grep -Fq 'MINIO_ROOT_PASSWORD=$senhaminio' "$mn" || fail "$arch_check/minio.sh ainda expõe MINIO_ROOT_PASSWORD em env."
     for reader_file in "$source_root/$arch_check/SetupLowCodeMno/"*.sh; do

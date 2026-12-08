@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "vLLM no Setup MNO",
   "setupId": "vllm",
-  "setupVersion": "7.50.2",
+  "setupVersion": "7.50.3",
   "architectures": ["amd64"],
   "category": "overview",
   "status": "reviewed",

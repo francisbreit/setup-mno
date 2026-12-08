@@ -277,7 +277,13 @@ persist_cloudflare_token_file() {
     if [ -f "/root/SetupLowCodeMno/setupmno_vault.sh" ] && [ ! -L "/root/SetupLowCodeMno/setupmno_vault.sh" ]; then
         # shellcheck disable=SC1091
         . "/root/SetupLowCodeMno/setupmno_vault.sh" >/dev/null 2>&1 || true
-        if declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
+        if [ "$credentials" = "/root/.cloudflared_config/cloudflare_credentials" ] && \
+           declare -F setupmno_vault_save_cf_credentials >/dev/null 2>&1; then
+            if setupmno_vault_save_cf_credentials "cloudflare_credentials" "$credentials" >/dev/null 2>&1 && \
+               [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ]; then
+                setupmno_vault_redact_cf_file "cloudflare_credentials" "$credentials" >/dev/null 2>&1 || true
+            fi
+        elif declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
             setupmno_vault_save_file_blob "cloudflare_credentials" "$credentials" >/dev/null 2>&1 || true
         fi
     fi

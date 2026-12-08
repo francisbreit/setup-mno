@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Cal.com no Setup MNO",
   "setupId": "calcom",
-  "setupVersion": "7.50.2",
+  "setupVersion": "7.50.3",
   "architectures": [
     "amd64"
   ],

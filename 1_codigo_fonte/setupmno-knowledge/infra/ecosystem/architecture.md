@@ -7,7 +7,7 @@
   "documentType": "infrastructure",
   "title": "Ontologia e inventários do ecossistema Setup MNO",
   "topicId": "ecosystem",
-  "setupVersion": "7.50.2",
+  "setupVersion": "7.50.3",
   "architectures": ["amd64", "arm64"],
   "category": "terminology",
   "status": "reviewed",

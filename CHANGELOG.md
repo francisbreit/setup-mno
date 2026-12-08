@@ -4,7 +4,18 @@ Todas as mudanças relevantes de arquitetura, recursos, blindagem de segurança 
 
 ---
 
-## [7.50.2] — 2026-12-08 *(Latest — Migração & Redação Automática no Update)*
+## [7.50.3] — 2026-12-08 *(Latest — Cofre AES-256 para Credenciais Cloudflare & Tradicional)*
+
+### Correções de Bugs (`Bug Fixes`)
+- **Redação automática de `CLOUDFLARE_API_TOKEN` em disco (`setupmno_vault.sh`):** O comando de migração executado na atualização (`setupmno_vault_migrate_legacy`) agora valida a criptografia de `cloudflare_credentials`, `tradicional_credentials` e perfis `/root/.setupmno/domains/credentials.d/*.env` e substitui `CLOUDFLARE_API_TOKEN` em texto claro por `CLOUDFLARE_API_TOKEN='[PROTEGIDO_NO_COFRE_AES256]'`, mantendo metadados (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_ZONE_ID`, `TUNNEL_ID`) e compatibilidade total com `source` via `setupmno_vault_load_cf_token` na memória do shell.
+- **Proteção na gravação e rotação de tokens (`dockerswarm.sh`, `cloudflare-mfa.sh`, `domain_profiles.sh`):** Novas instalações, configurações Tradicional com DNS Cloudflare e atualizações de token MFA agora gravam o segredo no Cofre AES-256 e redigem o arquivo em disco imediatamente em produção.
+
+### Blindagem & Segurança (`Security`)
+- Cobertura expandida em `vault_test.sh` e `security-boundary_test.sh` garantindo idempotência de `--migrate`, restauração transparente em RAM ao fazer `source` e ausência do token em texto claro no disco.
+
+---
+
+## [7.50.2] — 2026-12-08 *(Migração & Redação Automática no Update)*
 
 ### Correções de Bugs (`Bug Fixes`)
 - **Migração automática no bootstrap (`install.sh` / `setup-mno-open.sh`):** Servidores atualizados a partir de versões antigas agora executam `setupmno_vault_migrate_legacy` automaticamente ao final da sincronização de arquivos, importando credenciais para o Cofre AES-256, verificando a descriptografia e substituindo senhas em texto claro por `[PROTEGIDO_NO_COFRE_AES256]` em `~/dados_portainer/dados_portainer` e `~/dados_minio/dados_minio`.

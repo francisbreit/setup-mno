@@ -495,7 +495,22 @@ setupmno_domain_write_credentials() {
             printf 'criar_dns=%q\n' "0"
         fi
     } >"$temporary" || { rm -f "$temporary"; return 1; }
-    mv -f "$temporary" "$destination"
+    mv -f "$temporary" "$destination" || return 1
+    chmod 600 "$destination" 2>/dev/null || true
+    if [ "${SETUPMNO_DOMAIN_TEST_MODE:-0}" != "1" ] && \
+       [ -f "/root/SetupLowCodeMno/setupmno_vault.sh" ] && [ ! -L "/root/SetupLowCodeMno/setupmno_vault.sh" ]; then
+        # shellcheck disable=SC1091
+        . "/root/SetupLowCodeMno/setupmno_vault.sh" >/dev/null 2>&1 || true
+        if declare -F setupmno_vault_save_cf_credentials >/dev/null 2>&1; then
+            local vault_domain_key
+            vault_domain_key="cf_domain_$(printf '%s' "$profile_id" | tr -c 'A-Za-z0-9_.-' '_')"
+            vault_domain_key="${vault_domain_key:0:64}"
+            if setupmno_vault_save_cf_credentials "$vault_domain_key" "$destination" >/dev/null 2>&1 && \
+               [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ]; then
+                setupmno_vault_redact_cf_file "$vault_domain_key" "$destination" >/dev/null 2>&1 || true
+            fi
+        fi
+    fi
 }
 
 setupmno_domain_register() {

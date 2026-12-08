@@ -973,8 +973,15 @@ primary_tunnel_write_credentials() {
     } >"$temporary" || { rm -f "$temporary"; return 1; }
     mv -f "$temporary" "$destination" || return 1
     chmod 600 "$destination" 2>/dev/null || true
-    if declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
-        setupmno_vault_save_file_blob "cloudflare_credentials" "$destination" >/dev/null 2>&1 || true
+    if [ "${SETUPMNO_TUNNEL_TEST_MODE:-0}" != "1" ]; then
+        if declare -F setupmno_vault_save_cf_credentials >/dev/null 2>&1; then
+            if setupmno_vault_save_cf_credentials "cloudflare_credentials" "$destination" >/dev/null 2>&1 && \
+               [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ]; then
+                setupmno_vault_redact_cf_file "cloudflare_credentials" "$destination" >/dev/null 2>&1 || true
+            fi
+        elif declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
+            setupmno_vault_save_file_blob "cloudflare_credentials" "$destination" >/dev/null 2>&1 || true
+        fi
     fi
 }
 
@@ -1801,7 +1808,14 @@ CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID2
 CLOUDFLARE_ZONE_NAME=$CLOUDFLARE_ZONE_NAME2
 
 EOL
+  chmod 700 /root/.tradicional_config 2>/dev/null || true
   chmod 600 /root/.tradicional_config/tradicional_credentials
+  if [ -n "${CLOUDFLARE_API_TOKEN2:-}" ] && declare -F setupmno_vault_save_cf_credentials >/dev/null 2>&1; then
+      if setupmno_vault_save_cf_credentials "tradicional_credentials" "/root/.tradicional_config/tradicional_credentials" >/dev/null 2>&1 && \
+         [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ]; then
+          setupmno_vault_redact_cf_file "tradicional_credentials" "/root/.tradicional_config/tradicional_credentials" >/dev/null 2>&1 || true
+      fi
+  fi
 
         # Verificação tradicional (com IP)
 

@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Redis Insight no Setup MNO",
   "setupId": "redisinsight",
-  "setupVersion": "7.50.2",
+  "setupVersion": "7.50.3",
   "architectures": [
     "amd64",
     "arm64"

@@ -319,10 +319,113 @@ setupmno_vault_save_file_blob() {
     setupmno_vault_set "$vault_key" < "$source_file"
 }
 
+_setupmno_vault_extract_cf_token() {
+    local line
+    line=$(awk '/^CLOUDFLARE_API_TOKEN=/ {sub(/^CLOUDFLARE_API_TOKEN=/, ""); sub(/\r$/, ""); print; exit}')
+    [ -n "$line" ] || return 1
+    case "$line" in
+        "'"*"'")
+            line="${line#\'}"
+            line="${line%\'}"
+            ;;
+        '"'*'"')
+            line="${line#\"}"
+            line="${line%\"}"
+            ;;
+        *)
+            line=$(printf '%s' "$line" | sed 's/\\\([^a-zA-Z0-9_]\)/\1/g')
+            ;;
+    esac
+    [ -n "$line" ] || return 1
+    printf '%s' "$line"
+}
+
+setupmno_vault_save_cf_credentials() {
+    local vault_key="${1:-cloudflare_credentials}" source_file="$2"
+    local tok clean_payload
+    [ -f "$source_file" ] && [ ! -L "$source_file" ] || return 1
+    tok=$(_setupmno_vault_extract_cf_token < "$source_file" || true)
+    ! _setupmno_vault_is_placeholder "$tok" || return 1
+    clean_payload=$(grep -Ev '(setupmno_vault_load_cf_token|# Setup MNO Vault)' "$source_file" || true)
+    [ -n "$clean_payload" ] || return 1
+    printf '%s\n' "$clean_payload" | setupmno_vault_set "$vault_key"
+}
+
+setupmno_vault_load_cf_token() {
+    local vault_key="${1:-cloudflare_credentials}"
+    local payload tok
+    setupmno_vault_has "$vault_key" || return 1
+    payload=$(setupmno_vault_get "$vault_key" 2>/dev/null || true)
+    [ -n "$payload" ] || return 1
+    tok=$(printf '%s\n' "$payload" | _setupmno_vault_extract_cf_token || true)
+    ! _setupmno_vault_is_placeholder "$tok" || return 1
+    CLOUDFLARE_API_TOKEN="$tok"
+    return 0
+}
+
+setupmno_vault_redact_cf_file() {
+    local vault_key="${1:-cloudflare_credentials}"
+    local target_file="${2:-/root/.cloudflared_config/cloudflare_credentials}"
+    local payload tok tmp_file line guard_line="" has_token="false"
+    _setupmno_vault_valid_key "$vault_key" || return 1
+    [ -f "$target_file" ] && [ ! -L "$target_file" ] || return 1
+
+    setupmno_vault_has "$vault_key" || return 1
+    payload=$(setupmno_vault_get "$vault_key" 2>/dev/null || true)
+    tok=$(printf '%s\n' "$payload" | _setupmno_vault_extract_cf_token || true)
+    ! _setupmno_vault_is_placeholder "$tok" || return 1
+
+    if grep -Fq "CLOUDFLARE_API_TOKEN='$SETUPMNO_VAULT_REDACTED'" "$target_file" 2>/dev/null && \
+       grep -Fq "setupmno_vault_load_cf_token \"$vault_key\"" "$target_file" 2>/dev/null; then
+        chmod 700 "$(dirname "$target_file")" 2>/dev/null || true
+        chmod 600 "$target_file" 2>/dev/null || true
+        return 0
+    fi
+
+    mkdir -p "$(dirname "$target_file")" 2>/dev/null || return 1
+    chmod 700 "$(dirname "$target_file")" 2>/dev/null || true
+    tmp_file=$(mktemp "$(dirname "$target_file")/.cf_cred.tmp.XXXXXX") || return 1
+    chmod 600 "$tmp_file" || { rm -f "$tmp_file"; return 1; }
+
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            CLOUDFLARE_API_TOKEN=*)
+                printf "CLOUDFLARE_API_TOKEN='%s'\n" "$SETUPMNO_VAULT_REDACTED" >> "$tmp_file"
+                has_token="true"
+                ;;
+            *setupmno_vault_load_cf_token*)
+                ;;
+            *cloudflare_app_guard.sh*)
+                guard_line="$line"
+                ;;
+            *)
+                printf '%s\n' "$line" >> "$tmp_file"
+                ;;
+        esac
+    done < "$target_file"
+
+    if [ "$has_token" != "true" ]; then
+        rm -f "$tmp_file"
+        return 1
+    fi
+
+    printf 'if ! declare -F setupmno_vault_load_cf_token >/dev/null 2>&1; then _smno_vs="${SETUPMNO_VAULT_SCRIPT:-/root/SetupLowCodeMno/setupmno_vault.sh}"; [ -f "$_smno_vs" ] && [ ! -L "$_smno_vs" ] && . "$_smno_vs" >/dev/null 2>&1 || true; unset _smno_vs; fi; declare -F setupmno_vault_load_cf_token >/dev/null 2>&1 && setupmno_vault_load_cf_token "%s" >/dev/null 2>&1 || true\n' \
+        "$vault_key" >> "$tmp_file"
+
+    if [ -n "$guard_line" ]; then
+        printf '%s\n' "$guard_line" >> "$tmp_file"
+    fi
+
+    mv -f "$tmp_file" "$target_file" || { rm -f "$tmp_file"; return 1; }
+    chmod 600 "$target_file" 2>/dev/null || true
+}
+
 setupmno_vault_migrate_legacy() {
     local portainer_file="${SETUPMNO_LEGACY_PORTAINER_FILE:-${HOME:-/root}/dados_portainer/dados_portainer}"
     local minio_file="${SETUPMNO_LEGACY_MINIO_FILE:-${HOME:-/root}/dados_minio/dados_minio}"
     local cf_file="${SETUPMNO_LEGACY_CLOUDFLARE_FILE:-/root/.cloudflared_config/cloudflare_credentials}"
+    local trad_file="${SETUPMNO_LEGACY_TRADITIONAL_FILE:-/root/.tradicional_config/tradicional_credentials}"
+    local domains_cred_dir="${SETUPMNO_LEGACY_DOMAINS_DIR:-/root/.setupmno/domains/credentials.d}"
     local pgbouncer_dir="${SETUPMNO_PGBOUNCER_DIR:-/etc/pgbouncer}"
     local home_dir="${SETUPMNO_LEGACY_HOME_DIR:-${HOME:-/root}}"
     local migrated=0 pg_pw=""
@@ -354,9 +457,40 @@ setupmno_vault_migrate_legacy() {
     if [ -f "$cf_file" ] && [ ! -L "$cf_file" ]; then
         chmod 700 "$(dirname "$cf_file")" 2>/dev/null || true
         chmod 600 "$cf_file" 2>/dev/null || true
-        if setupmno_vault_save_file_blob "cloudflare_credentials" "$cf_file"; then
+        if setupmno_vault_save_cf_credentials "cloudflare_credentials" "$cf_file"; then
             migrated=$((migrated + 1))
         fi
+        if [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ] && setupmno_vault_has "cloudflare_credentials"; then
+            setupmno_vault_redact_cf_file "cloudflare_credentials" "$cf_file" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    if [ -f "$trad_file" ] && [ ! -L "$trad_file" ]; then
+        chmod 700 "$(dirname "$trad_file")" 2>/dev/null || true
+        chmod 600 "$trad_file" 2>/dev/null || true
+        if setupmno_vault_save_cf_credentials "tradicional_credentials" "$trad_file"; then
+            migrated=$((migrated + 1))
+        fi
+        if [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ] && setupmno_vault_has "tradicional_credentials"; then
+            setupmno_vault_redact_cf_file "tradicional_credentials" "$trad_file" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    if [ -d "$domains_cred_dir" ] && [ ! -L "$domains_cred_dir" ]; then
+        chmod 700 "$domains_cred_dir" 2>/dev/null || true
+        for dcred in "$domains_cred_dir"/*.env; do
+            [ -f "$dcred" ] && [ ! -L "$dcred" ] || continue
+            chmod 600 "$dcred" 2>/dev/null || true
+            local dkey
+            dkey="cf_domain_$(basename "$dcred" .env | tr -c 'A-Za-z0-9_.-' '_')"
+            dkey="${dkey:0:64}"
+            if setupmno_vault_save_cf_credentials "$dkey" "$dcred"; then
+                migrated=$((migrated + 1))
+            fi
+            if [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ] && setupmno_vault_has "$dkey"; then
+                setupmno_vault_redact_cf_file "$dkey" "$dcred" >/dev/null 2>&1 || true
+            fi
+        done
     fi
 
     if [ -f "$home_dir/postgres.yaml" ] && [ ! -L "$home_dir/postgres.yaml" ]; then

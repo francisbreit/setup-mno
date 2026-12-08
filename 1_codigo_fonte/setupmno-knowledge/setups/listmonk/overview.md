@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "listmonk no Setup MNO",
   "setupId": "listmonk",
-  "setupVersion": "7.50.2",
+  "setupVersion": "7.50.3",
   "architectures": [
     "amd64",
     "arm64"
