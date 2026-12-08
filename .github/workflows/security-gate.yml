@@ -13,6 +13,9 @@ jobs:
   security-and-parity-gate:
     name: Boundary, Supply Chain & Parity Checks
     runs-on: ubuntu-24.04
+    env:
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
 
     steps:
       - name: Checkout repository

@@ -62,6 +62,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Install Release Packager Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shc gawk gcc whiptail ripgrep zip unzip jq >/dev/null
+          command -v bash curl openssl tar unzip zip jq gawk shc gcc whiptail rg python3 node gh docker
+
       - name: Run All Security, Vault, i18n, Supply Chain & Frontend Gates
         run: |
           bash 1_codigo_fonte/setupmno-control/vault_test.sh
