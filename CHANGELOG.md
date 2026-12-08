@@ -4,7 +4,22 @@ Todas as mudanças relevantes de arquitetura, recursos, blindagem de segurança 
 
 ---
 
-## [7.50.1] — 2026-12-08 *(Latest — Blindagem Completa em 3 Camadas)*
+## [7.50.2] — 2026-12-08 *(Latest — Migração & Redação Automática no Update)*
+
+### Correções de Bugs (`Bug Fixes`)
+- **Migração automática no bootstrap (`install.sh` / `setup-mno-open.sh`):** Servidores atualizados a partir de versões antigas agora executam `setupmno_vault_migrate_legacy` automaticamente ao final da sincronização de arquivos, importando credenciais para o Cofre AES-256, verificando a descriptografia e substituindo senhas em texto claro por `[PROTEGIDO_NO_COFRE_AES256]` em `~/dados_portainer/dados_portainer` e `~/dados_minio/dados_minio`.
+- **Leitores Vault-first em massa (`x86`, `ARM`, Control Center e App Studio):** Atualizados `155` scripts `x86`/`ARM`, `installer-template.sh`, `dockerswarm.sh`, `minio.sh`, `milvus.sh`, `plane.sh`, `hermes.sh`, `appstudio_engine.sh` e `fleet-clone.sh` para consumir `setupmno_vault_load_portainer_env` e `setupmno_vault_load_minio_env` antes do fallback legado.
+
+### Novas Features (Novidades)
+- **Detecção e endurecimento de stacks antigas (`--check-stacks` / `--harden-stacks`):** O update alerta sobre stacks legadas em execução (`postgres` com `5432`/env ou `traefik` sem `socket_proxy`) e oferece remediação em 1 comando sem causar reinício inesperado durante o `curl | bash`.
+
+### Blindagem & Segurança (`Security`)
+- Novas instalações já nascem com `dados_portainer` e `dados_minio` redigidos em `0700`/`0600` e manifestos `/root/*.yaml` travados em `0600`.
+- `vault_test.sh` e `security-boundary_test.sh` ampliados para validar redação automática, idempotência e cobertura Vault-first em todos os leitores.
+
+---
+
+## [7.50.1] — 2026-12-08 *(Blindagem Completa em 3 Camadas)*
 
 Versão focada integralmente no endurecimento de segurança Open-Source (Supply Chain no GitHub, Cofre Criptografado + Docker Secrets no servidor, e Fechamento de Portas + Socket Proxy). Control Center `v4.44.8`, compatível com `x86_64`, `ARM64` e Windows WSL2.
 

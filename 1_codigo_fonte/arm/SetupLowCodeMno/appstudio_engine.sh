@@ -427,14 +427,22 @@ deploy_stack_swarm_or_portainer() {
         log_info "Tentando registrar e implantar stack editável no Portainer (${stack_name})..."
         local dados_file="${HOME:-/root}/dados_portainer/dados_portainer"
         [[ ! -f "$dados_file" ]] && dados_file="/root/dados_portainer/dados_portainer"
-
-        if [[ -f "$dados_file" ]]; then
-            local portainer_url admin_user admin_pass
+        local portainer_url="" admin_user="" admin_pass=""
+        if [ -f /root/SetupLowCodeMno/setupmno_vault.sh ]; then
+            . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+            if declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+                portainer_url="$PORTAINER_URL"
+                admin_user="$ADMIN_USERNAME"
+                admin_pass="$ADMIN_PASSWORD"
+            fi
+        fi
+        if [[ -z "$admin_pass" && -f "$dados_file" ]]; then
             portainer_url=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
             admin_user=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
             admin_pass=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+        fi
 
-            if [[ -n "$portainer_url" && -n "$admin_user" && -n "$admin_pass" ]]; then
+        if [[ -n "$portainer_url" && -n "$admin_user" && -n "$admin_pass" && "$admin_pass" != "[PROTEGIDO_NO_COFRE_AES256]" ]]; then
                 log_info "Autenticando na API do Portainer (https://${portainer_url})..."
                 local auth_resp token
                 auth_resp=$(curl -k -sS -m 10 -X POST "https://${portainer_url}/api/auth" \
@@ -479,9 +487,8 @@ deploy_stack_swarm_or_portainer() {
                 else
                     log_aviso "Falha na autenticação do Portainer. Realizando fallback para Docker Swarm CLI..."
                 fi
-            fi
         else
-            log_aviso "Arquivo de credenciais do Portainer não encontrado ($dados_file). Realizando fallback para Docker Swarm CLI..."
+            log_aviso "Credenciais do Portainer não encontradas ($dados_file). Realizando fallback para Docker Swarm CLI..."
         fi
     fi
 

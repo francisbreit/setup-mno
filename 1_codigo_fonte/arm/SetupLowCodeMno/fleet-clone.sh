@@ -1237,29 +1237,36 @@ deploy_stack_with_portainer_priority() {
 
     local portainer_script="
         dados=\"/root/dados_portainer/dados_portainer\"
-        if [ -f \"\$dados\" ]; then
+        p_url=\"\"; p_user=\"\"; p_pass=\"\"
+        if [ -f /root/SetupLowCodeMno/setupmno_vault.sh ]; then
+            . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+            if declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+                p_url=\"\$PORTAINER_URL\"; p_user=\"\$ADMIN_USERNAME\"; p_pass=\"\$ADMIN_PASSWORD\"
+            fi
+        fi
+        if [ -z \"\$p_pass\" ] && [ -f \"\$dados\" ]; then
             p_url=\$(grep \"Dominio do portainer:\" \"\$dados\" | cut -d: -f2 | xargs)
             p_user=\$(grep \"Usuario:\" \"\$dados\" | cut -d: -f2 | xargs)
             p_pass=\$(grep \"Senha:\" \"\$dados\" | cut -d: -f2 | xargs)
-            if [ -n \"\$p_url\" ] && [ -n \"\$p_user\" ] && [ -n \"\$p_pass\" ]; then
-                resp=\$(curl -k -sS -m 8 -X POST \"https://\$p_url/api/auth\" -H \"Content-Type: application/json\" -d \"{\\\"username\\\":\\\"\$p_user\\\",\\\"password\\\":\\\"\$p_pass\\\"}\" 2>/dev/null || true)
-                jwt=\$(echo \"\$resp\" | jq -r .jwt 2>/dev/null || true)
-                if [ -n \"\$jwt\" ] && [ \"\$jwt\" != \"null\" ]; then
-                    ep_id=\$(curl -k -sS -m 8 -H \"Authorization: Bearer \$jwt\" \"https://\$p_url/api/endpoints\" 2>/dev/null | jq -r \".[0].Id // 1\" || true)
-                    swarm_id=\$(curl -k -sS -m 8 -H \"Authorization: Bearer \$jwt\" \"https://\$p_url/api/endpoints/\$ep_id/docker/swarm\" 2>/dev/null | jq -r \".ID // empty\" || true)
-                    if [ -n \"\$ep_id\" ] && [ -n \"\$swarm_id\" ]; then
-                        docker stack rm \"$stack_name\" >/dev/null 2>&1 || true
-                        sleep 2
-                        code=\$(curl -k -sS -m 20 -w \"%{http_code}\" -o /dev/null -X POST \
-                            -H \"Authorization: Bearer \$jwt\" \
-                            -F \"Name=$stack_name\" \
-                            -F \"file=@$stack_file\" \
-                            -F \"SwarmID=\$swarm_id\" \
-                            \"https://\$p_url/api/stacks/create/swarm/file?endpointId=\$ep_id\" 2>/dev/null || true)
-                        if [ \"\$code\" = \"200\" ] || [ \"\$code\" = \"201\" ]; then
-                            echo \"PORTAINER_SUCCESS\"
-                            exit 0
-                        fi
+        fi
+        if [ -n \"\$p_url\" ] && [ -n \"\$p_user\" ] && [ -n \"\$p_pass\" ] && [ \"\$p_pass\" != \"[PROTEGIDO_NO_COFRE_AES256]\" ]; then
+            resp=\$(curl -k -sS -m 8 -X POST \"https://\$p_url/api/auth\" -H \"Content-Type: application/json\" -d \"{\\\"username\\\":\\\"\$p_user\\\",\\\"password\\\":\\\"\$p_pass\\\"}\" 2>/dev/null || true)
+            jwt=\$(echo \"\$resp\" | jq -r .jwt 2>/dev/null || true)
+            if [ -n \"\$jwt\" ] && [ \"\$jwt\" != \"null\" ]; then
+                ep_id=\$(curl -k -sS -m 8 -H \"Authorization: Bearer \$jwt\" \"https://\$p_url/api/endpoints\" 2>/dev/null | jq -r \".[0].Id // 1\" || true)
+                swarm_id=\$(curl -k -sS -m 8 -H \"Authorization: Bearer \$jwt\" \"https://\$p_url/api/endpoints/\$ep_id/docker/swarm\" 2>/dev/null | jq -r \".ID // empty\" || true)
+                if [ -n \"\$ep_id\" ] && [ -n \"\$swarm_id\" ]; then
+                    docker stack rm \"$stack_name\" >/dev/null 2>&1 || true
+                    sleep 2
+                    code=\$(curl -k -sS -m 20 -w \"%{http_code}\" -o /dev/null -X POST \
+                        -H \"Authorization: Bearer \$jwt\" \
+                        -F \"Name=$stack_name\" \
+                        -F \"file=@$stack_file\" \
+                        -F \"SwarmID=\$swarm_id\" \
+                        \"https://\$p_url/api/stacks/create/swarm/file?endpointId=\$ep_id\" 2>/dev/null || true)
+                    if [ \"\$code\" = \"200\" ] || [ \"\$code\" = \"201\" ]; then
+                        echo \"PORTAINER_SUCCESS\"
+                        exit 0
                     fi
                 fi
             fi

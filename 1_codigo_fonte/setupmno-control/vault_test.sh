@@ -75,18 +75,67 @@ printf '"postgres" "md5abc"\n' > "$legacy_pgb_dir/userlist.txt"
 chmod 644 "$legacy_pgb_dir/pgbouncer.ini" "$legacy_pgb_dir/userlist.txt"
 
 export SETUPMNO_LEGACY_PORTAINER_FILE="$legacy_port_dir/dados_portainer"
+export SETUPMNO_LEGACY_MINIO_FILE="$test_dir/dados_minio/dados_minio"
+export SETUPMNO_LEGACY_HOME_DIR="$test_dir/legacy_home"
 export SETUPMNO_PGBOUNCER_DIR="$legacy_pgb_dir"
+mkdir -p "$test_dir/dados_minio" "$SETUPMNO_LEGACY_HOME_DIR"
+chmod 755 "$test_dir/dados_minio"
+cat > "$SETUPMNO_LEGACY_MINIO_FILE" <<'EOF'
+MINIO_USER: miniouser
+MINIO_PASSWORD: LegacyMinioPassword777
+MINIO_PUBLIC_URL: s3.exemplo.local
+MINIO_ADMIN_URL: minio.exemplo.local
+EOF
+chmod 644 "$SETUPMNO_LEGACY_MINIO_FILE"
+cat > "$SETUPMNO_LEGACY_HOME_DIR/postgres.yaml" <<'EOF'
+services:
+  postgres:
+    environment:
+      - POSTGRES_PASSWORD=PgYamlLegacyPass42
+EOF
+chmod 644 "$SETUPMNO_LEGACY_HOME_DIR/postgres.yaml"
+
+setupmno_vault_delete "postgres_password"
 migrated=$(setupmno_vault_migrate_legacy)
-[ "$migrated" -eq 1 ]
+[ "$migrated" -eq 3 ]
 [ "$(stat -c '%a' "$legacy_port_dir")" = "700" ]
 [ "$(stat -c '%a' "$legacy_port_dir/dados_portainer")" = "600" ]
+[ "$(stat -c '%a' "$test_dir/dados_minio")" = "700" ]
+[ "$(stat -c '%a' "$SETUPMNO_LEGACY_MINIO_FILE")" = "600" ]
+[ "$(stat -c '%a' "$SETUPMNO_LEGACY_HOME_DIR/postgres.yaml")" = "600" ]
 [ "$(stat -c '%a' "$legacy_pgb_dir")" = "700" ]
 [ "$(stat -c '%a' "$legacy_pgb_dir/pgbouncer.ini")" = "600" ]
 [ "$(stat -c '%a' "$legacy_pgb_dir/userlist.txt")" = "600" ]
 
+# Redação automática: senhas em texto claro não podem mais existir em disco
+if grep -Fq 'LegacyPassword999' "$legacy_port_dir/dados_portainer"; then
+    printf 'ERRO: senha do Portainer continuou em texto claro após --migrate!\n' >&2
+    exit 1
+fi
+grep -Fq '[PROTEGIDO_NO_COFRE_AES256]' "$legacy_port_dir/dados_portainer"
+if grep -Fq 'LegacyMinioPassword777' "$SETUPMNO_LEGACY_MINIO_FILE"; then
+    printf 'ERRO: senha do MinIO continuou em texto claro após --migrate!\n' >&2
+    exit 1
+fi
+grep -Fq '[PROTEGIDO_NO_COFRE_AES256]' "$SETUPMNO_LEGACY_MINIO_FILE"
+[ "$(setupmno_vault_get "postgres_password")" = "PgYamlLegacyPass42" ]
+
+# Idempotência: segunda execução de --migrate NÃO sobrescreve segredo com placeholder
+migrated_second=$(setupmno_vault_migrate_legacy)
+[ "$migrated_second" -eq 0 ]
+
 [ "$(setupmno_vault_get_portainer dominio)" = "portainer.exemplo.local" ]
 [ "$(setupmno_vault_get_portainer usuario)" = "adminmno" ]
 [ "$(setupmno_vault_get_portainer senha)" = "LegacyPassword999" ]
+setupmno_vault_load_portainer_env
+[ "$PORTAINER_URL" = "portainer.exemplo.local" ]
+[ "$ADMIN_USERNAME" = "adminmno" ]
+[ "$ADMIN_PASSWORD" = "LegacyPassword999" ]
+setupmno_vault_load_minio_env
+[ "$MINIO_USER" = "miniouser" ]
+[ "$MINIO_PASSWORD" = "LegacyMinioPassword777" ]
+
+printf 'SuperSenha@MNO#2026' | setupmno_vault_set "postgres_password"
 
 # 5. Exportação para Docker Secret via mock docker CLI (stdin, zero argumento plaintext)
 mock_bin="$test_dir/bin"

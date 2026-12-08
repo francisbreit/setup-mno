@@ -492,10 +492,16 @@ if [[ "$criar_portainer" == "0" ]]; then
 
 dados_file="$HOME/dados_portainer/dados_portainer"
 
-if [[ -f "$dados_file" ]]; then
-PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1 || true
+if [ -z "$ADMIN_PASSWORD" ] && [[ -f "$dados_file" ]]; then
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+    ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+    ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+fi
+if [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ]; then
+    :
 STACK_NAME=$nome_app
 STACK_FILE_PATH="/root/$nome_app.yaml"
 

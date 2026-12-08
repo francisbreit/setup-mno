@@ -2432,16 +2432,21 @@ fi
 #
 if [[ ("$portainer_container" == "") ]]; then
 cd
+_portainer_vault_ok=0
 if declare -F setupmno_vault_save_portainer >/dev/null 2>&1; then
-    setupmno_vault_save_portainer "$dominio" "$usuariopt" "$senhapt" >/dev/null 2>&1 || true
+    if setupmno_vault_save_portainer "$dominio" "$usuariopt" "$senhapt" >/dev/null 2>&1 \
+        && setupmno_vault_redact_portainer_file "$HOME/dados_portainer/dados_portainer" >/dev/null 2>&1; then
+        _portainer_vault_ok=1
+    fi
     printf '%s' "$senhapt" | setupmno_vault_set "portainer_password" >/dev/null 2>&1 || true
     setupmno_vault_export_docker_secret "setupmno_portainer_password" "portainer_password" >/dev/null 2>&1 || true
 fi
-mkdir -p "$HOME/dados_portainer" >/dev/null 2>&1
-chmod 700 "$HOME/dados_portainer" >/dev/null 2>&1 || true
-tmp_portainer_file=$(mktemp "$HOME/dados_portainer/.dados_portainer.tmp.XXXXXX")
-chmod 600 "$tmp_portainer_file"
-cat > "$tmp_portainer_file" <<EOL
+if [ "$_portainer_vault_ok" -eq 0 ]; then
+    mkdir -p "$HOME/dados_portainer" >/dev/null 2>&1
+    chmod 700 "$HOME/dados_portainer" >/dev/null 2>&1 || true
+    tmp_portainer_file=$(mktemp "$HOME/dados_portainer/.dados_portainer.tmp.XXXXXX")
+    chmod 600 "$tmp_portainer_file"
+    cat > "$tmp_portainer_file" <<EOL
 [ PORTAINER ]
 
 Dominio do portainer: $dominio
@@ -2450,8 +2455,9 @@ Usuario: $usuariopt
 
 Senha: $senhapt
 EOL
-mv -f "$tmp_portainer_file" "$HOME/dados_portainer/dados_portainer"
-chmod 600 "$HOME/dados_portainer/dados_portainer" >/dev/null 2>&1 || true
+    mv -f "$tmp_portainer_file" "$HOME/dados_portainer/dados_portainer"
+    chmod 600 "$HOME/dados_portainer/dados_portainer" >/dev/null 2>&1 || true
+fi
 
 cd
 

@@ -170,16 +170,20 @@ cd
 
 mkdir -p ~/dados_minio
 chmod 700 ~/dados_minio 2>/dev/null || true
-tmp_minio_dados=$(mktemp ~/dados_minio/.dados_minio.tmp.XXXXXX)
-chmod 600 "$tmp_minio_dados"
-{
-    echo "MINIO_USER: $usuariominio"
-    echo "MINIO_PASSWORD: $senhaminio"
-    echo "MINIO_PUBLIC_URL: $publico"
-    echo "MINIO_ADMIN_URL: $painel"
-} > "$tmp_minio_dados"
-mv -f "$tmp_minio_dados" ~/dados_minio/dados_minio
-chmod 600 ~/dados_minio/dados_minio 2>/dev/null || true
+if ! declare -F setupmno_vault_save_minio >/dev/null 2>&1 \
+    || ! setupmno_vault_save_minio "minio_legacy" "$usuariominio" "$senhaminio" "$publico" "$painel" >/dev/null 2>&1 \
+    || ! setupmno_vault_redact_minio_file ~/dados_minio/dados_minio >/dev/null 2>&1; then
+    tmp_minio_dados=$(mktemp ~/dados_minio/.dados_minio.tmp.XXXXXX)
+    chmod 600 "$tmp_minio_dados"
+    {
+        echo "MINIO_USER: $usuariominio"
+        echo "MINIO_PASSWORD: $senhaminio"
+        echo "MINIO_PUBLIC_URL: $publico"
+        echo "MINIO_ADMIN_URL: $painel"
+    } > "$tmp_minio_dados"
+    mv -f "$tmp_minio_dados" ~/dados_minio/dados_minio
+    chmod 600 ~/dados_minio/dados_minio 2>/dev/null || true
+fi
 
 clear
 #
@@ -752,19 +756,14 @@ chmod 600 $nome_app.yaml 2>/dev/null || true
         PORTAINER_URL=""
         ADMIN_USERNAME=""
         ADMIN_PASSWORD=""
-        if declare -F setupmno_vault_get_portainer >/dev/null 2>&1; then
-            PORTAINER_URL=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
-            ADMIN_USERNAME=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
-            ADMIN_PASSWORD=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
+        [ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+        declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1 || true
+        if [ -z "$ADMIN_PASSWORD" ] && [[ -f "$dados_file" ]]; then
+            PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+            ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+            ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
         fi
-        if [ -z "$PORTAINER_URL" ] || [ -z "$ADMIN_USERNAME" ] || [ -z "$ADMIN_PASSWORD" ]; then
-            if [[ -f "$dados_file" ]]; then
-                PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-                ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-                ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
-            fi
-        fi
-        if [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ]; then
+        if [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ] && [ "$ADMIN_PASSWORD" != "[PROTEGIDO_NO_COFRE_AES256]" ]; then
             STACK_NAME=$nome_app
             STACK_FILE_PATH="/root/$nome_app.yaml"
         else

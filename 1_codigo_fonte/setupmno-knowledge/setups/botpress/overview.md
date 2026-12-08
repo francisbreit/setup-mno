@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Botpress no Setup MNO",
   "setupId": "botpress",
-  "setupVersion": "7.50.1",
+  "setupVersion": "7.50.2",
   "architectures": [
     "amd64"
   ],

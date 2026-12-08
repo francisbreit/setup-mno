@@ -157,11 +157,17 @@ while true ; do
 done
 
 cd
-mkdir -p ~/dados_minio
-echo "MINIO_USER: $usuariominio" > ~/dados_minio/dados_minio
-echo "MINIO_PASSWORD: $senhaminio" >> ~/dados_minio/dados_minio
-echo "MINIO_PUBLIC_URL: $publico" >> ~/dados_minio/dados_minio
-echo "MINIO_ADMIN_URL: $painel" >> ~/dados_minio/dados_minio
+mkdir -p ~/dados_minio && chmod 700 ~/dados_minio 2>/dev/null || true
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+if declare -F setupmno_vault_save_minio >/dev/null 2>&1 && setupmno_vault_save_minio "minio_legacy" "$usuariominio" "$senhaminio" "$publico" "$painel" >/dev/null 2>&1 && setupmno_vault_redact_minio_file ~/dados_minio/dados_minio >/dev/null 2>&1; then
+    :
+else
+    echo "MINIO_USER: $usuariominio" > ~/dados_minio/dados_minio
+    echo "MINIO_PASSWORD: $senhaminio" >> ~/dados_minio/dados_minio
+    echo "MINIO_PUBLIC_URL: $publico" >> ~/dados_minio/dados_minio
+    echo "MINIO_ADMIN_URL: $painel" >> ~/dados_minio/dados_minio
+    chmod 600 ~/dados_minio/dados_minio 2>/dev/null || true
+fi
 
  fi
 
@@ -169,11 +175,17 @@ echo "MINIO_ADMIN_URL: $painel" >> ~/dados_minio/dados_minio
 
 # Verificar e carregar dados do Minio
 dados_minio_file="$HOME/dados_minio/dados_minio"
-if [[ -f "$dados_minio_file" ]]; then
+MINIO_USER=""; MINIO_PASSWORD=""; MINIO_PUBLIC_URL=""; MINIO_ADMIN_URL=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+declare -F setupmno_vault_load_minio_env >/dev/null 2>&1 && setupmno_vault_load_minio_env >/dev/null 2>&1 || true
+if [ -z "$MINIO_PASSWORD" ] && [[ -f "$dados_minio_file" ]]; then
     MINIO_USER=$(grep "MINIO_USER:" "$dados_minio_file" | awk '{print $2}')
     MINIO_PASSWORD=$(grep "MINIO_PASSWORD:" "$dados_minio_file" | awk '{print $2}')
     MINIO_PUBLIC_URL=$(grep "MINIO_PUBLIC_URL:" "$dados_minio_file" | awk '{print $2}')
     MINIO_ADMIN_URL=$(grep "MINIO_ADMIN_URL:" "$dados_minio_file" | awk '{print $2}')
+fi
+if [ -n "$MINIO_USER" ] && [ -n "$MINIO_PASSWORD" ] && [ "$MINIO_PASSWORD" != "[PROTEGIDO_NO_COFRE_AES256]" ]; then
+    :
 else
     whiptail --title "$(_t "app.c.t_err" "Erro")" --msgbox "Minio instalado, mas os dados de acesso não foram encontrados. A presente instalação acessa credenciais pré-gravadas em uma pasta. Se sua instalação não é recente, pode ser que o Setup-MNO não criou esta pasta. Use outro template de instalação sem o Minio. Digite enter para abortar a instalação." 15 60
     exit 0
@@ -861,10 +873,16 @@ EOL
         echo -e "XXX\n13\nCRIANDO STACK NO PORTAINER 3/4  \nXXX"
         # Configurações para criação via Portainer
         dados_file="$HOME/dados_portainer/dados_portainer"
-        if [[ -f "$dados_file" ]]; then
-            PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
+        PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+        [ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+        declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1 || true
+        if [ -z "$ADMIN_PASSWORD" ] && [[ -f "$dados_file" ]]; then
+            PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
             ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
             ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+        fi
+        if [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ]; then
+    :
             STACK_NAME=$nome_app2
             STACK_FILE_PATH="/root/$nome_app2.yaml"
         else
@@ -1778,9 +1796,13 @@ dados_file="$HOME/dados_portainer/dados_portainer"
 # Verifica se o arquivo existe
 if [[ -f "$dados_file" ]]; then
     # Coleta as informações do arquivo
-PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+if ! declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 || ! setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+    ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+    ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+fi
 STACK_NAME=$nome_app_evoai-redis
 STACK_FILE_PATH="/root/$nome_app_evoai-redis.yaml"
 
@@ -1983,9 +2005,13 @@ dados_file="$HOME/dados_portainer/dados_portainer"
 # Verifica se o arquivo existe
 if [[ -f "$dados_file" ]]; then
     # Coleta as informações do arquivo
-PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+if ! declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 || ! setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+    ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+    ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+fi
 STACK_NAME=$nome_evo_redis
 STACK_FILE_PATH="/root/$nome_evo_redis.yaml"
 
@@ -2291,9 +2317,13 @@ dados_file="$HOME/dados_portainer/dados_portainer"
 # Verifica se o arquivo existe
 if [[ -f "$dados_file" ]]; then
     # Coleta as informações do arquivo
-PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+if ! declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 || ! setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+    ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+    ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+fi
 STACK_NAME=$nome_app_evoai
 STACK_FILE_PATH="/root/$nome_app_evoai.yaml"
 
@@ -2677,9 +2707,13 @@ dados_file="$HOME/dados_portainer/dados_portainer"
 # Verifica se o arquivo existe
 if [[ -f "$dados_file" ]]; then
     # Coleta as informações do arquivo
-PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+if ! declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 || ! setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+    ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+    ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+fi
 STACK_NAME=$nome_app_evolution
 STACK_FILE_PATH="/root/$nome_app_evolution.yaml"
 

@@ -2331,11 +2331,16 @@ EOL
     fi
     if [ "$criar_portainer" = "0" ]; then
         dados_file="$HOME/dados_portainer/dados_portainer"
-        [ -f "$dados_file" ] || fail_install 80 "CREDENCIAIS DO PORTAINER NÃO ENCONTRADAS" "Arquivo não encontrado: $dados_file"
-        PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
-        ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2- | xargs)
-        ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2- | xargs)
-        [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ] ||
+        PORTAINER_URL=""; ADMIN_USERNAME=""; ADMIN_PASSWORD=""
+        [ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+        declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1 || true
+        if [ -z "$ADMIN_PASSWORD" ]; then
+            [ -f "$dados_file" ] || fail_install 80 "CREDENCIAIS DO PORTAINER NÃO ENCONTRADAS" "Arquivo não encontrado: $dados_file"
+            PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2- | xargs)
+            ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2- | xargs)
+            ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2- | xargs)
+        fi
+        [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ] && [ "$ADMIN_PASSWORD" != "[PROTEGIDO_NO_COFRE_AES256]" ] ||
             fail_install 81 "CREDENCIAIS DO PORTAINER INVÁLIDAS" "Credenciais do Portainer inválidas."
 
         auth_payload="$work_dir/portainer-auth-payload.json"

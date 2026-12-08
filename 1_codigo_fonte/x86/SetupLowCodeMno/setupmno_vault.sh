@@ -164,6 +164,13 @@ setupmno_vault_save_portainer() {
         "$domain" "$user" "$password" | setupmno_vault_set "portainer"
 }
 
+SETUPMNO_VAULT_REDACTED="[PROTEGIDO_NO_COFRE_AES256]"
+
+_setupmno_vault_is_placeholder() {
+    local val="${1:-}"
+    [ -z "$val" ] || [ "$val" = "$SETUPMNO_VAULT_REDACTED" ] || [ "$val" = "[PROTEGIDO NO COFRE AES-256]" ]
+}
+
 _setupmno_vault_import_legacy_portainer() {
     local legacy_file="${1:-${SETUPMNO_CONTROL_PORTAINER_CREDENTIALS:-${HOME:-/root}/dados_portainer/dados_portainer}}"
     local domain user password
@@ -171,8 +178,48 @@ _setupmno_vault_import_legacy_portainer() {
     domain=$(awk -F: '/^Dominio do portainer:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
     user=$(awk -F: '/^Usuario:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
     password=$(awk -F: '/^Senha:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
-    [ -n "$domain" ] && [ -n "$user" ] && [ -n "$password" ] || return 1
+    [ -n "$domain" ] && [ -n "$user" ] || return 1
+    ! _setupmno_vault_is_placeholder "$password" || return 1
     setupmno_vault_save_portainer "$domain" "$user" "$password"
+}
+
+setupmno_vault_redact_portainer_file() {
+    local target_file="${1:-${HOME:-/root}/dados_portainer/dados_portainer}"
+    local v_dom v_usr v_pwd tmp_file
+    v_dom=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
+    v_usr=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
+    v_pwd=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
+    [ -n "$v_dom" ] && [ -n "$v_usr" ] && ! _setupmno_vault_is_placeholder "$v_pwd" || return 1
+
+    mkdir -p "$(dirname "$target_file")" 2>/dev/null || return 1
+    chmod 700 "$(dirname "$target_file")" 2>/dev/null || true
+    tmp_file=$(mktemp "$(dirname "$target_file")/.dados_portainer.tmp.XXXXXX") || return 1
+    chmod 600 "$tmp_file" || { rm -f "$tmp_file"; return 1; }
+    cat > "$tmp_file" <<EOL
+[ PORTAINER ]
+
+Dominio do portainer: $v_dom
+
+Usuario: $v_usr
+
+Senha: $SETUPMNO_VAULT_REDACTED
+EOL
+    mv -f "$tmp_file" "$target_file" || { rm -f "$tmp_file"; return 1; }
+    chmod 600 "$target_file" 2>/dev/null || true
+}
+
+setupmno_vault_load_portainer_env() {
+    local d u p
+    d=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
+    u=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
+    p=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
+    if [ -n "$d" ] && [ -n "$u" ] && ! _setupmno_vault_is_placeholder "$p"; then
+        PORTAINER_URL="$d"
+        ADMIN_USERNAME="$u"
+        ADMIN_PASSWORD="$p"
+        return 0
+    fi
+    return 1
 }
 
 setupmno_vault_get_portainer() {
@@ -193,9 +240,77 @@ setupmno_vault_get_portainer() {
 
 setupmno_vault_save_minio() {
     local vault_id="$1" user="$2" password="$3" public_url="$4" admin_url="$5"
-    [ -n "$vault_id" ] && [ -n "$user" ] && [ -n "$password" ] || return 1
+    [ -n "$vault_id" ] && [ -n "$user" ] && ! _setupmno_vault_is_placeholder "$password" || return 1
     printf 'MINIO_USER=%s\nMINIO_PASSWORD=%s\nMINIO_PUBLIC_URL=%s\nMINIO_ADMIN_URL=%s\n' \
         "$user" "$password" "$public_url" "$admin_url" | setupmno_vault_set "$vault_id"
+}
+
+_setupmno_vault_import_legacy_minio() {
+    local legacy_file="${1:-${SETUPMNO_LEGACY_MINIO_FILE:-${HOME:-/root}/dados_minio/dados_minio}}"
+    local u p pub adm
+    [ -f "$legacy_file" ] && [ ! -L "$legacy_file" ] || return 1
+    u=$(awk -F: '/^MINIO_USER:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
+    p=$(awk -F: '/^MINIO_PASSWORD:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
+    pub=$(awk -F: '/^MINIO_PUBLIC_URL:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
+    adm=$(awk -F: '/^MINIO_ADMIN_URL:/ {sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit}' "$legacy_file")
+    [ -n "$u" ] && ! _setupmno_vault_is_placeholder "$p" || return 1
+    setupmno_vault_save_minio "minio_legacy" "$u" "$p" "$pub" "$adm"
+}
+
+setupmno_vault_redact_minio_file() {
+    local target_file="${1:-${HOME:-/root}/dados_minio/dados_minio}"
+    local payload u p pub adm tmp_file
+    payload=$(setupmno_vault_get "minio_legacy" 2>/dev/null || true)
+    [ -n "$payload" ] || return 1
+    u=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_USER")
+    p=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_PASSWORD")
+    pub=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_PUBLIC_URL")
+    adm=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_ADMIN_URL")
+    [ -n "$u" ] && ! _setupmno_vault_is_placeholder "$p" || return 1
+
+    mkdir -p "$(dirname "$target_file")" 2>/dev/null || return 1
+    chmod 700 "$(dirname "$target_file")" 2>/dev/null || true
+    tmp_file=$(mktemp "$(dirname "$target_file")/.dados_minio.tmp.XXXXXX") || return 1
+    chmod 600 "$tmp_file" || { rm -f "$tmp_file"; return 1; }
+    {
+        printf 'MINIO_USER: %s\n' "$u"
+        printf 'MINIO_PASSWORD: %s\n' "$SETUPMNO_VAULT_REDACTED"
+        printf 'MINIO_PUBLIC_URL: %s\n' "$pub"
+        printf 'MINIO_ADMIN_URL: %s\n' "$adm"
+    } > "$tmp_file"
+    mv -f "$tmp_file" "$target_file" || { rm -f "$tmp_file"; return 1; }
+    chmod 600 "$target_file" 2>/dev/null || true
+}
+
+setupmno_vault_load_minio_env() {
+    local payload u p pub adm sdir latest_enc=""
+    if setupmno_vault_has "minio_legacy"; then
+        payload=$(setupmno_vault_get "minio_legacy" 2>/dev/null || true)
+    else
+        sdir=$(_setupmno_vault_secrets_dir)
+        if [ -d "$sdir" ]; then
+            latest_enc=$(ls -1t "$sdir"/minio_*.enc 2>/dev/null | head -n1 || true)
+            if [ -n "$latest_enc" ]; then
+                local kname
+                kname=$(basename "$latest_enc" .enc)
+                payload=$(setupmno_vault_get "$kname" 2>/dev/null || true)
+            fi
+        fi
+    fi
+    if [ -z "${payload:-}" ] && _setupmno_vault_import_legacy_minio; then
+        payload=$(setupmno_vault_get "minio_legacy" 2>/dev/null || true)
+    fi
+    [ -n "${payload:-}" ] || return 1
+    u=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_USER")
+    p=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_PASSWORD")
+    pub=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_PUBLIC_URL")
+    adm=$(printf '%s\n' "$payload" | _setupmno_vault_kv_extract "MINIO_ADMIN_URL")
+    [ -n "$u" ] && ! _setupmno_vault_is_placeholder "$p" || return 1
+    MINIO_USER="$u"
+    MINIO_PASSWORD="$p"
+    [ -n "$pub" ] && MINIO_PUBLIC_URL="$pub"
+    [ -n "$adm" ] && MINIO_ADMIN_URL="$adm"
+    return 0
 }
 
 setupmno_vault_save_file_blob() {
@@ -209,7 +324,8 @@ setupmno_vault_migrate_legacy() {
     local minio_file="${SETUPMNO_LEGACY_MINIO_FILE:-${HOME:-/root}/dados_minio/dados_minio}"
     local cf_file="${SETUPMNO_LEGACY_CLOUDFLARE_FILE:-/root/.cloudflared_config/cloudflare_credentials}"
     local pgbouncer_dir="${SETUPMNO_PGBOUNCER_DIR:-/etc/pgbouncer}"
-    local migrated=0
+    local home_dir="${SETUPMNO_LEGACY_HOME_DIR:-${HOME:-/root}}"
+    local migrated=0 pg_pw=""
 
     setupmno_vault_init || return 1
 
@@ -219,13 +335,19 @@ setupmno_vault_migrate_legacy() {
         if _setupmno_vault_import_legacy_portainer "$portainer_file"; then
             migrated=$((migrated + 1))
         fi
+        if [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ] && setupmno_vault_has "portainer"; then
+            setupmno_vault_redact_portainer_file "$portainer_file" >/dev/null 2>&1 || true
+        fi
     fi
 
     if [ -f "$minio_file" ] && [ ! -L "$minio_file" ]; then
         chmod 700 "$(dirname "$minio_file")" 2>/dev/null || true
         chmod 600 "$minio_file" 2>/dev/null || true
-        if setupmno_vault_save_file_blob "minio_legacy" "$minio_file"; then
+        if _setupmno_vault_import_legacy_minio "$minio_file"; then
             migrated=$((migrated + 1))
+        fi
+        if [ "${SETUPMNO_VAULT_KEEP_PLAINTEXT:-0}" != "1" ] && setupmno_vault_has "minio_legacy"; then
+            setupmno_vault_redact_minio_file "$minio_file" >/dev/null 2>&1 || true
         fi
     fi
 
@@ -237,6 +359,20 @@ setupmno_vault_migrate_legacy() {
         fi
     fi
 
+    if [ -f "$home_dir/postgres.yaml" ] && [ ! -L "$home_dir/postgres.yaml" ]; then
+        chmod 600 "$home_dir/postgres.yaml" 2>/dev/null || true
+        if ! setupmno_vault_has "postgres_password"; then
+            pg_pw=$(sed -n 's/^[[:space:]]*-[[:space:]]*POSTGRES_PASSWORD=\(.*\)$/\1/p' "$home_dir/postgres.yaml" | head -n1 | tr -d '\r')
+            if [ -n "$pg_pw" ]; then
+                printf '%s' "$pg_pw" | setupmno_vault_set "postgres_password" && migrated=$((migrated + 1))
+            fi
+        fi
+    fi
+
+    for yml in "$home_dir"/*.yaml; do
+        [ -f "$yml" ] && [ ! -L "$yml" ] && chmod 600 "$yml" 2>/dev/null || true
+    done
+
     if [ -d "$pgbouncer_dir" ] && [ ! -L "$pgbouncer_dir" ]; then
         chmod 700 "$pgbouncer_dir" 2>/dev/null || true
         [ -f "$pgbouncer_dir/pgbouncer.ini" ] && chmod 600 "$pgbouncer_dir/pgbouncer.ini" 2>/dev/null || true
@@ -244,6 +380,124 @@ setupmno_vault_migrate_legacy() {
     fi
 
     printf '%d\n' "$migrated"
+}
+
+setupmno_vault_check_legacy_stacks() {
+    local issues=""
+    command -v docker >/dev/null 2>&1 || return 0
+    [ "$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)" = "active" ] || return 0
+
+    if docker service inspect postgres_postgres >/dev/null 2>&1; then
+        if docker service inspect -f '{{json .Endpoint.Ports}}' postgres_postgres 2>/dev/null | grep -q '"PublishedPort":5432'; then
+            issues="${issues}postgres_port_5432,"
+        fi
+        if docker service inspect -f '{{json .Spec.TaskTemplate.ContainerSpec.Env}}' postgres_postgres 2>/dev/null | grep -q 'POSTGRES_PASSWORD='; then
+            issues="${issues}postgres_env_password,"
+        fi
+    fi
+    if docker service inspect traefik_traefik >/dev/null 2>&1; then
+        if ! docker service ls -q --filter "name=socket_proxy_socket-proxy" 2>/dev/null | grep -q .; then
+            issues="${issues}traefik_no_socket_proxy,"
+        fi
+    fi
+
+    issues="${issues%,}"
+    if [ -n "$issues" ]; then
+        printf 'LEGACY_STACKS_DETECTED=%s\n' "$issues"
+        return 10
+    fi
+    printf 'STACKS_HARDENED_OK\n'
+    return 0
+}
+
+setupmno_vault_harden_stacks() {
+    command -v docker >/dev/null 2>&1 || { printf 'ERRO: docker indisponível.\n' >&2; return 1; }
+    [ "$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null || true)" = "active" ] || {
+        printf 'ERRO: Docker Swarm não está ativo.\n' >&2
+        return 1
+    }
+    setupmno_vault_init || return 1
+
+    # 1. Socket Proxy para Traefik (se Traefik existir e proxy estiver ausente)
+    if docker service inspect traefik_traefik >/dev/null 2>&1 && ! docker service ls -q --filter "name=socket_proxy_socket-proxy" 2>/dev/null | grep -q .; then
+        if ! docker network inspect socket_proxy >/dev/null 2>&1; then
+            docker network create --driver=overlay --internal --opt encrypted socket_proxy >/dev/null 2>&1 || \
+            docker network create --driver=overlay --internal socket_proxy >/dev/null 2>&1 || return 1
+        fi
+        local sp_yaml
+        sp_yaml=$(mktemp /tmp/setupmno_sp.XXXXXX.yaml)
+        chmod 600 "$sp_yaml"
+        cat > "$sp_yaml" <<'EOL'
+version: '3.7'
+services:
+  socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.4.2@sha256:1f3a6f303320723d199d2316a3e82b2e2685d86c275d5e3deeaf182573b47476
+    environment:
+      CONTAINERS: "1"
+      SERVICES: "1"
+      TASKS: "1"
+      NETWORKS: "1"
+      NODES: "1"
+      INFO: "1"
+      VERSION: "1"
+      EVENTS: "1"
+      POST: "0"
+      EXEC: "0"
+      SECRETS: "0"
+      CONFIGS: "0"
+      VOLUMES: "0"
+      IMAGES: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      SYSTEM: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - socket_proxy
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 128M
+networks:
+  socket_proxy:
+    external: true
+EOL
+        docker stack deploy --prune -c "$sp_yaml" socket_proxy >/dev/null
+        rm -f "$sp_yaml"
+        for _w in $(seq 1 20); do
+            _rep=$(docker service ls --filter "name=socket_proxy_socket-proxy" --format '{{.Replicas}}' 2>/dev/null | head -n1)
+            [[ "$_rep" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] && break
+            sleep 2
+        done
+        docker service update --network-add socket_proxy traefik_traefik >/dev/null 2>&1 || true
+        printf '✅ Socket Proxy implantado e anexado à rede do Traefik.\n'
+    fi
+
+    # 2. PostgreSQL: fechar porta 5432 e migrar para Docker Secret
+    if docker service inspect postgres_postgres >/dev/null 2>&1; then
+        local pg_env_pw=""
+        pg_env_pw=$(docker service inspect -f '{{range .Spec.TaskTemplate.ContainerSpec.Env}}{{println .}}{{end}}' postgres_postgres 2>/dev/null | sed -n 's/^POSTGRES_PASSWORD=//p' | head -n1 || true)
+        if [ -n "$pg_env_pw" ]; then
+            printf '%s' "$pg_env_pw" | setupmno_vault_set "postgres_password"
+        fi
+        if setupmno_vault_has "postgres_password"; then
+            setupmno_vault_export_docker_secret "setupmno_postgres_password" "postgres_password" || true
+            local pg_args=()
+            docker service inspect -f '{{json .Endpoint.Ports}}' postgres_postgres 2>/dev/null | grep -q '"PublishedPort":5432' && pg_args+=(--publish-rm 5432)
+            docker service inspect -f '{{json .Spec.TaskTemplate.ContainerSpec.Secrets}}' postgres_postgres 2>/dev/null | grep -q 'setupmno_postgres_password' || pg_args+=(--secret-add source=setupmno_postgres_password,target=postgres_password)
+            [ -n "$pg_env_pw" ] && pg_args+=(--env-add POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password --env-rm POSTGRES_PASSWORD)
+            if [ "${#pg_args[@]}" -gt 0 ]; then
+                docker service update "${pg_args[@]}" postgres_postgres >/dev/null
+                printf '✅ PostgreSQL blindado (porta 5432 fechada e Docker Secret aplicado).\n'
+            fi
+        fi
+    fi
 }
 
 setupmno_vault_status() {
@@ -275,6 +529,12 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
             printf 'VAULT_MIGRATED entries=%s\n' "$count"
             setupmno_vault_status
             ;;
+        --check-stacks)
+            setupmno_vault_check_legacy_stacks
+            ;;
+        --harden-stacks)
+            setupmno_vault_harden_stacks
+            ;;
         --set)
             [ -n "${2:-}" ] || { printf 'Uso: --set <chave> < arquivo\n' >&2; exit 2; }
             setupmno_vault_set "$2"
@@ -296,7 +556,9 @@ if [ "${BASH_SOURCE[0]}" = "${0}" ]; then
 Setup MNO Vault (AES-256-CBC + PBKDF2)
   --init                              Inicializa o cofre e a chave mestra (0700/0600)
   --status                            Mostra estado e permissões do cofre sem exibir segredos
-  --migrate                           Importa credenciais legadas para o cofre e restringe permissões
+  --migrate                           Importa credenciais legadas, redige senhas em claro e trava permissões
+  --check-stacks                      Verifica se stacks Swarm legadas expõem porta 5432 ou docker.sock
+  --harden-stacks                     Aplica Secrets, Socket Proxy e fechamento da porta 5432 em stacks existentes
   --set <chave>                       Criptografa conteúdo lido via stdin em <chave>.enc
   --has <chave>                       Retorna 0 se a entrada criptografada existir
   --portainer-field <dominio|usuario|senha>

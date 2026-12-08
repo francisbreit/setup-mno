@@ -387,10 +387,16 @@ echo -e "XXX\n70\nINICIANDO DEPLOY... \nXXX"
 
 if [[ "$criar_portainer" == "0" ]]; then
     dados_file="$HOME/dados_portainer/dados_portainer"
-    if [[ -f "$dados_file" ]]; then
+    P_URL=""; P_USER=""; P_PASS=""
+    [ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh >/dev/null 2>&1 || true
+    if declare -F setupmno_vault_load_portainer_env >/dev/null 2>&1 && setupmno_vault_load_portainer_env >/dev/null 2>&1; then
+        P_URL="$PORTAINER_URL"; P_USER="$ADMIN_USERNAME"; P_PASS="$ADMIN_PASSWORD"
+    elif [[ -f "$dados_file" ]]; then
         P_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
         P_USER=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
         P_PASS=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+    fi
+    if [[ -n "$P_URL" && -n "$P_USER" && -n "$P_PASS" && "$P_PASS" != "[PROTEGIDO_NO_COFRE_AES256]" ]]; then
         
         TOKEN=$(curl -sS -X POST "https://$P_URL/api/auth" -H "Content-Type: application/json" -d "{\"username\": \"$P_USER\", \"password\": \"$P_PASS\"}" | jq -r '.jwt')
         if [[ "$TOKEN" != "null" && -n "$TOKEN" ]]; then

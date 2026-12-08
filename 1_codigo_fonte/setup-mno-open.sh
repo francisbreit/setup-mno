@@ -5,7 +5,7 @@
 # ==============================================================================
 set -e
 
-VERSIONSETUP="7.50.1"
+VERSIONSETUP="7.50.2"
 
 # Cores
 amarelo="\e[33m"
@@ -451,6 +451,18 @@ setupmno_bs_t() {
         en:sig_verify_err) tpl='❌ Cryptographic signature verification failed! Aborting.' ;;
         es:sig_verify_err) tpl='❌ ¡Falló la verificación de firma criptográfica! Abortando.' ;;
         *:sig_verify_err) tpl='❌ Falha na verificação da assinatura criptográfica! Abortando.' ;;
+
+        en:vault_migrating) tpl='🔐 Migrating host credentials to encrypted AES-256 Vault...' ;;
+        es:vault_migrating) tpl='🔐 Migrando credenciales del servidor a la Bóveda Cifrada AES-256...' ;;
+        *:vault_migrating) tpl='🔐 Migrando credenciais do servidor para o Cofre Criptografado AES-256...' ;;
+
+        en:vault_migrated_ok) tpl='✅ Vault synchronized (%s entries migrated/protected, 0700/0600 permissions applied).' ;;
+        es:vault_migrated_ok) tpl='✅ Bóveda sincronizada (%s entradas migradas/protegidas, permisos 0700/0600 aplicados).' ;;
+        *:vault_migrated_ok) tpl='✅ Cofre sincronizado (%s registros migrados/protegidos, permissões 0700/0600 aplicadas).' ;;
+
+        en:legacy_stacks_warn) tpl='⚠️ Legacy running Docker stacks detected (%s). Run: bash /root/SetupLowCodeMno/setupmno_vault.sh --harden-stacks' ;;
+        es:legacy_stacks_warn) tpl='⚠️ Stacks Docker antiguas detectadas (%s). Ejecute: bash /root/SetupLowCodeMno/setupmno_vault.sh --harden-stacks' ;;
+        *:legacy_stacks_warn) tpl='⚠️ Stacks Docker antigas detectadas (%s). Execute: bash /root/SetupLowCodeMno/setupmno_vault.sh --harden-stacks' ;;
 
         *) tpl="$key" ;;
     esac
@@ -1092,6 +1104,20 @@ fi
 echo -e "${amarelo}$(setupmno_bs_t perms_cfg)${reset}"
 chmod +x "$TARGET_DIR"/*.sh 2>/dev/null || true
 ln -sf "$TARGET_DIR/install.sh" "$TARGET_DIR/install"
+
+# Migrar e blindar credenciais legadas automaticamente ao instalar/atualizar
+if [ -f "$TARGET_DIR/setupmno_vault.sh" ] && [ ! -L "$TARGET_DIR/setupmno_vault.sh" ]; then
+    echo -e "${amarelo}$(setupmno_bs_t vault_migrating)${reset}"
+    VAULT_MIG_COUNT=$(bash -c '. "$1"; setupmno_vault_migrate_legacy' _ "$TARGET_DIR/setupmno_vault.sh" 2>/dev/null || printf '0')
+    echo -e "${verde}$(setupmno_bs_t vault_migrated_ok "${VAULT_MIG_COUNT:-0}")${reset}"
+    LEGACY_STACK_REPORT=$(bash "$TARGET_DIR/setupmno_vault.sh" --check-stacks 2>/dev/null || true)
+    case "$LEGACY_STACK_REPORT" in
+        LEGACY_STACKS_DETECTED=*)
+            LEGACY_STACK_LIST="${LEGACY_STACK_REPORT#LEGACY_STACKS_DETECTED=}"
+            echo -e "${amarelo}$(setupmno_bs_t legacy_stacks_warn "$LEGACY_STACK_LIST")${reset}"
+            ;;
+    esac
+fi
 
 # Inicializar ou reparar o estado do plano para o Setup MNO Open-Source
 TRIAL_DIR="$TARGET_DIR/.meu_app_trial"

@@ -68,6 +68,7 @@ if grep -Ehv '^[[:space:]]*(#|echo[[:space:]])' "$bootstrap_open" "$repo_root/2_
 fi
 grep -Fq -- "--proto '=https' --tlsv1.2" "$bootstrap_open" || fail "Bootstrap sem fixação TLS 1.2+ no download."
 grep -Fq 'mktemp -d /tmp/setupmno_download.XXXXXX' "$bootstrap_open" || fail "Bootstrap sem diretório temporário seguro (mktemp)."
+grep -Fq 'setupmno_vault_migrate_legacy' "$bootstrap_open" || fail "Bootstrap sem migração automática do Cofre ao atualizar."
 
 # 5. Testes funcionais de segurança de arquivo (path traversal, symlink escape, zip traversal)
 extract_function() {
@@ -212,8 +213,22 @@ for arch_check in x86 arm; do
     ! grep -Fq 'chmod 644 /etc/pgbouncer/*' "$ds" || fail "$arch_check/dockerswarm.sh ainda usa chmod 644 /etc/pgbouncer/*."
     ! grep -Fq 'DB_PASSWORD=$postgres_senha' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe DB_PASSWORD no PgBouncer."
     grep -Fq 'setupmno_pgbouncer_ini' "$ds" || fail "$arch_check/dockerswarm.sh sem Docker Secret setupmno_pgbouncer_ini."
+    grep -Fq 'setupmno_vault_redact_portainer_file' "$ds" || fail "$arch_check/dockerswarm.sh sem redação de dados_portainer."
     grep -Fq 'MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_root_password' "$mn" || fail "$arch_check/minio.sh sem MINIO_ROOT_PASSWORD_FILE."
     ! grep -Fq 'MINIO_ROOT_PASSWORD=$senhaminio' "$mn" || fail "$arch_check/minio.sh ainda expõe MINIO_ROOT_PASSWORD em env."
+    for reader_file in "$source_root/$arch_check/SetupLowCodeMno/"*.sh; do
+        rbase=$(basename "$reader_file")
+        [ "$rbase" = "setupmno_vault.sh" ] && continue
+        [ "$rbase" = "setupmno_control.sh" ] && continue
+        # navidrome.sh preserva hash canônico selado pela evidência oficial 2026-08-14 até nova homologação
+        [ "$rbase" = "navidrome.sh" ] && continue
+        if grep -Fq 'ADMIN_PASSWORD=$(grep "Senha:"' "$reader_file" && ! grep -Eq 'setupmno_vault_(load_portainer_env|get_portainer)' "$reader_file"; then
+            fail "$arch_check/$rbase lê dados_portainer sem suporte ao Cofre."
+        fi
+        if grep -Fq 'MINIO_PASSWORD=$(grep "MINIO_PASSWORD:"' "$reader_file" && ! grep -Eq 'setupmno_vault_(load_minio_env|save_minio)' "$reader_file"; then
+            fail "$arch_check/$rbase lê dados_minio sem suporte ao Cofre."
+        fi
+    done
 
     ! grep -Eq '^[[:space:]]*-[[:space:]]*5432:5432' "$ds" || fail "$arch_check/dockerswarm.sh ainda publica porta 5432:5432 do PostgreSQL."
     grep -Fq -- '--providers.docker.endpoint=tcp://socket_proxy_socket-proxy:2375' "$ds" || fail "$arch_check/dockerswarm.sh sem endpoint Socket Proxy para Traefik."

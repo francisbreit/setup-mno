@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Dozzle no Setup MNO",
   "setupId": "dozzle",
-  "setupVersion": "7.50.1",
+  "setupVersion": "7.50.2",
   "architectures": [
     "amd64",
     "arm64"

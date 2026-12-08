@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "Langflow no Setup MNO",
   "setupId": "langflow",
-  "setupVersion": "7.50.1",
+  "setupVersion": "7.50.2",
   "architectures": ["amd64"],
   "category": "overview",
   "status": "reviewed",

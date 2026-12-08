@@ -7,7 +7,7 @@
   "documentType": "setup",
   "title": "ToolJet no Setup MNO",
   "setupId": "tooljet",
-  "setupVersion": "7.50.1",
+  "setupVersion": "7.50.2",
   "architectures": [
     "amd64"
   ],
