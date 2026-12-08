@@ -32,6 +32,9 @@ jobs:
         run: |
           command -v bash curl openssl tar unzip sha256sum python3 node
 
+      - name: Run Vault Encryption & Docker Secrets Tests
+        run: bash 1_codigo_fonte/setupmno-control/vault_test.sh
+
       - name: Run Security Boundary & Signing Gate
         run: bash 1_codigo_fonte/setupmno-control/security-boundary_test.sh
 

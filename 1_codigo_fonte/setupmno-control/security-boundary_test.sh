@@ -199,8 +199,22 @@ for f in "$arm_dir"/*.sh; do
     [ -f "$x86_dir/$base" ] || fail "Script $base existe em arm mas está ausente em x86."
 done
 
+# 7b. Blindagem Etapa 2 (Docker Secrets + Cofre Criptografado em x86 e ARM)
+for arch_check in x86 arm; do
+    ds="$source_root/$arch_check/SetupLowCodeMno/dockerswarm.sh"
+    mn="$source_root/$arch_check/SetupLowCodeMno/minio.sh"
+    grep -Fq 'POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password' "$ds" || fail "$arch_check/dockerswarm.sh sem POSTGRES_PASSWORD_FILE."
+    ! grep -Fq 'POSTGRES_PASSWORD=$postgres_senha' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe POSTGRES_PASSWORD em env."
+    ! grep -Fq 'postgres_senhapostgres' "$ds" || fail "$arch_check/dockerswarm.sh ainda contém bug \$postgres_senhapostgres."
+    ! grep -Fq 'chmod 644 /etc/pgbouncer/*' "$ds" || fail "$arch_check/dockerswarm.sh ainda usa chmod 644 /etc/pgbouncer/*."
+    ! grep -Fq 'DB_PASSWORD=$postgres_senha' "$ds" || fail "$arch_check/dockerswarm.sh ainda expõe DB_PASSWORD no PgBouncer."
+    grep -Fq 'setupmno_pgbouncer_ini' "$ds" || fail "$arch_check/dockerswarm.sh sem Docker Secret setupmno_pgbouncer_ini."
+    grep -Fq 'MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_root_password' "$mn" || fail "$arch_check/minio.sh sem MINIO_ROOT_PASSWORD_FILE."
+    ! grep -Fq 'MINIO_ROOT_PASSWORD=$senhaminio' "$mn" || fail "$arch_check/minio.sh ainda expõe MINIO_ROOT_PASSWORD em env."
+done
+
 # Verificar script de segurança existente (read-only) e empacotadores
 bash -n "$repo_root/2_empacotador/gerar_distribuicao_opensource.sh"
 bash -n "$repo_root/2_empacotador/gerar_distribuicao.sh"
 
-printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok arch_specific=%d\n' "$arch_diffs"
+printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok secrets_vault=ok arch_specific=%d\n' "$arch_diffs"

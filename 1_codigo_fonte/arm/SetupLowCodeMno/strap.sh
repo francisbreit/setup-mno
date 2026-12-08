@@ -1,6 +1,7 @@
 #!/usr/bin/bash
 # STRAPI PRO — imagem própria gerada a partir do projeto oficial Strapi v5.
 [ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && [ ! -L /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh || true
 _t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 set -o pipefail
 
@@ -239,12 +240,22 @@ fi
 
 echo "XXX\n80\nPUBLICANDO STACK...\nXXX"
 if [ "$criar_portainer" = "0" ]; then
-  if [ ! -f "$HOME/dados_portainer/dados_portainer" ]; then
-    echo "Arquivo de credenciais do Portainer não encontrado em $HOME/dados_portainer/dados_portainer." > "$error_file"
-    echo "XXX\n100\nCREDENCIAIS DO PORTAINER NÃO ENCONTRADAS\nXXX"
-    exit 39
+  PORTAINER_URL=""
+  ADMIN_USERNAME=""
+  ADMIN_PASSWORD=""
+  if declare -F setupmno_vault_get_portainer >/dev/null 2>&1; then
+    PORTAINER_URL=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
+    ADMIN_USERNAME=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
+    ADMIN_PASSWORD=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
   fi
-  PORTAINER_URL=$(grep "Dominio do portainer:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs); ADMIN_USERNAME=$(grep "Usuario:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs); ADMIN_PASSWORD=$(grep "Senha:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs)
+  if [ -z "$PORTAINER_URL" ] || [ -z "$ADMIN_USERNAME" ] || [ -z "$ADMIN_PASSWORD" ]; then
+    if [ ! -f "$HOME/dados_portainer/dados_portainer" ]; then
+      echo "Arquivo de credenciais do Portainer não encontrado em $HOME/dados_portainer/dados_portainer." > "$error_file"
+      echo "XXX\n100\nCREDENCIAIS DO PORTAINER NÃO ENCONTRADAS\nXXX"
+      exit 39
+    fi
+    PORTAINER_URL=$(grep "Dominio do portainer:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs); ADMIN_USERNAME=$(grep "Usuario:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs); ADMIN_PASSWORD=$(grep "Senha:" "$HOME/dados_portainer/dados_portainer" | cut -d: -f2- | xargs)
+  fi
   TOKEN=$(curl -sk -X POST "https://$PORTAINER_URL/api/auth" -H 'Content-Type: application/json' -d "{\"username\":\"$ADMIN_USERNAME\",\"password\":\"$ADMIN_PASSWORD\"}" 2>>"$install_log" | jq -r .jwt 2>>"$install_log")
   if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
     echo "Falha ao autenticar no Portainer." > "$error_file"

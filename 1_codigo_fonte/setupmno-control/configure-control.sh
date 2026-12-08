@@ -383,11 +383,22 @@ portainer_request_ok() {
 }
 
 portainer_authenticate() {
-    local domain username password auth_file="$work_dir/portainer-auth.json"
-    [ -f "$portainer_credentials" ] && [ ! -L "$portainer_credentials" ] || return 1
-    domain=$(sed -n 's/^Dominio do portainer:[[:space:]]*//p' "$portainer_credentials" | head -n1)
-    username=$(sed -n 's/^Usuario:[[:space:]]*//p' "$portainer_credentials" | head -n1)
-    password=$(sed -n 's/^Senha:[[:space:]]*//p' "$portainer_credentials" | head -n1)
+    local domain="" username="" password="" auth_file="$work_dir/portainer-auth.json"
+    if [ -f "/root/SetupLowCodeMno/setupmno_vault.sh" ] && [ ! -L "/root/SetupLowCodeMno/setupmno_vault.sh" ]; then
+        # shellcheck disable=SC1091
+        . "/root/SetupLowCodeMno/setupmno_vault.sh" >/dev/null 2>&1 || true
+        if declare -F setupmno_vault_get_portainer >/dev/null 2>&1; then
+            domain=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
+            username=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
+            password=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
+        fi
+    fi
+    if [ -z "$domain" ] || [ -z "$username" ] || [ -z "$password" ]; then
+        [ -f "$portainer_credentials" ] && [ ! -L "$portainer_credentials" ] || return 1
+        domain=$(sed -n 's/^Dominio do portainer:[[:space:]]*//p' "$portainer_credentials" | head -n1)
+        username=$(sed -n 's/^Usuario:[[:space:]]*//p' "$portainer_credentials" | head -n1)
+        password=$(sed -n 's/^Senha:[[:space:]]*//p' "$portainer_credentials" | head -n1)
+    fi
     [ -n "$domain" ] && [ -n "$username" ] && [ -n "$password" ] || {
         unset password
         return 1

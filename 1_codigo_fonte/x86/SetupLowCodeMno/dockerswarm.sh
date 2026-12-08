@@ -42,6 +42,9 @@ setupmno_t() { local k="$1"; shift || true; printf '%s' "$k"; }
 for _i18n_lib in "/root/SetupLowCodeMno/i18n.sh" "$(dirname "${BASH_SOURCE[0]}")/i18n.sh"; do
     [ -f "$_i18n_lib" ] && [ ! -L "$_i18n_lib" ] && { source "$_i18n_lib"; break; }
 done
+for _vault_lib in "/root/SetupLowCodeMno/setupmno_vault.sh" "$(dirname "${BASH_SOURCE[0]}")/setupmno_vault.sh"; do
+    [ -f "$_vault_lib" ] && [ ! -L "$_vault_lib" ] && { source "$_vault_lib"; break; }
+done
 
 setupmno_apt() {
     env \
@@ -950,6 +953,7 @@ primary_tunnel_begin_automatic() {
 primary_tunnel_write_credentials() {
     local destination="/root/.cloudflared_config/cloudflare_credentials" temporary
     mkdir -p "$(dirname "$destination")" || return 1
+    chmod 700 "$(dirname "$destination")" 2>/dev/null || true
     if [ -z "$SETUPMNO_PRIMARY_CREDENTIALS_BACKUP" ]; then
         SETUPMNO_PRIMARY_CREDENTIALS_BACKUP=$(mktemp) || return 1
         chmod 600 "$SETUPMNO_PRIMARY_CREDENTIALS_BACKUP" || return 1
@@ -970,7 +974,11 @@ primary_tunnel_write_credentials() {
         printf 'TUNNEL_OWNERSHIP=%q\n' "$TUNNEL_OWNERSHIP"
         printf '[ -f /root/SetupLowCodeMno/cloudflare_app_guard.sh ] && . /root/SetupLowCodeMno/cloudflare_app_guard.sh\n'
     } >"$temporary" || { rm -f "$temporary"; return 1; }
-    mv -f "$temporary" "$destination"
+    mv -f "$temporary" "$destination" || return 1
+    chmod 600 "$destination" 2>/dev/null || true
+    if declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
+        setupmno_vault_save_file_blob "cloudflare_credentials" "$destination" >/dev/null 2>&1 || true
+    fi
 }
 
 primary_tunnel_restore_configuration() {
@@ -2362,10 +2370,16 @@ fi
 #
 if [[ ("$portainer_container" == "") ]]; then
 cd
-rm -r dados_portainer >/dev/null 2>&1
-mkdir dados_portainer >/dev/null 2>&1
-cd dados_portainer >/dev/null 2>&1
-cat > dados_portainer <<EOL
+if declare -F setupmno_vault_save_portainer >/dev/null 2>&1; then
+    setupmno_vault_save_portainer "$dominio" "$usuariopt" "$senhapt" >/dev/null 2>&1 || true
+    printf '%s' "$senhapt" | setupmno_vault_set "portainer_password" >/dev/null 2>&1 || true
+    setupmno_vault_export_docker_secret "setupmno_portainer_password" "portainer_password" >/dev/null 2>&1 || true
+fi
+mkdir -p "$HOME/dados_portainer" >/dev/null 2>&1
+chmod 700 "$HOME/dados_portainer" >/dev/null 2>&1 || true
+tmp_portainer_file=$(mktemp "$HOME/dados_portainer/.dados_portainer.tmp.XXXXXX")
+chmod 600 "$tmp_portainer_file"
+cat > "$tmp_portainer_file" <<EOL
 [ PORTAINER ]
 
 Dominio do portainer: $dominio
@@ -2374,6 +2388,8 @@ Usuario: $usuariopt
 
 Senha: $senhapt
 EOL
+mv -f "$tmp_portainer_file" "$HOME/dados_portainer/dados_portainer"
+chmod 600 "$HOME/dados_portainer/dados_portainer" >/dev/null 2>&1 || true
 
 cd
 
@@ -2607,6 +2623,10 @@ echo -e "XXX\n73\nINSTALANDO REDIS, POSTGRES E PGBOUNCER 4/4 \nXXX"
 #  INSTALANDO O POSTGRES - pgvector
 #
 if [[ ("$postgres_container" == "") ]]; then
+if declare -F setupmno_vault_set >/dev/null 2>&1; then
+    printf '%s' "$postgres_senha" | setupmno_vault_set "postgres_password" >/dev/null 2>&1 || true
+    setupmno_vault_export_docker_secret "setupmno_postgres_password" "postgres_password" >/dev/null 2>&1 || true
+fi
 cat > postgres.yaml << EOL
 
 version: "3.7"
@@ -2615,7 +2635,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     environment:
-      - POSTGRES_PASSWORD=$postgres_senha
+      - POSTGRES_PASSWORD_FILE=/run/secrets/postgres_password
     command: >
       postgres -c max_connections=1000
     networks:
@@ -2624,6 +2644,9 @@ services:
       - 5432:5432
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    secrets:
+      - source: setupmno_postgres_password
+        target: postgres_password
     deploy:
       mode: replicated
       replicas: 1
@@ -2645,9 +2668,12 @@ networks:
   interna:
     external: true
 
-
+secrets:
+  setupmno_postgres_password:
+    external: true
 
 EOL
+chmod 600 postgres.yaml 2>/dev/null || true
 
 docker stack deploy --prune --resolve-image always -c postgres.yaml postgres >/dev/null 2>&1
 fi
@@ -2704,12 +2730,9 @@ fi
 #  INSTALANDO O PGBOUNCER
 #
 if [[ ("$pgbouncer_container" == "") ]]; then
-    # Criar diretório de configuração
-    mkdir -p /etc/pgbouncer
-
-    # Criar pgbouncer.ini
-    cat > /etc/pgbouncer/pgbouncer.ini << EOL
-
+    pgbouncer_md5="md5$(printf '%s' "${postgres_senha}postgres" | md5sum | awk '{print $1}')"
+    if declare -F setupmno_vault_set >/dev/null 2>&1; then
+        cat << EOL | setupmno_vault_set "pgbouncer_ini"
 [databases]
 * = host=postgres port=5432 user=postgres password=$postgres_senha
 
@@ -2717,7 +2740,7 @@ if [[ ("$pgbouncer_container" == "") ]]; then
 listen_addr = *
 listen_port = 6432
 auth_type = md5
-auth_file = /etc/pgbouncer/userlist.txt
+auth_file = /run/secrets/pgbouncer_userlist
 admin_users = postgres,admin
 pool_mode = transaction
 max_client_conn = 1000
@@ -2734,18 +2757,17 @@ log_connections = 1
 log_disconnections = 1
 log_pooler_errors = 1
 stats_period = 60
-
 EOL
+        printf '"postgres" "%s"\n' "$pgbouncer_md5" | setupmno_vault_set "pgbouncer_userlist"
+        setupmno_vault_export_docker_secret "setupmno_pgbouncer_ini" "pgbouncer_ini" "--recreate" >/dev/null 2>&1 || true
+        setupmno_vault_export_docker_secret "setupmno_pgbouncer_userlist" "pgbouncer_userlist" "--recreate" >/dev/null 2>&1 || true
+    fi
 
-    # Gerar userlist.txt com hash SCRAM-SHA-256
-echo -n "$postgres_senhapostgres" | md5sum | awk '{print "\"postgres\" \"md5" substr($1,1,32) "\""}' > /etc/pgbouncer/userlist.txt
-
-    # Garantir permissões corretas
-    chown -R 70:70 /etc/pgbouncer
-    chmod 644 /etc/pgbouncer/*
-    chmod 600 /etc/pgbouncer/userlist.txt
-
-
+    # Endurecer e remover artefatos em texto claro antigos de /etc/pgbouncer
+    if [ -d /etc/pgbouncer ] && [ ! -L /etc/pgbouncer ]; then
+        chmod 700 /etc/pgbouncer 2>/dev/null || true
+        rm -f /etc/pgbouncer/pgbouncer.ini /etc/pgbouncer/userlist.txt 2>/dev/null || true
+    fi
 
 cat > pgbouncer.yaml << EOL
 
@@ -2756,29 +2778,20 @@ services:
     # Imagem do Serviço
     # https://hub.docker.com/r/edoburu/pgbouncer
     image: edoburu/pgbouncer:v1.23.1-p0
+    entrypoint: ["pgbouncer", "/run/secrets/pgbouncer_ini"]
     networks:
       - interna
-    # Configura a porta do Serviço para acesso externo
-    #ports:
-    #  - 6432:6432
-    environment:
-      - DB_USER=postgres
-      - DB_PASSWORD=$postgres_senha
-      - DB_HOST=postgres
-      - POOL_MODE=transaction  # Modo obrigatório para Rails
-      - AUTH_TYPE=scram-sha-256
-      - DB_PORT=5432
-      - ADMIN_USERS=postgres,admin
-      - MAX_CLIENT_CONN=1000
-      - DEFAULT_POOL_SIZE=100
-      - RESERVE_POOL_SIZE=100
-      - RESERVE_POOL_TIMEOUT=1
-    volumes:
-      - /etc/pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
-      - /etc/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
-
-      # Bancos de dados que deve atuar (vazio para todos)
-      #- DB_NAME=db1,db2
+    secrets:
+      - source: setupmno_pgbouncer_ini
+        target: pgbouncer_ini
+        uid: "70"
+        gid: "70"
+        mode: 0400
+      - source: setupmno_pgbouncer_userlist
+        target: pgbouncer_userlist
+        uid: "70"
+        gid: "70"
+        mode: 0400
     deploy:
       mode: replicated
       replicas: 1
@@ -2794,8 +2807,14 @@ networks:
   interna:
     external: true
 
+secrets:
+  setupmno_pgbouncer_ini:
+    external: true
+  setupmno_pgbouncer_userlist:
+    external: true
 
 EOL
+chmod 600 pgbouncer.yaml 2>/dev/null || true
 
 docker stack deploy --prune --resolve-image always -c pgbouncer.yaml pgbouncer >/dev/null 2>&1
 fi

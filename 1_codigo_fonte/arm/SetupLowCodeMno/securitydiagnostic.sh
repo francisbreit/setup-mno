@@ -279,9 +279,43 @@ show_server_security_diagnostic() {
     page_ssh+="LoginGraceTime: ${login_grace_time:-NÃO IDENTIFICADO}\nX11Forwarding: $(security_diagnostic_yes_no "$x11_forwarding")\n"
     page_ssh+="AllowTcpForwarding: ${tcp_forwarding:-NÃO IDENTIFICADO}\nGatewayPorts: $(security_diagnostic_yes_no "$gateway_ports")"
 
+    local vault_dir="${SETUPMNO_VAULT_DIR:-/root/.setupmno_vault}" vault_status_line="ausente"
+    local vault_key_mode="ausente" vault_enc_count=0 cf_perm="ausente" pt_perm="ausente"
+    if [ -d "$vault_dir" ] && [ ! -L "$vault_dir" ]; then
+        vault_status_line="ativo (modo $(stat -c '%a' "$vault_dir" 2>/dev/null || printf '?'))"
+        [ -f "$vault_dir/master.key" ] && vault_key_mode=$(stat -c '%a' "$vault_dir/master.key" 2>/dev/null || printf '?')
+        [ -d "$vault_dir/secrets" ] && vault_enc_count=$(find "$vault_dir/secrets" -maxdepth 1 -type f -name '*.enc' 2>/dev/null | wc -l | awk '{print $1}')
+        if [ "$vault_key_mode" != "600" ] && [ "$vault_key_mode" != "ausente" ]; then
+            score=$((score - 10))
+            high_count=$((high_count + 1))
+            recommendations+="[ALTO] Chave mestra do Cofre ($vault_dir/master.key) não está em modo 600.\n"
+        fi
+    else
+        info_count=$((info_count + 1))
+        recommendations+="[INFORMATIVO] Cofre criptografado ainda não inicializado neste host (use setupmno_vault.sh --migrate).\n"
+    fi
+    if [ -f /root/.cloudflared_config/cloudflare_credentials ]; then
+        cf_perm=$(stat -c '%a' /root/.cloudflared_config/cloudflare_credentials 2>/dev/null || printf '?')
+        if [ "$cf_perm" != "600" ]; then
+            score=$((score - 8))
+            medium_count=$((medium_count + 1))
+            recommendations+="[MÉDIO] cloudflare_credentials está com permissão $cf_perm (esperado 600).\n"
+        fi
+    fi
+    if [ -f /root/dados_portainer/dados_portainer ]; then
+        pt_perm=$(stat -c '%a' /root/dados_portainer/dados_portainer 2>/dev/null || printf '?')
+        if [ "$pt_perm" != "600" ]; then
+            score=$((score - 8))
+            medium_count=$((medium_count + 1))
+            recommendations+="[MÉDIO] dados_portainer está com permissão $pt_perm (esperado 600).\n"
+        fi
+    fi
+
     page_access="ACESSO E PROTEÇÃO\n\nEntradas authorized_keys: ${key_total} (${key_users})\n"
     page_access+="Usuários sudo/wheel: ${sudo_users}\nFirewall local: ${firewall_status}\nFail2ban: ${fail2ban_status}\n"
-    page_access+="Falhas SSH observadas em 24h: ${failed_logins}\nFirewall da provedora: NÃO VERIFICÁVEL LOCALMENTE"
+    page_access+="Falhas SSH observadas em 24h: ${failed_logins}\nFirewall da provedora: NÃO VERIFICÁVEL LOCALMENTE\n"
+    page_access+="Cofre Setup MNO: ${vault_status_line} (chave: ${vault_key_mode}, segredos: ${vault_enc_count})\n"
+    page_access+="Permissões credenciais: cloudflare=${cf_perm} | portainer=${pt_perm}"
 
     page_recommendations="CHECKLIST RECOMENDADO\n\n${recommendations}\n"
     page_recommendations+="LIMITES\nEste índice avalia somente controles locais visíveis. Não é pentest, certificação nem prova de exposição pública. Confirme o firewall da provedora e preserve acesso de emergência antes de qualquer correção futura."

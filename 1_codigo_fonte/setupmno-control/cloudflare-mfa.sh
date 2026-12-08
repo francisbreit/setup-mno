@@ -258,6 +258,7 @@ persist_cloudflare_token_file() {
     [ -f "$credentials" ] && [ ! -L "$credentials" ] &&
     [ "$(stat -c '%s' "$credentials" 2>/dev/null || echo 99999)" -le 16384 ] || return 1
     directory=$(dirname "$credentials")
+    chmod 700 "$directory" 2>/dev/null || true
     temporary=$(mktemp "$directory/.cloudflare_credentials.tmp.XXXXXX") || return 1
     chmod 0600 "$temporary" || { rm -f "$temporary"; return 1; }
     while IFS= read -r line || [ -n "$line" ]; do
@@ -272,6 +273,14 @@ persist_cloudflare_token_file() {
     done <"$credentials"
     [ "$found" = "true" ] || { rm -f "$temporary"; return 1; }
     mv -f "$temporary" "$credentials" || { rm -f "$temporary"; return 1; }
+    chmod 0600 "$credentials" 2>/dev/null || true
+    if [ -f "/root/SetupLowCodeMno/setupmno_vault.sh" ] && [ ! -L "/root/SetupLowCodeMno/setupmno_vault.sh" ]; then
+        # shellcheck disable=SC1091
+        . "/root/SetupLowCodeMno/setupmno_vault.sh" >/dev/null 2>&1 || true
+        if declare -F setupmno_vault_save_file_blob >/dev/null 2>&1; then
+            setupmno_vault_save_file_blob "cloudflare_credentials" "$credentials" >/dev/null 2>&1 || true
+        fi
+    fi
     CLOUDFLARE_API_TOKEN="$token"
 }
 

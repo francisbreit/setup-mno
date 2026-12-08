@@ -19,6 +19,7 @@ checkbox=red,black
 actcheckbox=white,blue
 '    
 [ -f /root/SetupLowCodeMno/i18n.sh ] && [ ! -L /root/SetupLowCodeMno/i18n.sh ] && { . /root/SetupLowCodeMno/i18n.sh; setupmno_i18n_load; } || true
+[ -f /root/SetupLowCodeMno/setupmno_vault.sh ] && [ ! -L /root/SetupLowCodeMno/setupmno_vault.sh ] && . /root/SetupLowCodeMno/setupmno_vault.sh || true
 _t() { local k="$1" d="$2"; shift 2 || true; if declare -F setupmno_t >/dev/null 2>&1; then local v; v=$(setupmno_t "$k" "$@"); [ "$v" != "$k" ] && { printf '%s' "$v"; return; }; fi; [ "$#" -gt 0 ] && printf -- "$d" "$@" || printf '%s' "$d"; }
 
 clear
@@ -168,10 +169,17 @@ done
 cd
 
 mkdir -p ~/dados_minio
-echo "MINIO_USER: $usuariominio" > ~/dados_minio/dados_minio
-echo "MINIO_PASSWORD: $senhaminio" >> ~/dados_minio/dados_minio
-echo "MINIO_PUBLIC_URL: $publico" >> ~/dados_minio/dados_minio
-echo "MINIO_ADMIN_URL: $painel" >> ~/dados_minio/dados_minio
+chmod 700 ~/dados_minio 2>/dev/null || true
+tmp_minio_dados=$(mktemp ~/dados_minio/.dados_minio.tmp.XXXXXX)
+chmod 600 "$tmp_minio_dados"
+{
+    echo "MINIO_USER: $usuariominio"
+    echo "MINIO_PASSWORD: $senhaminio"
+    echo "MINIO_PUBLIC_URL: $publico"
+    echo "MINIO_ADMIN_URL: $painel"
+} > "$tmp_minio_dados"
+mv -f "$tmp_minio_dados" ~/dados_minio/dados_minio
+chmod 600 ~/dados_minio/dados_minio 2>/dev/null || true
 
 clear
 #
@@ -666,6 +674,12 @@ fi
     cd ~
     clear
 
+    if declare -F setupmno_vault_save_minio >/dev/null 2>&1; then
+        setupmno_vault_save_minio "minio_${nome_app}" "$usuariominio" "$senhaminio" "$publico" "$painel" >/dev/null 2>&1 || true
+        printf '%s' "$senhaminio" | setupmno_vault_set "${nome_app}_root_password" >/dev/null 2>&1 || true
+        setupmno_vault_export_docker_secret "${nome_app}_root_password" "${nome_app}_root_password" >/dev/null 2>&1 || true
+    fi
+
     cat > $nome_app.yaml << EOL
 version: "3.7"
 
@@ -680,9 +694,12 @@ services:
       - $nome_app-data:/data
     environment:
       - MINIO_ROOT_USER=$usuariominio
-      - MINIO_ROOT_PASSWORD=$senhaminio
+      - MINIO_ROOT_PASSWORD_FILE=/run/secrets/minio_root_password
       - MINIO_BROWSER_REDIRECT_URL=https://$painel
       - MINIO_SERVER_URL=https://$publico
+    secrets:
+      - source: ${nome_app}_root_password
+        target: minio_root_password
     deploy:
       mode: replicated
       replicas: 1
@@ -720,17 +737,34 @@ networks:
     external: true
   externa: 
     external: true
+
+secrets:
+  ${nome_app}_root_password:
+    external: true
 EOL
+chmod 600 $nome_app.yaml 2>/dev/null || true
 
     docker volume create ${nome_app}-data >/dev/null 2>&1 || true
     if [[ "$criar_portainer" == "0" ]]; then
     echo -e "XXX\n17\n[INFO] VERIFICANDO SE YAML EXISTE 3/4  \nXXX"
         # Configurações para criação via Portainer
         dados_file="$HOME/dados_portainer/dados_portainer"
-        if [[ -f "$dados_file" ]]; then
-            PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
-            ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
-            ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+        PORTAINER_URL=""
+        ADMIN_USERNAME=""
+        ADMIN_PASSWORD=""
+        if declare -F setupmno_vault_get_portainer >/dev/null 2>&1; then
+            PORTAINER_URL=$(setupmno_vault_get_portainer dominio 2>/dev/null || true)
+            ADMIN_USERNAME=$(setupmno_vault_get_portainer usuario 2>/dev/null || true)
+            ADMIN_PASSWORD=$(setupmno_vault_get_portainer senha 2>/dev/null || true)
+        fi
+        if [ -z "$PORTAINER_URL" ] || [ -z "$ADMIN_USERNAME" ] || [ -z "$ADMIN_PASSWORD" ]; then
+            if [[ -f "$dados_file" ]]; then
+                PORTAINER_URL=$(grep "Dominio do portainer:" "$dados_file" | cut -d':' -f2 | xargs)
+                ADMIN_USERNAME=$(grep "Usuario:" "$dados_file" | cut -d':' -f2 | xargs)
+                ADMIN_PASSWORD=$(grep "Senha:" "$dados_file" | cut -d':' -f2 | xargs)
+            fi
+        fi
+        if [ -n "$PORTAINER_URL" ] && [ -n "$ADMIN_USERNAME" ] && [ -n "$ADMIN_PASSWORD" ]; then
             STACK_NAME=$nome_app
             STACK_FILE_PATH="/root/$nome_app.yaml"
         else
