@@ -243,8 +243,29 @@ for arch_check in x86 arm; do
     done
 done
 
+# 7c. Consistência de versão e Política de Releases
+x86_ver=$(sed -n 's/^VERSIONSETUP="\([^"]*\)"/\1/p' "$x86_dir/install.sh" | head -n1)
+[ -n "$x86_ver" ] || fail "VERSIONSETUP ausente em x86/install.sh."
+for ver_file in \
+    "$bootstrap_open" \
+    "$root_install" \
+    "$source_root/arm/SetupLowCodeMno/install.sh" \
+    "$source_root/x86/start_full.sh" \
+    "$source_root/arm/start_arm_full.sh" \
+    "$source_root/setup-mno.sh" \
+    "$source_root/setup-mno-oracle.sh"
+do
+    v_found=$(sed -n 's/^VERSIONSETUP="\([^"]*\)"/\1/p' "$ver_file" | head -n1)
+    [ "$v_found" = "$x86_ver" ] || fail "Versão divergente em $ver_file ($v_found != $x86_ver)."
+done
+[ -f "$repo_root/RELEASE_POLICY.md" ] || fail "RELEASE_POLICY.md ausente na raiz."
+[ -f "$repo_root/CHANGELOG.md" ] || fail "CHANGELOG.md ausente na raiz."
+[ -f "$repo_root/docs/releases/v${x86_ver}.md" ] || fail "Notas de release ausentes em docs/releases/v${x86_ver}.md."
+grep -Fq "## [${x86_ver}]" "$repo_root/CHANGELOG.md" || fail "CHANGELOG.md sem entrada para versão ${x86_ver}."
+
 # Verificar script de segurança existente (read-only) e empacotadores
 bash -n "$repo_root/2_empacotador/gerar_distribuicao_opensource.sh"
 bash -n "$repo_root/2_empacotador/gerar_distribuicao.sh"
+bash -n "$repo_root/2_empacotador/definir_versao.sh"
 
-printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok secrets_vault=ok ports_socket_proxy=ok arch_specific=%d\n' "$arch_diffs"
+printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok secrets_vault=ok ports_socket_proxy=ok release_policy=ok version=%s arch_specific=%d\n' "$x86_ver" "$arch_diffs"

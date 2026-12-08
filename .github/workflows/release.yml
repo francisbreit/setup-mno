@@ -1,0 +1,172 @@
+name: Setup MNO Official GitHub Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: 'Tag de release para publicar (ex.: v7.50.1)'
+        required: true
+        default: 'v7.50.1'
+      backfill_v750_0:
+        description: 'Criar release histórico v7.50.0 (não-latest) se ainda ausente'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    name: Validate, Package & Publish GitHub Release
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository with full history and tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve target release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.target_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$REF_NAME"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$TAG" == *-* ]]; then
+            echo "is_prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run All Security, Vault, i18n, Supply Chain & Frontend Gates
+        run: |
+          bash 1_codigo_fonte/setupmno-control/vault_test.sh
+          bash 1_codigo_fonte/setupmno-control/security-boundary_test.sh
+          bash 1_codigo_fonte/setupmno-control/i18n_test.sh
+          bash 1_codigo_fonte/setupmno-control/bootstrap-handoff_test.sh
+          python3 -B 1_codigo_fonte/setupmno-control/supply_chain_test.py -v
+          node 1_codigo_fonte/setupmno-control/frontend_test.js
+
+      - name: Backfill Historical Release v7.50.0 (Pre-Hardening Baseline, non-latest)
+        if: inputs.backfill_v750_0 != false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/v7.50.0" >/dev/null 2>&1; then
+            if ! gh release view "v7.50.0" >/dev/null 2>&1; then
+              WT="/tmp/setupmno-wt-v7.50.0"
+              ASSETS="/tmp/setupmno-assets-v7.50.0"
+              rm -rf "$WT" "$ASSETS"
+              git worktree add --detach "$WT" "v7.50.0"
+              (
+                cd "$WT"
+                bash 2_empacotador/gerar_distribuicao_opensource.sh
+              )
+              mkdir -p "$ASSETS"
+              cp "$WT/3B_distribuicao_opensource/install.sh" "$ASSETS/install.sh"
+              cp "$WT/3B_distribuicao_opensource/setup-mno-open.sh" "$ASSETS/setup-mno-open.sh"
+              cp "$WT/3B_distribuicao_opensource/ferramentas.html" "$ASSETS/ferramentas.html"
+              cp "$WT/3B_distribuicao_opensource/setup-mno-logo.svg" "$ASSETS/setup-mno-logo.svg"
+              cp "$WT/3B_distribuicao_opensource/x86/SetupLowCodeMno.tar.gz" "$ASSETS/x86-SetupLowCodeMno.tar.gz"
+              cp "$WT/3B_distribuicao_opensource/x86/SetupLowCodeMno.zip" "$ASSETS/x86-SetupLowCodeMno.zip"
+              cp "$WT/3B_distribuicao_opensource/arm/SetupLowCodeMno.tar.gz" "$ASSETS/arm-SetupLowCodeMno.tar.gz"
+              cp "$WT/3B_distribuicao_opensource/arm/SetupLowCodeMno.zip" "$ASSETS/arm-SetupLowCodeMno.zip"
+              (
+                cd "$ASSETS"
+                LC_ALL=C sha256sum * > SHA256SUMS.txt
+                sha256sum -c SHA256SUMS.txt
+              )
+              NOTES_FILE="$GITHUB_WORKSPACE/docs/releases/v7.50.0.md"
+              gh release create "v7.50.0" \
+                --verify-tag \
+                --latest=false \
+                --title "Setup MNO v7.50.0 — Baseline Funcional (Pré-Blindagem)" \
+                --notes-file "$NOTES_FILE" \
+                "$ASSETS"/*
+              git worktree remove --force "$WT" || rm -rf "$WT"
+            else
+              echo "Release v7.50.0 já existe no GitHub."
+            fi
+          fi
+
+      - name: Build Open-Source Package for ${{ steps.meta.outputs.tag }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            git checkout "${{ steps.meta.outputs.tag }}"
+          fi
+          bash 2_empacotador/gerar_distribuicao_opensource.sh
+          bash 2_empacotador/assinar_release_opensource.sh --verify 3B_distribuicao_opensource
+
+      - name: Prepare Release Assets & Checksums
+        id: assets
+        run: |
+          ASSETS="/tmp/setupmno-release-assets"
+          rm -rf "$ASSETS"
+          mkdir -p "$ASSETS"
+          cp 3B_distribuicao_opensource/install.sh "$ASSETS/install.sh"
+          cp 3B_distribuicao_opensource/setup-mno-open.sh "$ASSETS/setup-mno-open.sh"
+          cp 3B_distribuicao_opensource/ferramentas.html "$ASSETS/ferramentas.html"
+          cp 3B_distribuicao_opensource/setup-mno-logo.svg "$ASSETS/setup-mno-logo.svg"
+          cp 3B_distribuicao_opensource/x86/SetupLowCodeMno.tar.gz "$ASSETS/x86-SetupLowCodeMno.tar.gz"
+          cp 3B_distribuicao_opensource/x86/SetupLowCodeMno.zip "$ASSETS/x86-SetupLowCodeMno.zip"
+          cp 3B_distribuicao_opensource/arm/SetupLowCodeMno.tar.gz "$ASSETS/arm-SetupLowCodeMno.tar.gz"
+          cp 3B_distribuicao_opensource/arm/SetupLowCodeMno.zip "$ASSETS/arm-SetupLowCodeMno.zip"
+          (
+            cd "$ASSETS"
+            LC_ALL=C sha256sum * > SHA256SUMS.txt
+            sha256sum -c SHA256SUMS.txt
+          )
+          echo "dir=$ASSETS" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Official GitHub Release (${{ steps.meta.outputs.tag }})
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRE: ${{ steps.meta.outputs.is_prerelease }}
+          ASSETS: ${{ steps.assets.outputs.dir }}
+        run: |
+          NOTES_ARGS=()
+          if [ -f "docs/releases/${TAG}.md" ]; then
+            NOTES_ARGS=(--notes-file "docs/releases/${TAG}.md")
+          else
+            NOTES_ARGS=(--generate-notes)
+          fi
+
+          if [ "$IS_PRE" = "true" ]; then
+            PUB_FLAGS=(--prerelease --latest=false)
+            TITLE="Setup MNO ${TAG} (Pre-release)"
+          else
+            PUB_FLAGS=(--latest)
+            TITLE="Setup MNO ${TAG}"
+          fi
+          if [ "$TAG" = "v7.50.1" ]; then
+            TITLE="Setup MNO v7.50.1 — Blindagem Completa Open-Source (Latest)"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSETS"/* --clobber
+            gh release edit "$TAG" "${PUB_FLAGS[@]}" --title "$TITLE" "${NOTES_ARGS[@]}"
+          else
+            gh release create "$TAG" --verify-tag "${PUB_FLAGS[@]}" --title "$TITLE" "${NOTES_ARGS[@]}" "$ASSETS"/*
+          fi
