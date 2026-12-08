@@ -66,7 +66,7 @@ jobs:
           bash 1_codigo_fonte/setupmno-control/i18n_test.sh
           bash 1_codigo_fonte/setupmno-control/bootstrap-handoff_test.sh
           python3 -B 1_codigo_fonte/setupmno-control/supply_chain_test.py -v
-          node 1_codigo_fonte/setupmno-control/frontend_test.js
+          (cd 1_codigo_fonte/setupmno-control && node frontend_test.js)
 
       - name: Backfill Historical Release v7.50.0 (Pre-Hardening Baseline, non-latest)
         if: inputs.backfill_v750_0 != false
