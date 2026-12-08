@@ -9,19 +9,37 @@
 start_full_*
 start_full_arm_*
 
-# === SENSIVEIS ===
+# === SENSIVEIS E FRONTEIRA PRIVADA ===
 *.env
 *.env.*
+!*.env.example
 *.key
 *.pem
 *.p12
 *.pfx
 *.jks
 *.keystore
+*.sec
+*.agekey
+*.priv
+*private*.key
+*private*.pem
+minisign.key
+cosign.key
+*.vault
+*.x.c
 credentials.*
 secrets.*
 *.sqlite
 *.db
+.setupmno-private/
+.setupmno_vault/
+vault/
+.cloudflared_config/
+.meu_app_trial/
+.setupmno_config/
+cloudflare_credentials
+dados_portainer
 
 # === MIMOCODE (sessoes internas) ===
 .mimocode/

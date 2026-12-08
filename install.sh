@@ -428,6 +428,30 @@ setupmno_bs_t() {
         es:ready_ok) tpl='✅ ¡Setup MNO Open-Source preparado con éxito!' ;;
         *:ready_ok) tpl='✅ Setup MNO Open-Source preparado com sucesso!' ;;
 
+        en:tar_unsafe_err) tpl='❌ Security error: downloaded archive contains unsafe paths or links. Aborting!' ;;
+        es:tar_unsafe_err) tpl='❌ Error de seguridad: el archivo descargado contiene rutas o enlaces inseguros. ¡Abortando!' ;;
+        *:tar_unsafe_err) tpl='❌ Erro de segurança: arquivo baixado contém caminhos ou links inseguros. Abortando!' ;;
+
+        en:zip_unsafe_err) tpl='❌ Security error: local zip package contains unsafe paths. Aborting!' ;;
+        es:zip_unsafe_err) tpl='❌ Error de seguridad: el paquete zip local contiene rutas inseguras. ¡Abortando!' ;;
+        *:zip_unsafe_err) tpl='❌ Erro de segurança: pacote zip local contém caminhos inseguros. Abortando!' ;;
+
+        en:sha_verify_ok) tpl='🔐 Package SHA-256 verified: %s' ;;
+        es:sha_verify_ok) tpl='🔐 SHA-256 del paquete verificado: %s' ;;
+        *:sha_verify_ok) tpl='🔐 SHA-256 do pacote verificado: %s' ;;
+
+        en:sha_verify_err) tpl='❌ SHA-256 integrity verification failed for %s!' ;;
+        es:sha_verify_err) tpl='❌ ¡Falló la verificación de integridad SHA-256 para %s!' ;;
+        *:sha_verify_err) tpl='❌ Falha na verificação de integridade SHA-256 para %s!' ;;
+
+        en:sig_verify_ok) tpl='🔏 Release Ed25519 signature verified.' ;;
+        es:sig_verify_ok) tpl='🔏 Firma Ed25519 del release verificada.' ;;
+        *:sig_verify_ok) tpl='🔏 Assinatura Ed25519 do release verificada.' ;;
+
+        en:sig_verify_err) tpl='❌ Cryptographic signature verification failed! Aborting.' ;;
+        es:sig_verify_err) tpl='❌ ¡Falló la verificación de firma criptográfica! Abortando.' ;;
+        *:sig_verify_err) tpl='❌ Falha na verificação da assinatura criptográfica! Abortando.' ;;
+
         *) tpl="$key" ;;
     esac
     if [ "$#" -gt 0 ]; then
@@ -481,6 +505,84 @@ setupmno_prepare_debian13_apt() {
         rm -f -- "$source_list" || return 1
     fi
     [ ! -f "$keyring" ] || rm -f -- "$keyring"
+}
+
+setupmno_verify_tar_entries() {
+    local tar_file="$1" entry line target
+    [ -f "$tar_file" ] && [ -s "$tar_file" ] || return 1
+
+    while IFS= read -r entry; do
+        [ -n "$entry" ] || return 1
+        case "$entry" in
+            /*|*\\*) return 1 ;;
+        esac
+        case "/$entry/" in
+            */../*) return 1 ;;
+        esac
+    done < <(tar -tzf "$tar_file" 2>/dev/null) || return 1
+
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        case "$line" in
+            [hbcps]*) return 1 ;;
+            l*)
+                case "$line" in
+                    *" -> "*)
+                        target="${line##* -> }"
+                        case "$target" in
+                            ""|/*|*/*|..|../*|*/..|.) return 1 ;;
+                        esac
+                        ;;
+                    *) return 1 ;;
+                esac
+                ;;
+        esac
+    done < <(tar -tzvf "$tar_file" 2>/dev/null) || return 1
+
+    return 0
+}
+
+setupmno_verify_zip_entries() {
+    local zip_file="$1" entry
+    [ -f "$zip_file" ] && [ -s "$zip_file" ] || return 1
+
+    while IFS= read -r entry; do
+        [ -n "$entry" ] || continue
+        case "$entry" in
+            /*|*\\*) return 1 ;;
+        esac
+        case "/$entry/" in
+            */../*) return 1 ;;
+        esac
+    done < <(unzip -Z1 "$zip_file" 2>/dev/null) || return 1
+
+    return 0
+}
+
+setupmno_verify_sha256_manifest() {
+    local manifest_file="$1" rel_match="$2" actual_file="$3"
+    local expected actual
+
+    [ -f "$manifest_file" ] && [ -f "$actual_file" ] || return 1
+    expected=$(awk -v target="$rel_match" '
+        {
+            f=$2
+            sub(/^\.\//, "", f)
+            t=target
+            sub(/^\.\//, "", t)
+            if (f == t) { print $1; exit }
+        }
+    ' "$manifest_file")
+    [ -n "$expected" ] || return 1
+    actual=$(sha256sum "$actual_file" 2>/dev/null | awk '{print $1}')
+    [ -n "$actual" ] && [ "$actual" = "$expected" ]
+}
+
+setupmno_verify_ed25519_sig() {
+    local data_file="$1" sig_file="$2" pub_file="$3"
+    command -v openssl >/dev/null 2>&1 || return 1
+    [ -f "$data_file" ] && [ -f "$sig_file" ] && [ -f "$pub_file" ] || return 1
+    openssl pkeyutl -verify -pubin -inkey "$pub_file" -rawin -in "$data_file" -sigfile "$sig_file" >/dev/null 2>&1
 }
 
 setupmno_apt() {
@@ -911,6 +1013,26 @@ if [ -d "./SetupLowCodeMno" ] && [ ! "$PWD" = "/root" ]; then
     cp -af "./SetupLowCodeMno/." "$TARGET_DIR/"
 elif [ -f "./SetupLowCodeMno.zip" ]; then
     echo -e "${bege}$(setupmno_bs_t sync_zip)${reset}"
+    if [ -f "./SHA256SUMS.txt" ]; then
+        if [ -f "./SHA256SUMS.txt.sig" ] && [ -f "./setupmno-release.pub" ]; then
+            if ! setupmno_verify_ed25519_sig "./SHA256SUMS.txt" "./SHA256SUMS.txt.sig" "./setupmno-release.pub"; then
+                echo -e "${vermelho}$(setupmno_bs_t sig_verify_err)${reset}" >&2
+                exit 1
+            fi
+            echo -e "${verde}$(setupmno_bs_t sig_verify_ok)${reset}"
+        fi
+        if ! setupmno_verify_sha256_manifest "./SHA256SUMS.txt" "${ARCH_DIR}/SetupLowCodeMno.zip" "./SetupLowCodeMno.zip" \
+            && ! setupmno_verify_sha256_manifest "./SHA256SUMS.txt" "SetupLowCodeMno.zip" "./SetupLowCodeMno.zip"; then
+            echo -e "${vermelho}$(setupmno_bs_t sha_verify_err "SetupLowCodeMno.zip")${reset}" >&2
+            exit 1
+        fi
+        LOCAL_ZIP_SHA=$(sha256sum "./SetupLowCodeMno.zip" | awk '{print $1}')
+        echo -e "${verde}$(setupmno_bs_t sha_verify_ok "$LOCAL_ZIP_SHA")${reset}"
+    fi
+    if ! setupmno_verify_zip_entries "./SetupLowCodeMno.zip"; then
+        echo -e "${vermelho}$(setupmno_bs_t zip_unsafe_err)${reset}" >&2
+        exit 1
+    fi
     unzip -q -o "./SetupLowCodeMno.zip" -d /root/
 else
     if [ -f "$TARGET_DIR/install.sh" ]; then
@@ -918,19 +1040,52 @@ else
     else
         echo -e "${amarelo}$(setupmno_bs_t gh_downloading)${reset}"
     fi
-    TMP_DIR="/tmp/setupmno_github_download"
-    rm -rf "$TMP_DIR"
-    mkdir -p "$TMP_DIR"
+    TMP_DIR=$(mktemp -d /tmp/setupmno_download.XXXXXX)
+    chmod 700 "$TMP_DIR"
+    TMP_TAR="$TMP_DIR/source.tar.gz"
+    TMP_EXTRACT="$TMP_DIR/extract"
+    mkdir -p "$TMP_EXTRACT"
     CACHE_BUSTER=$(date +%s 2>/dev/null || echo 1)
-    if curl --fail --location --silent --show-error "https://github.com/francisbreit/setup-mno/archive/refs/heads/master.tar.gz?t=${CACHE_BUSTER}" | tar -xz -C "$TMP_DIR" 2>/dev/null; then
-        echo -e "${verde}$(setupmno_bs_t gh_ok)${reset}"
-        rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
-        cp -af "$TMP_DIR/setup-mno-master/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno/." "$TARGET_DIR/"
+    SOURCE_REF="${SETUPMNO_SOURCE_REF:-master}"
+    DOWNLOAD_URL="https://github.com/francisbreit/setup-mno/archive/refs/heads/${SOURCE_REF}.tar.gz?t=${CACHE_BUSTER}"
+    if ! curl --fail --location --silent --show-error --proto '=https' --tlsv1.2 \
+        --connect-timeout 15 --max-time 180 "$DOWNLOAD_URL" -o "$TMP_TAR"; then
         rm -rf "$TMP_DIR"
-    else
         echo -e "${vermelho}$(setupmno_bs_t gh_err)${reset}" >&2
         exit 1
     fi
+
+    if ! setupmno_verify_tar_entries "$TMP_TAR"; then
+        rm -rf "$TMP_DIR"
+        echo -e "${vermelho}$(setupmno_bs_t tar_unsafe_err)${reset}" >&2
+        exit 1
+    fi
+
+    ARCHIVE_SHA256=$(sha256sum "$TMP_TAR" 2>/dev/null | awk '{print $1}')
+    if [ -n "$ARCHIVE_SHA256" ]; then
+        echo -e "${verde}$(setupmno_bs_t sha_verify_ok "$ARCHIVE_SHA256")${reset}"
+    fi
+
+    if ! tar -xzf "$TMP_TAR" -C "$TMP_EXTRACT" 2>/dev/null; then
+        rm -rf "$TMP_DIR"
+        echo -e "${vermelho}$(setupmno_bs_t gh_err)${reset}" >&2
+        exit 1
+    fi
+
+    STAGED_SOURCE="$TMP_EXTRACT/setup-mno-${SOURCE_REF}/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno"
+    if [ ! -d "$STAGED_SOURCE" ]; then
+        STAGED_SOURCE=$(find "$TMP_EXTRACT" -maxdepth 4 -type d -path "*/1_codigo_fonte/${ARCH_DIR}/SetupLowCodeMno" | head -n 1 || true)
+    fi
+    if [ -z "$STAGED_SOURCE" ] || [ ! -d "$STAGED_SOURCE" ]; then
+        rm -rf "$TMP_DIR"
+        echo -e "${vermelho}$(setupmno_bs_t gh_err)${reset}" >&2
+        exit 1
+    fi
+
+    echo -e "${verde}$(setupmno_bs_t gh_ok)${reset}"
+    rm -rf "$TARGET_DIR/.control-package" 2>/dev/null || true
+    cp -af "$STAGED_SOURCE/." "$TARGET_DIR/"
+    rm -rf "$TMP_DIR"
 fi
 
 # Garantir permissões de execução

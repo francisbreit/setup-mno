@@ -42,8 +42,12 @@ bash "$BASE_DIR/1_codigo_fonte/setupmno-control/generate-installers.sh" || {
     exit 1
 }
 
-# 3. Copiar os instaladores de entrada em texto puro
+# 3. Copiar os instaladores de entrada em texto puro e validar paridade com raiz
 echo "📄 Copiando scripts de inicialização open-source..."
+cmp -s "$BASE_DIR/1_codigo_fonte/setup-mno-open.sh" "$BASE_DIR/install.sh" || {
+    echo -e "${vermelho}❌ ERRO CRÍTICO: /install.sh está fora de sincronia com 1_codigo_fonte/setup-mno-open.sh!${reset}" >&2
+    exit 1
+}
 cp "$BASE_DIR/1_codigo_fonte/setup-mno-open.sh" "$DIST_DIR/setup-mno-open.sh"
 cp "$BASE_DIR/1_codigo_fonte/setup-mno-open.sh" "$DIST_DIR/install.sh"
 chmod +x "$DIST_DIR/setup-mno-open.sh" "$DIST_DIR/install.sh"
@@ -52,13 +56,17 @@ chmod +x "$DIST_DIR/setup-mno-open.sh" "$DIST_DIR/install.sh"
 echo "📄 Copiando ferramentas.html e logo..."
 cp "$BASE_DIR/1_codigo_fonte/ferramentas.html" "$DIST_DIR/"
 cp "$BASE_DIR/1_codigo_fonte/setup-mno-logo.svg" "$DIST_DIR/"
+if [ -f "$BASE_DIR/1_codigo_fonte/setupmno-release.pub" ]; then
+    cp "$BASE_DIR/1_codigo_fonte/setupmno-release.pub" "$DIST_DIR/setupmno-release.pub"
+fi
 
 # 5. Compactar os arquivos x86 (SEM SENHA - Código Aberto Puro)
 echo -e "${amarelo}📦 Compactando arquivos x86 (sem senha)...${reset}"
 cd "$BASE_DIR/1_codigo_fonte/x86"
 # Criação dos symlinks essenciais dentro da pasta antes de zipar
 (cd SetupLowCodeMno && ln -sf install.sh install && ln -sf setupmno_control.sh setupmno_control)
-zip -q -r "$DIST_DIR/x86/SetupLowCodeMno.zip" SetupLowCodeMno
+(cd SetupLowCodeMno && find . -type f ! -name 'MANIFEST.sha256' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$DIST_DIR/x86/MANIFEST.sha256"
+zip -q --symlinks -r "$DIST_DIR/x86/SetupLowCodeMno.zip" SetupLowCodeMno
 tar -czf "$DIST_DIR/x86/SetupLowCodeMno.tar.gz" SetupLowCodeMno
 cd "$BASE_DIR/2_empacotador"
 
@@ -67,14 +75,21 @@ echo -e "${amarelo}📦 Compactando arquivos ARM (sem senha)...${reset}"
 cd "$BASE_DIR/1_codigo_fonte/arm"
 # Criação dos symlinks essenciais dentro da pasta antes de zipar
 (cd SetupLowCodeMno && ln -sf install.sh install && ln -sf setupmno_control.sh setupmno_control)
-zip -q -r "$DIST_DIR/arm/SetupLowCodeMno.zip" SetupLowCodeMno
+(cd SetupLowCodeMno && find . -type f ! -name 'MANIFEST.sha256' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$DIST_DIR/arm/MANIFEST.sha256"
+zip -q --symlinks -r "$DIST_DIR/arm/SetupLowCodeMno.zip" SetupLowCodeMno
 tar -czf "$DIST_DIR/arm/SetupLowCodeMno.tar.gz" SetupLowCodeMno
 cd "$BASE_DIR/2_empacotador"
 
 # 7. Gerar hashes de integridade SHA256 para auditoria pública
 echo -e "${amarelo}🔐 Gerando hashes de integridade SHA256 públicos...${reset}"
 cd "$DIST_DIR"
-find . -type f ! -name 'SHA256SUMS.txt' ! -path '*/backup/*' -exec sha256sum {} + > SHA256SUMS.txt
+find . -type f ! -name 'SHA256SUMS.txt' ! -name 'SHA256SUMS.txt.sig' ! -path '*/backup/*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > SHA256SUMS.txt
+SIGN_KEY_PATH="${SETUPMNO_RELEASE_SIGNING_KEY:-$HOME/.setupmno-private/setupmno-release.key}"
+if [ -f "$SIGN_KEY_PATH" ]; then
+    bash "$BASE_DIR/2_empacotador/assinar_release_opensource.sh" "$DIST_DIR"
+else
+    echo -e "${amarelo}ℹ️  Nenhuma chave privada offline encontrada em $SIGN_KEY_PATH — manifesto SHA256SUMS.txt gerado (assinatura opcional via assinar_release_opensource.sh).${reset}"
+fi
 cd "$BASE_DIR/2_empacotador"
 
 echo -e "${verde}=================================================================${reset}"

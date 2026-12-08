@@ -1,0 +1,48 @@
+name: Setup MNO Security & Integrity Gate
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  security-and-parity-gate:
+    name: Boundary, Supply Chain & Parity Checks
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify required CLI tools
+        run: |
+          command -v bash curl openssl tar unzip sha256sum python3 node
+
+      - name: Run Security Boundary & Signing Gate
+        run: bash 1_codigo_fonte/setupmno-control/security-boundary_test.sh
+
+      - name: Run Multilingual i18n Regression Tests
+        run: bash 1_codigo_fonte/setupmno-control/i18n_test.sh
+
+      - name: Run Bootstrap Handoff Tests
+        run: bash 1_codigo_fonte/setupmno-control/bootstrap-handoff_test.sh
+
+      - name: Run Supply Chain Unit Tests
+        run: python3 -B 1_codigo_fonte/setupmno-control/supply_chain_test.py -v
+
+      - name: Run Frontend Unit Tests
+        run: node 1_codigo_fonte/setupmno-control/frontend_test.js

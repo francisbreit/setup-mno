@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# SECURITY & BOUNDARY GATE TEST — FRONTEIRA GITHUB PÚBLICO VS PRIVADO
+# ==============================================================================
+set -euo pipefail
+
+project_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+source_root=$(cd "$project_dir/.." && pwd)
+repo_root=$(cd "$source_root/.." && pwd)
+
+test_tmp=$(mktemp -d)
+trap 'rm -rf "$test_tmp"' EXIT
+
+fail() {
+    printf 'SECURITY_GATE_FAIL: %s\n' "$1" >&2
+    exit 1
+}
+
+# 1. Validar .gitignore contra vazamentos da fronteira privada
+gitignore="$repo_root/.gitignore"
+[ -f "$gitignore" ] || fail ".gitignore ausente na raiz do repositório."
+for required_ignore in \
+    '3_distribuicao/' \
+    '3B_distribuicao_opensource/' \
+    '*.key' \
+    '*.pem' \
+    '*.sec' \
+    '*.agekey' \
+    '*.priv' \
+    '*.x.c' \
+    '*.vault' \
+    '.setupmno-private/' \
+    'cloudflare_credentials' \
+    'dados_portainer'
+do
+    grep -Fq -- "$required_ignore" "$gitignore" || fail ".gitignore não bloqueia '$required_ignore'."
+done
+
+# 2. Verificar ausência de artefatos privados ou chaves rastreadas no Git
+if command -v git >/dev/null 2>&1 && git -C "$repo_root" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    tracked_forbidden=$(git -C "$repo_root" ls-files | grep -E '(^|/)(\.env(\..*)?$|.*\.(key|pem|p12|pfx|jks|keystore|sec|agekey|priv|x\.c|vault)$|credentials\..*|secrets\..*|dados_portainer|cloudflare_credentials|3_distribuicao/|3B_distribuicao_opensource/)' || true)
+    [ -z "$tracked_forbidden" ] || fail "Arquivos sensíveis rastreados no Git: $tracked_forbidden"
+fi
+
+# 3. Scanner de segredos e chaves privadas em arquivos versionados
+secret_scan_hits=$(grep -rnE \
+    --exclude='security-boundary_test.sh' \
+    --exclude='SECURITY.md' \
+    --exclude-dir='.git' \
+    --exclude-dir='3_distribuicao' \
+    --exclude-dir='3A_distribuicao_livre' \
+    --exclude-dir='3B_distribuicao_opensource' \
+    --exclude-dir='backup' \
+    '-----BEGIN ([A-Z0-9]+ )?PRIVATE KEY-----|AGE-SECRET-KEY-1[0-9A-Z]{20,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}' \
+    "$repo_root/1_codigo_fonte" "$repo_root/2_empacotador" "$repo_root/.github" "$repo_root/install.sh" 2>/dev/null || true)
+[ -z "$secret_scan_hits" ] || fail "Possível segredo/chave privada encontrado no código público: $secret_scan_hits"
+
+# 4. Paridade estrita entre /install.sh e /1_codigo_fonte/setup-mno-open.sh + endurecimento TLS/download
+bootstrap_open="$source_root/setup-mno-open.sh"
+root_install="$repo_root/install.sh"
+[ -f "$bootstrap_open" ] && [ -f "$root_install" ] || fail "setup-mno-open.sh ou install.sh ausente."
+bash -n "$bootstrap_open"
+bash -n "$root_install"
+cmp -s "$bootstrap_open" "$root_install" || fail "/install.sh e /1_codigo_fonte/setup-mno-open.sh estão divergentes."
+
+if grep -Ehv '^[[:space:]]*(#|echo[[:space:]])' "$bootstrap_open" "$repo_root/2_empacotador/"*.sh | grep -Eq 'curl[^|]*\|[[:space:]]*(tar|bash|sh)\b'; then
+    fail "Encontrado pipe direto inseguro curl | tar/sh no bootstrap open-source ou empacotadores."
+fi
+grep -Fq -- "--proto '=https' --tlsv1.2" "$bootstrap_open" || fail "Bootstrap sem fixação TLS 1.2+ no download."
+grep -Fq 'mktemp -d /tmp/setupmno_download.XXXXXX' "$bootstrap_open" || fail "Bootstrap sem diretório temporário seguro (mktemp)."
+
+# 5. Testes funcionais de segurança de arquivo (path traversal, symlink escape, zip traversal)
+extract_function() {
+    local fn_name="$1" script="$2"
+    awk -v name="$fn_name" '
+        $0 ~ "^" name "\\(\\)" { inside=1 }
+        inside { print }
+        inside && /^}/ { exit }
+    ' "$script"
+}
+
+harness="$test_tmp/verify_helpers.sh"
+{
+    printf '#!/usr/bin/env bash\nset -euo pipefail\n'
+    extract_function setupmno_verify_tar_entries "$bootstrap_open"
+    extract_function setupmno_verify_zip_entries "$bootstrap_open"
+    extract_function setupmno_verify_sha256_manifest "$bootstrap_open"
+    extract_function setupmno_verify_ed25519_sig "$bootstrap_open"
+} > "$harness"
+
+# 5a. Tar válido com symlink relativo local deve PASSAR
+mkdir -p "$test_tmp/tar_good/pkg"
+printf 'echo ok\n' > "$test_tmp/tar_good/pkg/install.sh"
+ln -s install.sh "$test_tmp/tar_good/pkg/install"
+tar -czf "$test_tmp/good.tar.gz" -C "$test_tmp/tar_good" pkg
+bash -c "source '$harness'; setupmno_verify_tar_entries '$test_tmp/good.tar.gz'" \
+    || fail "Tar válido com symlink local foi rejeitado indevidamente."
+
+# 5b. Tar malicioso com symlink escapando (/etc/passwd) deve FALHAR
+mkdir -p "$test_tmp/tar_bad_sym/pkg"
+ln -s /etc/passwd "$test_tmp/tar_bad_sym/pkg/evil"
+tar -czf "$test_tmp/bad_sym.tar.gz" -C "$test_tmp/tar_bad_sym" pkg
+if bash -c "source '$harness'; setupmno_verify_tar_entries '$test_tmp/bad_sym.tar.gz'"; then
+    fail "Tar com symlink absoluto (/etc/passwd) NÃO foi bloqueado."
+fi
+
+# 5c. Tar malicioso com symlink traversal (../../etc/shadow) deve FALHAR
+mkdir -p "$test_tmp/tar_bad_rel/pkg"
+ln -s ../../etc/shadow "$test_tmp/tar_bad_rel/pkg/evil2"
+tar -czf "$test_tmp/bad_rel.tar.gz" -C "$test_tmp/tar_bad_rel" pkg
+if bash -c "source '$harness'; setupmno_verify_tar_entries '$test_tmp/bad_rel.tar.gz'"; then
+    fail "Tar com symlink traversal (..) NÃO foi bloqueado."
+fi
+
+# 5d. Tar malicioso com path traversal literal (../escape.sh) deve FALHAR
+python3 - "$test_tmp/bad_path.tar.gz" <<'PY'
+import io, sys, tarfile
+with tarfile.open(sys.argv[1], "w:gz") as tf:
+    data = b"#!/bin/sh\necho pwn\n"
+    info = tarfile.TarInfo("../escape.sh")
+    info.size = len(data)
+    tf.addfile(info, io.BytesIO(data))
+PY
+if bash -c "source '$harness'; setupmno_verify_tar_entries '$test_tmp/bad_path.tar.gz'"; then
+    fail "Tar com path traversal (../escape.sh) NÃO foi bloqueado."
+fi
+
+# 5e. Zip malicioso com path traversal (../escape.sh) deve FALHAR
+python3 - "$test_tmp/bad_path.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as zf:
+    zf.writestr("../escape.sh", "echo pwn\n")
+PY
+if bash -c "source '$harness'; setupmno_verify_zip_entries '$test_tmp/bad_path.zip'"; then
+    fail "Zip com path traversal (../escape.sh) NÃO foi bloqueado."
+fi
+
+# 6. Testes funcionais de assinatura Ed25519 offline e bloqueio de chave dentro do repo
+signer="$repo_root/2_empacotador/assinar_release_opensource.sh"
+[ -x "$signer" ] || fail "assinar_release_opensource.sh ausente ou não executável."
+bash -n "$signer"
+
+if SETUPMNO_RELEASE_SIGNING_KEY="$repo_root/fake_inside.key" "$signer" --init-keys "$repo_root/fake_inside.key" "$test_tmp/pub.key" 2>/dev/null; then
+    rm -f "$repo_root/fake_inside.key"
+    fail "assinar_release_opensource.sh aceitou gravar chave privada dentro do repositório!"
+fi
+
+ext_priv="$test_tmp/ext_keys/release.key"
+ext_pub="$test_tmp/release.pub"
+dist_mock="$test_tmp/dist_mock"
+mkdir -p "$dist_mock"
+printf 'hello setup mno\n' > "$dist_mock/install.sh"
+(cd "$dist_mock" && sha256sum install.sh > SHA256SUMS.txt)
+
+SETUPMNO_RELEASE_SIGNING_KEY="$ext_priv" "$signer" --init-keys "$ext_priv" "$ext_pub" >/dev/null
+SETUPMNO_RELEASE_SIGNING_KEY="$ext_priv" "$signer" "$dist_mock" >/dev/null
+"$signer" --verify "$dist_mock" >/dev/null || fail "Falha na verificação de assinatura Ed25519 válida."
+
+# Adulterar payload deve invalidar verificação
+printf 'tampered!\n' >> "$dist_mock/install.sh"
+if "$signer" --verify "$dist_mock" >/dev/null 2>&1; then
+    fail "Arquivo adulterado passou pela verificação SHA256SUMS.txt."
+fi
+
+# Restaurar arquivo e adulterar assinatura deve invalidar verificação
+printf 'hello setup mno\n' > "$dist_mock/install.sh"
+python3 - "$dist_mock/SHA256SUMS.txt.sig" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+b = bytearray(p.read_bytes())
+b[0] ^= 0xFF
+p.write_bytes(bytes(b))
+PY
+if "$signer" --verify "$dist_mock" >/dev/null 2>&1; then
+    fail "Assinatura Ed25519 adulterada passou pela verificação!"
+fi
+
+# 7. Paridade estrita entre scripts x86 e ARM + sintaxe bash -n em todos os módulos
+x86_dir="$source_root/x86/SetupLowCodeMno"
+arm_dir="$source_root/arm/SetupLowCodeMno"
+arch_diffs=0
+for f in "$x86_dir"/*.sh; do
+    base=$(basename "$f")
+    arm_f="$arm_dir/$base"
+    [ -f "$arm_f" ] || fail "Script $base existe em x86 mas está ausente em arm."
+    bash -n "$f" || fail "Sintaxe Bash inválida em x86/$base"
+    bash -n "$arm_f" || fail "Sintaxe Bash inválida em arm/$base"
+    case "$base" in
+        dockerswarm.sh|install.sh|waha.sh)
+            arch_diffs=$((arch_diffs + 1))
+            ;;
+        *)
+            cmp -s "$f" "$arm_f" || fail "Divergência x86 <-> ARM não permitida em $base"
+            ;;
+    esac
+done
+for f in "$arm_dir"/*.sh; do
+    base=$(basename "$f")
+    [ -f "$x86_dir/$base" ] || fail "Script $base existe em arm mas está ausente em x86."
+done
+
+# Verificar script de segurança existente (read-only) e empacotadores
+bash -n "$repo_root/2_empacotador/gerar_distribuicao_opensource.sh"
+bash -n "$repo_root/2_empacotador/gerar_distribuicao.sh"
+
+printf 'SECURITY_BOUNDARY_GATE_OK tar_zip_guards=ok ed25519_offline=ok x86_arm_parity=ok arch_specific=%d\n' "$arch_diffs"
