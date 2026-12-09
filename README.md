@@ -1,106 +1,172 @@
-# 🚀 Setup MNO — Orquestrador Docker Swarm Open-Source para Automações e IA
+<p align="center">
+  <img src="1_codigo_fonte/setup-mno-logo.svg" alt="Setup MNO Logo" width="150px">
+</p>
+
+<h1 align="center">Setup MNO — Zero-Idle-RAM Docker Swarm Orchestrator</h1>
 
 <p align="center">
-  <img src="1_codigo_fonte/setup-mno-logo.svg" alt="Setup MNO Logo" width="160px">
+  <strong>Self-host 158+ Automation, AI Agent, Messaging & DevOps stacks on Docker Swarm with Zero Open Firewall Ports, Local AES-256 Vault, and Native Multilingual Control Center (EN / PT-BR / ES).</strong>
 </p>
 
 <p align="center">
-  <strong>Infraestrutura de nuvem privada, leve, ultra-rápida e 100% segura para rodar mais de 157 aplicações de automação, IA e marketing sem gastar recursos com painéis pesados.</strong>
+  <strong>🇺🇸 English</strong> •
+  <a href="README.pt-BR.md">🇧🇷 Português (Brasil)</a> •
+  <a href="README.es.md">🇪🇸 Español</a>
 </p>
 
 <p align="center">
-  <a href="#-instalação-rápida-em-1-comando"><img src="https://img.shields.io/badge/Instalação-1--Clique-brightgreen.svg" alt="Instalação 1-Clique"></a>
-  <a href="#-diferenciais-vs-concorrentes"><img src="https://img.shields.io/badge/RAM_Ociosa-0_MB-blue.svg" alt="0 MB RAM"></a>
-  <a href="#-arquiteturas-suportadas"><img src="https://img.shields.io/badge/Arquitetura-x86__64_%7C_ARM64-orange.svg" alt="x86_64 e ARM64"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-green.svg" alt="Licença MIT"></a>
-  <a href="https://academia.manualnegocioonline.com.br"><img src="https://img.shields.io/badge/Comunidade-Academia_MNO-purple.svg" alt="Academia MNO"></a>
+  <a href="https://github.com/francisbreit/setup-mno/releases/latest"><img src="https://img.shields.io/github/v/release/francisbreit/setup-mno?label=release&color=brightgreen" alt="Latest Release"></a>
+  <a href="https://github.com/francisbreit/setup-mno/actions/workflows/security-gate.yml"><img src="https://github.com/francisbreit/setup-mno/actions/workflows/security-gate.yml/badge.svg" alt="Security Gate"></a>
+  <a href="https://github.com/francisbreit/setup-mno/stargazers"><img src="https://img.shields.io/github/stars/francisbreit/setup-mno?style=flat&color=yellow" alt="GitHub Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License MIT"></a>
+  <img src="https://img.shields.io/badge/Arch-x86__64%20%7C%20ARM64-orange.svg" alt="x86_64 and ARM64">
+  <img src="https://img.shields.io/badge/Languages-EN%20%7C%20PT--BR%20%7C%20ES-blue.svg" alt="English, Portuguese, Spanish">
+</p>
+
+<p align="center">
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-security-architecture">Security</a> •
+  <a href="#-comparison">Comparison</a> •
+  <a href="#-158-homologated-applications">App Catalog</a> •
+  <a href="https://francisbreit.github.io/setup-mno/">Docs Portal</a> •
+  <a href="#-%EF%B8%8F-support--sponsorship">Donate / Sponsor</a>
 </p>
 
 ---
 
-## ⚡ O que é o Setup MNO?
+## ⚡ Why Setup MNO?
 
-O **Setup MNO** é uma suíte completa de orquestração de infraestrutura baseada em **Docker Swarm**, **Traefik v3**, **Cloudflare Tunnel** e scripts **Bash nativos**. 
+Traditional self-hosted PaaS dashboards keep heavy Node.js/Go/PHP web daemons running permanently, consuming **1.5 GB to 2.5 GB of RAM** just to stay online — leaving almost nothing on budget VPSs or free ARM instances.
 
-Diferente de alternativas do mercado que consomem de 1.5 GB a 2.5 GB de memória RAM apenas para manter uma interface web ligada, o Setup MNO opera diretamente via terminal e menus visuais interativos (Whiptail/Dialog):
-* **0 MB de memória RAM ociosa:** Toda a memória da sua VPS é 100% dedicada aos seus negócios, agentes de IA e clientes.
-* **Zero Portas Abertas no Firewall:** Integração nativa com **Cloudflare Tunnel** e redes overlay isoladas (`interna`). Nenhuma porta administrativa (80, 443, 3000, 9000) precisa ficar exposta à internet pública.
-* **157+ Ferramentas Homologadas em 1 Clique:** n8n, Evolution API v2, Chatwoot, Typebot, Mautic 7, Flowise, Dify, Qdrant, MinIO, RabbitMQ, PostgreSQL, Redis e muito mais.
-* **Paridade Total x86-64 e ARM64:** Compatibilidade nativa com servidores convencionais e instâncias ARM gratuitas (ex: Oracle Cloud Ampere, AWS Graviton, Raspberry Pi).
+**Setup MNO** orchestrates **Docker Swarm**, **Traefik v3**, **Cloudflare Tunnel**, **AES-256 Vault + Swarm Secrets**, and **Whiptail CLI / Control Center** so your server stays fast, hardened, and predictable:
+
+- **0 MB Idle Management Overhead:** Native Bash orchestration runs on demand, leaving 100% of your VPS RAM for n8n, LLMs, databases, and client workloads.
+- **Zero Open Firewall Ports (Cloudflare Tunnel + Overlay Networks):** Expose services safely without opening ports `80`, `443`, `3000`, `5432`, or `9000` on the public internet. *(Traditional IP + DNS mode is also supported).*
+- **158+ Homologated Production Stacks:** Single-command deployment for single tools and pre-wired enterprise combos (e.g., *Chatwoot + Evolution API v2 + RabbitMQ Quorum + MinIO S3*).
+- **Native Multilingual (`EN` / `PT-BR` / `ES`):** Switch language seamlessly between terminal Whiptail menus and the **Control Center** web UI (`v4.44.8`).
+- **True `x86_64` & `ARM64` Parity:** Built for Debian 11/12/13, Ubuntu 20.04/22.04/24.04, Oracle Cloud Always Free Ampere (`aarch64`), AWS Graviton, and **Windows 10/11 WSL2 + Docker Desktop** local labs.
 
 ---
 
-## 💻 Instalação Rápida e Automática
+## 🛡️ Security Architecture (3-Layer Hardening)
 
-Em uma VPS limpa (Debian 11/12/13, Ubuntu 20.04/22.04/24.04 ou Windows 10/11 com WSL2 + Docker Desktop), execute como **root**:
+Since `v7.50.1` → `v7.50.3`, Setup MNO enforces zero-trust defaults across host, Swarm, and supply chain (details in [SECURITY.md](SECURITY.md)):
+
+```mermaid
+flowchart LR
+    Internet["🌐 Public Internet"] -->|"HTTPS (Zero Open VPS Ports)"| CF["☁️ Cloudflare Tunnel / Edge MFA"]
+    CF -->|"Encrypted Overlay (externa)"| Traefik["🔀 Traefik v3"]
+    Traefik -->|"TCP Read-Only (POST=0, EXEC=0)"| SockProxy["🛡️ Docker Socket Proxy"]
+    Traefik -->|"Isolated Overlay (interna)"| Apps["📦 158+ Swarm Stacks"]
+    Vault["🔐 AES-256 Vault + Swarm Secrets"] -->|"/run/secrets & RAM Only"| Apps
+```
+
+1. **Supply Chain & Boundary Protection:** All release bundles include deterministic `SHA256SUMS.txt` (plus optional Ed25519 signatures via [`assinar_release_opensource.sh`](2_empacotador/assinar_release_opensource.sh)), path-traversal / symlink validation before extraction, and automated CI checks ([`security-gate.yml`](.github/workflows/security-gate.yml)).
+2. **AES-256-CBC + PBKDF2 Vault & Docker Swarm Secrets:** Operational credentials (PostgreSQL, PgBouncer, MinIO, Portainer, Cloudflare API tokens) are encrypted under `/root/.setupmno_vault/` (`0700`/`0600`), injected via `/run/secrets/*` in Swarm RAM (`tmpfs`), and redacted from plaintext files on disk during install and updates.
+3. **Internal Port Closure & Socket Isolation:** Databases and brokers (`5432`, `3306`, `5672`, `6333`, `8000`, `7474`, `7687`, `8082`, `8085`) stay strictly on isolated Swarm overlay networks. Traefik communicates exclusively through `tecnativa/docker-socket-proxy` (`POST=0`, `EXEC=0`, `SECRETS=0`).
+
+---
+
+## 🚀 Quick Start
+
+Run as `root` on a clean **Debian / Ubuntu VPS** (`x86_64` or `ARM64`) or **Windows 10/11 WSL2 + Docker Desktop**:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/francisbreit/setup-mno/master/install.sh | bash
 ```
 
-Ou, se preferir baixar o arquivo antes de executar:
+**Verify-first installation (recommended for security-conscious environments):**
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/francisbreit/setup-mno/master/setup-mno.sh && chmod +x setup-mno.sh && ./setup-mno.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/francisbreit/setup-mno/master/install.sh
+less install.sh
+chmod +x install.sh && ./install.sh
 ```
 
-> **Tempo de inicialização:** Menos de 2 segundos. Sem compilações lentas, sem travas e sem riscos de expiração.
+> **Release Integrity:** Official packages, manifests (`SHA256SUMS.txt`), and release notes are published in [GitHub Releases](https://github.com/francisbreit/setup-mno/releases). See [SECURITY.md](SECURITY.md) for offline verification commands.
 
 ---
 
-## 🏆 Matriz Comparativa: Setup MNO vs. Alternativas
+## 🏆 Comparison
 
-| Critério | Setup MNO (Open-Source) | Coolify / Easypanel | Portainer Puro | Scripts de YouTube |
+| Feature | **Setup MNO (Open-Source)** | Coolify / Easypanel | Standalone Portainer | Ad-Hoc Compose Scripts |
 | :--- | :---: | :---: | :---: | :---: |
-| **Consumo de RAM Ociosa** | **0 MB** (opera sob demanda) | 1.5 GB ~ 2.5 GB | 300 MB ~ 500 MB | Variável / Desconhecido |
-| **Portas Abertas na VPS** | **Zero** (Cloudflare Tunnel nativo) | Múltiplas portas expostas | Portas 9000/9443 abertas | Portas 80/443 expostas |
-| **Orquestração Nativa** | **Docker Swarm** (Alta Resiliência) | Docker Standalone | Requer config manual | Docker Compose simples |
-| **Combos Prontos em 1 Clique** | **Sim** (Ex: Chatwoot + Evolution + RabbitMQ + S3) | Não (containers avulsos) | Não (stacks manuais) | Não |
-| **Proteção Anti-Queda de Rede** | **Sim** (Sessão TMUX nativa) | Não se fechar navegador | Não | Não |
-| **Compatibilidade ARM64** | **100% Homologado** | Parcial | Sim | Rara |
-| **Laboratório Local no WSL2** | **Sim** (Paridade de Produção) | Complexo / Pesado | Básico | Quase impossível |
+| **Idle Control RAM** | **0 MB** (on-demand CLI + lightweight Swarm UI) | 1.5 GB – 2.5 GB | 300 MB – 500 MB | Varies |
+| **Public Firewall Exposure** | **Zero Open Ports** (Cloudflare Tunnel native) | Multiple open ports | `9000`/`9443` exposed | `80`/`443` exposed |
+| **Orchestration Engine** | **Docker Swarm** (secrets, rolling updates, rollback) | Single-host / Compose | Manual stacks | Plain Compose |
+| **Pre-Wired Multi-App Combos** | **Yes** (Chatwoot + Evolution v2 + RabbitMQ + S3) | Individual templates | Manual wiring | Rare |
+| **Secrets Protection** | **AES-256 Vault + Swarm Secrets** (`tmpfs`) | `.env` plaintext files | Manual secrets | `.env` plaintext |
+| **Multilingual UX** | **Native EN / PT-BR / ES** (CLI & Web) | Web only (partial) | English | None |
+| **Windows WSL2 Local Lab** | **Official 1:1 Parity** | Heavy / Complex | Basic | Error-prone |
 
 ---
 
-## 📦 Ecossistema de Aplicações Disponíveis
+## 📦 158+ Homologated Applications
 
-O Setup MNO já vem preparado com 157 setups prontos divididos nas seguintes categorias:
+Browse the complete architecture and interactive catalog in the [Docs Portal](https://francisbreit.github.io/setup-mno/) *(or open `1_codigo_fonte/ferramentas.html` locally)*:
 
-* **🤖 Inteligência Artificial & LLMs:** Dify, Flowise, AnythingLLM, Qdrant Vector DB, Ollama, LibreTranslate.
-* **💬 Atendimento & WhatsApp:** Chatwoot Desbloqueado, Evolution API v2, Typebot, Waha, QuePasa.
-* **⚙️ Automação & Workflows:** n8n (com suporte a fila Redis/RabbitMQ), Activepieces, Kestra.
-* **📧 Email & WhatsApp Marketing:** Mautic 7 Padrão e WhatsMkt, Listmonk, Mailpit.
-* **🗄️ Bancos de Dados & Storage:** PostgreSQL 16 com PgBouncer, MySQL 8, Redis, MinIO S3, ClickHouse, Metabase.
-* **🛡️ Infraestrutura & Monitoramento:** Traefik v3, Portainer CE, Uptime Kuma, AdGuard Home, Netdata.
-
----
-
-## 🏢 Casos de Negócios e Monetização
-
-O Setup MNO foi desenhado não apenas para entusiastas de tecnologia, mas para **makers digitais e agências que prestam serviços B2B de alto valor**:
-
-1. **Agência de Agentes de IA para Clínicas e Negócios Locais:** Instale atendimento automatizado 24/7 no WhatsApp de clínicas médicas e odontológicas cobrando **R$ 3.500 de implementação** e **R$ 597/mês de sustentação recorrente**.
-2. **Hospedagem Gerenciada Privada:** Migre clientes pagando planos caros em SaaS (RD Station, Zendesk, Make) para instâncias privadas sem limites de usuários e contatos.
-3. **Proteção Anti-Bloqueio de WhatsApp:** Arquitetura com filas assíncronas no RabbitMQ (Quorum queues) e atrasos humanizados para manter os números dos clientes protegidos.
+- **🤖 AI, Agents & RAG:** Dify, Flowise, AnythingLLM, Open WebUI, Ollama, vLLM, Qdrant, ChromaDB, Weaviate, Milvus, Neo4j, Memgraph, Cognee, LibreTranslate.
+- **⚙️ Workflow & Automation:** n8n (Standard, Redis Queue & V3), Activepieces, Kestra, Windmill.
+- **💬 Omnichannel & WhatsApp:** Chatwoot (Standard & Unlocked), Evolution API v2, WAHA, Evolution Go, Typebot, QuePasa.
+- **📧 CRM, Marketing & Growth:** Mautic 7 (Standard & WhatsApp Mkt), Twenty CRM, Listmonk, WordPress, Ghost.
+- **🗄️ Databases & Storage:** PostgreSQL 16 + PgBouncer, MySQL 8, MariaDB, Redis, MinIO S3, ClickHouse, Metabase, Directus, PocketBase.
+- **🛡️ Observability & Ops:** Traefik v3, Portainer CE, Dozzle, Beszel, Uptime Kuma, Prometheus/Grafana stacks, AdGuard Home, Vaultwarden.
 
 ---
 
-## 🎓 Academia MNO & Comunidade VIP
+## 📸 Visual Tour *(Screenshots Coming Soon)*
 
-Quer aprender a construir agentes de IA autônomos, baixar Blueprints prontos de n8n e fazer parte da maior comunidade de automação open-source do Brasil?
-
-* 🌐 **Comunidade Oficial:** [academia.manualnegocioonline.com.br](https://academia.manualnegocioonline.com.br)
-* 📺 **Canal do YouTube:** [@FrancisMNO](https://www.youtube.com/@FrancisMNO)
-* 💼 **Contato Profissional:** [contato@manualnegocioonline.com.br](mailto:contato@manualnegocioonline.com.br)
+Clean walkthrough screenshots of the multilingual Whiptail installer and Control Center Web UI are being curated under [`docs/assets/`](docs/assets/) *(sanitized lab environment — zero real credentials or production domains)*.
 
 ---
 
-## 📄 Licença
+## 📚 Documentation, Tutorials & Community
 
-Este projeto é distribuído sob a licença **MIT**. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+- 📖 **Official Multilingual Docs (EN / PT-BR / ES):** [francisbreit.github.io/setup-mno](https://francisbreit.github.io/setup-mno/)
+- 📜 **Release Policy & Changelog:** [RELEASE_POLICY.md](RELEASE_POLICY.md) • [CHANGELOG.md](CHANGELOG.md)
+- 🤝 **Contributing & Engineering Rules:** [CONTRIBUTING.md](CONTRIBUTING.md) • [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- 🎓 **Academia MNO:** `https://academia.manualnegocioonline.com.br` *(em breve)*
+- 📺 **YouTube Tutorials (`@FrancisMNO`):** `https://www.youtube.com/@FrancisMNO` *(em breve)*
+- 🌐 **Official Website:** `https://manualnegocioonline.com.br` *(em breve)*
 
 ---
+
+## ❤️ Support & Sponsorship
+
+**Setup MNO** is 100% free and MIT-licensed. Your sponsorship directly funds **CI/CD runners, ARM64 & x86 VPS test labs, security audits, and homologation of new open-source AI & automation stacks**.
+
+### 🌍 International Donations (Ko-fi, Cards & PayPal)
+
+<p align="left">
+  <a href="https://ko-fi.com/francismno">
+    <img src="https://img.shields.io/badge/Support_on-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support on Ko-fi">
+  </a>
+  <a href="https://www.paypal.com/donate/?business=DFVXQSX3Q8KF8&no_recurring=0&currency_code=BRL">
+    <img src="https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate with PayPal">
+  </a>
+</p>
+
+- **Ko-fi (PayPal & International Cards — 0% platform fee):** [ko-fi.com/francismno](https://ko-fi.com/francismno)
+- **Direct PayPal Donate:** [Click here to support via PayPal](https://www.paypal.com/donate/?business=DFVXQSX3Q8KF8&no_recurring=0&currency_code=BRL)
+
+### 🇧🇷 Brasil — Pix (Chave Aleatória PJ)
+
+<p align="left">
+  <img src="docs/assets/pix-qr.svg" alt="QR Code Pix Setup MNO" width="180">
+</p>
+
+- **Chave Aleatória (EVP):** `c36a9fe1-3372-4321-9f1d-9651d817919f`
+- **Pix Copia e Cola:**
+  ```text
+  00020126580014br.gov.bcb.pix0136c36a9fe1-3372-4321-9f1d-9651d817919f5204000053039865802BR5908SETUPMNO6006BRASIL62070503***6304AEE7
+  ```
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for full details.
 
 <p align="center">
-  Criado com paixão por <strong>Francis Breit (Francis MNO)</strong> para a comunidade maker e open-source brasileira.
+  Built with passion by <strong>Francis Breit (Francis MNO)</strong> for the global self-hosted & open-source community.
 </p>

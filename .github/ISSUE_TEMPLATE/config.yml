@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🔐 Security Vulnerability (Private Disclosure)"
+    url: https://github.com/francisbreit/setup-mno/security/advisories/new
+    about: "Never report security vulnerabilities or exposed tokens in public issues! Use GitHub Security Advisories or see SECURITY.md."
+  - name: "📚 Documentation Portal (Coming Soon / Live)"
+    url: https://francisbreit.github.io/setup-mno/
+    about: "Browse multilingual quickstart, WSL2 lab, and troubleshooting guides."

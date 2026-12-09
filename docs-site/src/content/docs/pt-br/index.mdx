@@ -1,0 +1,36 @@
+---
+title: Setup MNO — Orquestrador Docker Swarm (0 MB RAM Ociosa)
+description: Instale 158+ stacks de Automação, Agentes de IA, WhatsApp e DevOps no Docker Swarm com Zero Portas Abertas e Cofre AES-256.
+template: splash
+hero:
+  tagline: Implante mais de 158 stacks de Automação, Agentes de IA e DevOps em Docker Swarm com 0 MB de RAM ociosa, isolamento Cloudflare Tunnel sem portas abertas e Cofre AES-256 criptografado.
+  image:
+    file: ../../../assets/setup-mno-logo.svg
+  actions:
+    - text: Instalação Rápida (5 min)
+      link: /setup-mno/pt-br/getting-started/quickstart/
+      icon: right-arrow
+      variant: primary
+    - text: Repositório GitHub
+      link: https://github.com/francisbreit/setup-mno
+      icon: external
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Pilares Principais
+
+<CardGrid stagger>
+  <Card title="0 MB de RAM Ociosa" icon="rocket">
+    Orquestração em Bash nativo + Whiptail rodando sob demanda, deixando 100% da memória da sua VPS livre para n8n, LLMs e sistemas de clientes.
+  </Card>
+  <Card title="Blindagem Zero-Trust em 3 Camadas" icon="approve-check">
+    Releases verificadas com SHA-256 + Ed25519, Cofre local AES-256 + Docker Swarm Secrets, portas internas fechadas e Socket Proxy somente leitura.
+  </Card>
+  <Card title="Paridade x86_64, ARM64 e WSL2" icon="laptop">
+    Mesma arquitetura em VPS Debian/Ubuntu, servidores ARM64 gratuitos (Oracle Cloud Ampere) e laboratório local no Windows 10/11 com WSL2 + Docker Desktop.
+  </Card>
+  <Card title="100% Multilíngue Nativo" icon="translate">
+    Experiência sincronizada em Português (Brasil), Inglês e Espanhol tanto no terminal quanto na interface web do Control Center (`v4.44.8`).
+  </Card>
+</CardGrid>

@@ -1,0 +1,8 @@
+# GitHub Repository Sponsorship Configuration
+# Displays the native "Sponsor" button at the top of francisbreit/setup-mno
+
+ko_fi: francismno
+
+custom:
+  - 'https://www.paypal.com/donate/?business=DFVXQSX3Q8KF8&no_recurring=0&currency_code=BRL'
+  - 'https://github.com/francisbreit/setup-mno#-support--sponsorship'

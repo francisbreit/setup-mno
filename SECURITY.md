@@ -43,6 +43,6 @@ openssl pkeyutl -verify -pubin -inkey setupmno-release.pub \
 
 If you discover a security vulnerability in Setup MNO, please report it responsibly **before** publishing an exploit or issue with sensitive details:
 
-- **Canal privado:** Envie detalhes para o mantenedor **Francis Breit (Francis MNO)** através dos canais oficiais em [manualnegocioonline.com.br](https://manualnegocioonline.com.br) ou via **GitHub Private Vulnerability Reporting** (`Security -> Advisories -> Report a vulnerability`), caso habilitado no repositório.
+- **Canal privado:** Envie detalhes através do **GitHub Private Vulnerability Reporting** (`Security -> Advisories -> Report a vulnerability`) ou pelos canais oficiais em `manualnegocioonline.com.br` *(em breve)*.
 - **Nunca inclua** tokens reais da Cloudflare, senhas de Portainer/MinIO/PostgreSQL, IPs privados de produção ou logs com segredos em issues públicas.
 - Inclua versão afetada (`VERSIONSETUP`), arquitetura (`x86_64` ou `aarch64`), passos para reprodução em ambiente isolado e impacto estimado.

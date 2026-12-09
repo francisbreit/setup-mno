@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug in Setup MNO scripts, Control Center, or WSL2/VPS installation
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **SECURITY WARNING:** Never paste real `CLOUDFLARE_API_TOKEN`, Portainer/MinIO/PostgreSQL passwords, `/root/.setupmno_vault/master.key`, or private server IPs. Always redact sensitive values!
+  - type: input
+    id: version
+    attributes:
+      label: Setup MNO Version (`VERSIONSETUP`)
+      description: Example: v7.50.3 (Control Center v4.44.8)
+      placeholder: "v7.50.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment & Architecture
+      options:
+        - "VPS x86_64 (Debian 12/13)"
+        - "VPS x86_64 (Ubuntu 22.04/24.04)"
+        - "VPS ARM64 / Oracle Ampere (aarch64)"
+        - "Windows 10/11 + WSL2 + Docker Desktop"
+    validations:
+      required: true
+  - type: dropdown
+    id: install_mode
+    attributes:
+      label: Network / Routing Mode
+      options:
+        - "Cloudflare Tunnel"
+        - "Traditional (Direct DNS + Traefik)"
+        - "Not installed yet"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and include exact steps to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized Terminal / Service Logs
+      description: Paste only error lines without tokens, passwords, or private hostnames.
+      render: bash

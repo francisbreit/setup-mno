@@ -1,0 +1,36 @@
+---
+title: Setup MNO — Zero-Idle-RAM Docker Swarm Orchestrator
+description: Deploy 158+ Automation, AI Agent, Messaging & DevOps stacks on Docker Swarm with Zero Open Ports and AES-256 Vault.
+template: splash
+hero:
+  tagline: Deploy 158+ Automation, AI Agent, and DevOps stacks on Docker Swarm with 0 MB Idle RAM, Cloudflare Tunnel zero-open-port isolation, and an AES-256 encrypted secrets vault.
+  image:
+    file: ../../assets/setup-mno-logo.svg
+  actions:
+    - text: Quickstart (5 min)
+      link: /setup-mno/getting-started/quickstart/
+      icon: right-arrow
+      variant: primary
+    - text: GitHub Repository
+      link: https://github.com/francisbreit/setup-mno
+      icon: external
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Core Pillars
+
+<CardGrid stagger>
+  <Card title="0 MB Idle Overhead" icon="rocket">
+    Pure Bash + Whiptail orchestration runs on demand, leaving 100% of your VPS memory for n8n, LLMs, databases, and client workloads.
+  </Card>
+  <Card title="3-Layer Zero-Trust Security" icon="approve-check">
+    SHA-256 + Ed25519 verified releases, local AES-256-CBC Vault + Docker Swarm Secrets, closed internal ports, and read-only Docker Socket Proxy.
+  </Card>
+  <Card title="x86_64, ARM64 & Windows WSL2" icon="laptop">
+    True parity across Ubuntu/Debian VPSs, Oracle Cloud Always Free Ampere ARM64 instances, and local Windows 10/11 WSL2 + Docker Desktop labs.
+  </Card>
+  <Card title="100% Native Multilingual" icon="translate">
+    Synchronized English, Brazilian Portuguese, and Spanish experience across terminal menus and the Control Center Web UI (`v4.44.8`).
+  </Card>
+</CardGrid>

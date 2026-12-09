@@ -50,3 +50,8 @@ dados_portainer
 *.swp
 *~
 gerador_vsl_imagens.py
+
+# === DOCS PORTAL (ASTRO STARLIGHT) ===
+docs-site/node_modules/
+docs-site/dist/
+docs-site/.astro/
